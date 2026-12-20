@@ -28,6 +28,13 @@ fn js(window: &Window, script: &str) -> bool {
 
 fn exercise(app: &AppHandle) {
     let main = app.get_webview_window("main").unwrap();
+    show(&main).unwrap();
+    main.minimize().unwrap();
+    eventually("main minimized", || main.is_minimized().unwrap());
+    toggle(app, "main").unwrap();
+    eventually("main restored", || {
+        main.is_visible().unwrap() && !main.is_minimized().unwrap()
+    });
     assert!(app.get_webview_window("mini").is_none());
     assert_eq!(snapshot(app).launcher_target, "mini");
     toggle(app, "mini").unwrap();
@@ -130,6 +137,7 @@ fn exercise(app: &AppHandle) {
     position.y -= 45;
     mini.set_position(position).unwrap();
     eventually("mini moved", || mini.outer_position().unwrap() == position);
+    change(app, json!({"launcherTarget":"main"})).unwrap();
     mini.close().unwrap();
     eventually("mini closed", || app.get_webview_window("mini").is_none());
     toggle(app, "mini").unwrap();
@@ -193,7 +201,35 @@ fn native_windows() {
             thread::spawn(move || {
                 let b = a.clone();
                 let ok = thread::spawn(move || {
-                    if restart {
+                    if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref()==Ok("legacy"){
+                        settings(&b).unwrap();
+                        let local=b.get_webview_window("settings").unwrap();
+                        let cfg=serde_json::to_value(prefs::get_settings(local.clone()).unwrap()).unwrap();
+                        for (field,value) in json!({"version":1,"shortcut":"Ctrl+Alt+F10","shortcutEnabled":false,"classicMode":true,"alwaysOnTop":true,"launcherTarget":"main","closeToTray":false,"startHidden":true,"activeShortcut":null}).as_object().unwrap(){
+                            assert_eq!(&cfg[field],value,"{field}");
+                        }
+                        assert!(b.get_webview_window("main").unwrap().is_always_on_top().unwrap());
+                        assert!(b.state::<Checks>().top.is_checked().unwrap() && b.state::<Checks>().classic.is_checked().unwrap());
+                        eventually("legacy settings shown",||js(&local,"document.getElementById('launcherTarget')?.value==='main' && document.getElementById('startHidden').checked && !document.getElementById('controls').disabled"));
+                    } else if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref() == Ok("offscreen") {
+                        assert_eq!(snapshot(&b).launcher_target, "main");
+                        toggle(&b, "mini").unwrap();
+                        for label in ["main", "mini"] {
+                            let w = b.get_webview_window(label).unwrap();
+                            eventually(&format!("removed monitor recovery {label}"), || {
+                                let pos = w.outer_position().unwrap();
+                                let size = w.outer_size().unwrap();
+                                w.available_monitors().unwrap().iter().any(|monitor| {
+                                    let area = monitor.work_area();
+                                    let center = pos.x + size.width as i32 / 2;
+                                    center >= area.position.x
+                                        && center < area.position.x + area.size.width as i32
+                                        && pos.y >= area.position.y - 10
+                                        && pos.y + 32 < area.position.y + area.size.height as i32
+                                })
+                            });
+                        }
+                    } else if restart {
                         let state: serde_json::Value = serde_json::from_slice(
                             &std::fs::read(
                                 b.path()
