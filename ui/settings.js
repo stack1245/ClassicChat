@@ -32,7 +32,13 @@ const switches = document.querySelectorAll('[role="switch"]');
 const target = byId("launcherTarget");
 let saved;
 let dirty = false;
+let revision = 0;
 let failure = "";
+let loadError = "";
+let listenError = "";
+const retry = byId("retry");
+const record = byId("record");
+const capture = byId("capture");
 
 function render() {
   if (saved) {
@@ -45,33 +51,114 @@ function render() {
     byId("controls").disabled = false;
   }
   byId("error").textContent = failure || saved?.error || "";
+  byId("connection").textContent = [listenError, loadError].filter(Boolean).join(" ");
+  retry.hidden = !listenError && !loadError;
 }
 
-// Serialize tray refreshes and edits so older responses cannot undo newer ones.
+// Keep drafts across tray updates and responses to earlier submissions.
 let queue = Promise.resolve();
 function sync(patch) {
+  const submitted = revision;
+  const editingKey = patch?.shortcut !== undefined;
   queue = queue.then(async () => {
+    let refocus = false;
     try {
       const { invoke } = window.__TAURI__.core;
       saved = patch ? await invoke("update_settings", { patch }) : await invoke("get_settings");
-      if (patch) failure = "";
+      if (!patch) loadError = "";
+      if (editingKey && submitted === revision) {
+        dirty = false;
+        shortcut.removeAttribute("aria-invalid");
+        capture.textContent = "Shortcut saved.";
+      }
+      if (patch && (!editingKey || submitted === revision)) failure = "";
     } catch (error) {
-      failure = String(error);
+      if (!patch) loadError = "Could not refresh settings. " + error;
+      else if (editingKey && submitted === revision) {
+        failure = "Shortcut not saved. Try another combination. " + error;
+        shortcut.setAttribute("aria-invalid", "true");
+        refocus = document.activeElement === byId("apply");
+      } else if (!editingKey) failure = "Change not saved. " + error;
     }
     render();
+    if (refocus) shortcut.focus();
   });
+  return queue;
 }
 
-shortcut.addEventListener("input", () => { dirty = true; });
+function edit() {
+  revision++;
+  dirty = true;
+  failure = "";
+  shortcut.removeAttribute("aria-invalid");
+  capture.textContent = "";
+  byId("error").textContent = saved?.error || "";
+}
+
+let recording = false;
+function setRecording(active, message) {
+  recording = active;
+  record.setAttribute("aria-pressed", String(active));
+  record.textContent = active ? "Cancel" : "Record";
+  capture.textContent = message;
+}
+function cancelRecording() {
+  if (recording) setRecording(false, "Recording canceled.");
+}
+record.addEventListener("click", () => {
+  if (recording) return cancelRecording();
+  record.focus();
+  setRecording(true, "Press a modifier with a letter, digit, Space or F1–F12.");
+});
+record.addEventListener("blur", cancelRecording);
+window.addEventListener("blur", cancelRecording);
+record.addEventListener("keydown", event => {
+  if (!recording || event.key === "Tab") return;
+  event.preventDefault();
+  if (event.repeat || event.isComposing) return;
+  if (event.key === "Escape") return cancelRecording();
+  if (["Control", "Meta", "Alt", "Shift"].includes(event.key)) return;
+  const parts = [];
+  if (event.ctrlKey) parts.push("Ctrl");
+  if (event.altKey) parts.push("Alt");
+  if (event.shiftKey) parts.push("Shift");
+  if (event.metaKey) parts.push("Super");
+  if (!parts.length || !/^(Key[A-Z]|Digit[0-9]|Space|F[1-9]|F1[0-2])$/.test(event.code)) {
+    capture.textContent = "Use a modifier with a letter, digit, Space or F1–F12. Esc cancels.";
+    return;
+  }
+  parts.push(event.code.replace(/^(Key|Digit)/, ""));
+  shortcut.value = parts.join("+");
+  edit();
+  setRecording(false, shortcut.value + " recorded. Select Apply to save.");
+  byId("apply").focus();
+});
+
+shortcut.addEventListener("input", edit);
 byId("editor").addEventListener("submit", event => {
   event.preventDefault();
-  dirty = false;
+  capture.textContent = "";
   sync({ shortcut: shortcut.value.trim() });
 });
 for (const control of switches) {
   control.addEventListener("change", () => sync({ [control.id]: control.checked }));
 }
 target.addEventListener("change", () => sync({ launcherTarget: target.value }));
-window.__TAURI__.event.listen("settings-changed", () => sync())
-  .catch(error => { failure = String(error); render(); })
-  .finally(() => sync());
+
+let listening = false;
+async function connect() {
+  retry.disabled = true;
+  if (!listening) {
+    try {
+      await window.__TAURI__.event.listen("settings-changed", () => sync());
+      listening = true;
+      listenError = "";
+    } catch (error) {
+      listenError = "Live updates unavailable. " + error;
+    }
+  }
+  await sync();
+  retry.disabled = false;
+}
+retry.addEventListener("click", connect);
+connect();

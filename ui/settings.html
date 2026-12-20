@@ -13,9 +13,12 @@
     <fieldset id="controls" disabled aria-labelledby="heading">
       <label><span id="shortcutEnabledLabel"></span><input id="shortcutEnabled" type="checkbox" role="switch"></label>
       <form id="editor">
-        <input id="shortcut" aria-describedby="status error" autocomplete="off" spellcheck="false">
+        <input id="shortcut" aria-describedby="hint status error" autocomplete="off" spellcheck="false">
+        <button id="record" type="button" aria-pressed="false" aria-describedby="hint">Record</button>
         <button id="apply" type="submit"></button>
       </form>
+      <p id="hint">Type a shortcut or select Record and press a combination. Esc cancels recording.</p>
+      <p id="capture" role="status"></p>
       <p id="status" role="status"></p>
       <p id="error" role="alert"></p>
       <label><span id="launcherTargetLabel"></span>
@@ -29,6 +32,8 @@
       <label><span id="closeToTrayLabel"></span><input id="closeToTray" type="checkbox" role="switch"></label>
       <label><span id="startHiddenLabel"></span><input id="startHidden" type="checkbox" role="switch"></label>
     </fieldset>
+    <p id="connection" role="alert"></p>
+    <button id="retry" type="button" hidden>Retry connection</button>
     <footer>
       <h2 id="about"></h2>
       <p id="version"></p>

@@ -73,3 +73,35 @@ h2 { margin: 16px 0 6px; font-size: 1rem; font-weight: 600; }
   [role="switch"] { appearance: auto; }
   [role="switch"]::before { content: none; }
 }
+
+:root { color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #fafafa;
+    --primary: #e5e5e5;
+    --primary-foreground: #171717;
+    --muted-foreground: #b3b3b3;
+    --border: #333;
+    --destructive: #fca5a5;
+  }
+}
+form { flex-wrap: wrap; gap: 8px; }
+#shortcut { flex-basis: 12rem; }
+#record, #retry {
+  background: var(--background);
+  color: var(--foreground);
+  border-color: var(--muted-foreground);
+}
+#record[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
+#capture, #status { color: var(--foreground); font-weight: 500; }
+#connection, #error { color: var(--destructive); }
+#shortcut[aria-invalid="true"] { border-color: var(--destructive); }
+#hint { margin-top: 8px; }
+#retry { margin-block: 8px; }
+@media (max-width: 420px) {
+  #shortcut { flex-basis: 100%; }
+  form button { flex: 1; }
+  label { flex-wrap: wrap; padding-block: 6px; }
+  select { max-width: 100%; }
+}

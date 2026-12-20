@@ -1,8 +1,8 @@
 {
   "productName":"ClassicChat",
-  "version":"0.1.0",
+  "version":"1.0.0",
   "identifier":"io.github.stack1245.classicchat",
   "build":{"frontendDist":"../ui"},
   "app":{"withGlobalTauri":true,"windows":[]},
-  "bundle":{"active":true,"targets":["app","dmg"],"icon":["icons/icon.png","icons/icon.ico","icons/icon.icns"]}
+  "bundle":{"macOS":{"minimumSystemVersion":"14.0"},"active":true,"targets":["app","dmg"],"icon":["icons/icon.png","icons/icon.ico","icons/icon.icns"]}
 }

@@ -81,6 +81,17 @@ fn style(enabled: bool) -> String {
             &serde_json::to_string(include_str!("../../ui/classic.css")).unwrap(),
         )
 }
+fn companion_origin(left: i32, top: i32, width: u32, height: u32, scale: f64) -> (f64, f64) {
+    (
+        left as f64 / scale + ((width as f64 / scale - 420.) / 2.).max(0.),
+        top as f64 / scale + (height as f64 / scale - 640. - 24.).max(0.),
+    )
+}
+#[test]
+fn companion_placement() {
+    assert_eq!(companion_origin(0, 0, 1920, 1040, 1.), (750., 376.));
+    assert_eq!(companion_origin(-1920, 0, 1920, 1080, 2.), (-690., 0.));
+}
 fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     let settings = snapshot(app);
     let url = format!("https://{}/", HOSTS[0]).parse().unwrap();
@@ -97,11 +108,27 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
         b = b
             .inner_size(420., 640.)
             .min_inner_size(320., 400.)
-            .skip_taskbar(true)
+            .skip_taskbar(true);
+        if let Some(m) = app.primary_monitor()? {
+            let area = m.work_area();
+            let scale = m.scale_factor();
+            let (x, y) = companion_origin(
+                area.position.x,
+                area.position.y,
+                area.size.width,
+                area.size.height,
+                scale,
+            );
+            b = b.position(x, y);
+        }
+    } else {
+        b = b
+            .inner_size(1040., 760.)
+            .min_inner_size(480., 400.)
             .center();
     }
     let w = b.build()?;
-    if label == "main" {
+    {
         let pos = w.outer_position()?;
         let size = w.outer_size()?;
         if !w.available_monitors()?.iter().any(|m| {
@@ -122,7 +149,8 @@ fn show(w: &Window) -> tauri::Result<()> {
         w.unminimize()?;
     }
     w.show()?;
-    w.set_focus()
+    w.set_focus()?;
+    tauri::Webview::set_focus(w.as_ref())
 }
 fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(label) {
@@ -239,7 +267,7 @@ fn main() {
         )
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_filter(|label| label == "main")
+                .with_filter(|label| matches!(label, "main" | "mini"))
                 .with_state_flags(flags())
                 .build(),
         )
@@ -280,11 +308,26 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!());
-    if let Err(e) = result {
-        eprintln!("{e}");
-        std::process::exit(1);
-    }
+        .build(tauri::generate_context!());
+    let app = match result {
+        Ok(app) => app,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
+    app.run(|_app, _event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } = _event
+        {
+            if let Some(w) = _app.get_webview_window("main") {
+                let _ = show(&w);
+            }
+        }
+    });
 }
 #[test]
 fn origins() {

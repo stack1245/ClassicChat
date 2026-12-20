@@ -1,1 +1,1 @@
-{"name":"classicchat","version":"0.1.0","private":true,"scripts":{"tauri":"tauri"},"devDependencies":{"@tauri-apps/cli":"2.13.1"}}
+{"name":"classicchat","version":"1.0.0","private":true,"scripts":{"tauri":"tauri"},"devDependencies":{"@tauri-apps/cli":"2.13.1"}}
