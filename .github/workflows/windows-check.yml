@@ -1,0 +1,51 @@
+name: Windows x64 package checks
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run tauri build -- --no-bundle
+      - shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler installer/classicchat.iss
+          if ($LASTEXITCODE) { throw 'ISCC' }
+          ./tests/installer.ps1
+      - name: Verify window restoration after normal launch
+        shell: pwsh
+        run: |
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowState {
+              [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+              [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr handle);
+          }
+          "@
+          $exe = (Resolve-Path src-tauri/target/release/classicchat.exe).Path
+          $first = Start-Process $exe -PassThru
+          for ($i=0; $i -lt 60; $i++) {
+              $first.Refresh()
+              if ($first.MainWindowTitle -eq 'ClassicChat') { break }
+              Start-Sleep -Milliseconds 500
+          }
+          if ($first.MainWindowTitle -ne 'ClassicChat') { throw 'No main window' }
+          $handle = $first.MainWindowHandle
+          "Focused on startup = $([WindowState]::GetForegroundWindow() -eq $handle)"
+          if (!$first.CloseMainWindow()) { throw 'Close failed' }
+          Start-Sleep 2
+          if ($first.HasExited -or [WindowState]::IsWindowVisible($handle)) { throw 'Hide failed' }
+          $second = Start-Process $exe -PassThru
+          if (!$second.WaitForExit(15000)) { throw 'Second process remained' }
+          Start-Sleep 1
+          if (![WindowState]::IsWindowVisible($handle)) { throw 'Same window not restored' }
+          if ([WindowState]::GetForegroundWindow() -ne $handle) { throw 'Focus was not restored' }
+          'Same window restored and focused'
