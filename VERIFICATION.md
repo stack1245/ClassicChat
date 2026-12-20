@@ -1,3 +1,20 @@
+# ClassicChat v1.0.0 후보 검증
+
+정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
+
+| 검증 범위 | 결과와 증거 |
+| --- | --- |
+| 코드 기준 | 1af873e. 7312a47과 579eac3은 워크플로, 출시 기준, 테스트 변경입니다. |
+| 정적 검사 | npm install, cargo fmt --check, cargo clippy --all-targets -- -D warnings, cargo check 통과. Clippy의 불필요한 참조를 수정하고 재검사했습니다. |
+| 자동 테스트 | cargo test 7건, node --test tests/*.cjs 8건 통과. 단축키 롤백·충돌, 설정 복구, 미니 위치 계산, 도메인, 권한, CSS 모의 테스트 및 설정 화면 이벤트를 포함합니다. |
+| Windows x64 | Tauri 빌드 및 ISCC 통과. tests/installer.ps1의 버전 문자열 공백과 레지스트리 키 길이 문제를 수정해 격리 설치, 등록, 원본 EXE 해시, 제거, 잔여물 검사를 통과했습니다. |
+| Windows ARM64 | 로컬 MSVC ARM64 링커 누락. [네이티브 실행기](https://github.com/stack1245/ClassicChat/actions/runs/50659658700) 결과 확인 필요. |
+| macOS | [Universal 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50658755490)와 lipo의 x86_64·arm64 검사, hdiutil verify 통과. ZIP 해시 확인 후 추출한 DMG SHA256은 9c5547084a445acbd69101931344b78efb3d7750a836cb963feffa678011f371입니다. |
+| Windows 창과 단축키 | 숨김·단일 인스턴스·동일 창 복원 통과. 백그라운드 재실행 후 전경 포커스 비교 실패. Alt+Space가 이미 점유된 환경에서 Ctrl+Alt+Space 등록을 검사해 실행 전 0, 동작 중 1409(이미 등록됨), 종료 후 0을 확인했습니다. 키 입력은 미실행입니다. |
+| 출시 전 실기 | 로그인·세션, 실제 웹뷰의 링크·IPC·DOM·CSP, 단축키 입력·트레이 전체 메뉴, 다중 모니터, 최소 OS와 Mac 실기 등은 미검증입니다. 코드 서명과 공증은 적용하지 않았습니다. |
+
+아래는 이전 버전의 검증 기록입니다. v1.0.0에서는 기본 호출 대상이 mini이고 창 상태 저장 대상도 main과 mini로 확대됐습니다.
+
 # ClassicChat v0.1.0 검증 기록
 
 빌드 기준 커밋은 adf1b44입니다. 통과는 표시한 범위에 한정됩니다.

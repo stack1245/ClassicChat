@@ -1,0 +1,54 @@
+name: macOS package checks
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Universal macOS build run ID
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-macOS
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Mount, install and launch on a clean runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          sw_vers
+          shasum -a 256 *.dmg
+          hdiutil verify *.dmg
+          mountpoint="$RUNNER_TEMP/ClassicChatVolume"
+          mkdir "$mountpoint"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" *.dmg
+          app="$RUNNER_TEMP/ClassicChat.app"
+          ditto "$mountpoint/ClassicChat.app" "$app"
+          hdiutil detach "$mountpoint"
+          plist="$app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = io.github.stack1245.classicchat
+          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 1.0.0
+          test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = 14.0
+          bin="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")"
+          lipo "$bin" -verify_arch arm64 x86_64
+          open "$app"
+          sleep 10
+          pid=$(pgrep -fx "$bin" || pgrep -f "^$bin ")
+          test "$(echo "$pid" | wc -l)" -eq 1
+          open -n "$app"
+          sleep 4
+          test "$(pgrep -f "^$bin( |$)")" = "$pid"
+          config="$HOME/Library/Application Support/io.github.stack1245.classicchat/settings.json"
+          test "$(plutil -extract launcherTarget raw "$config")" = mini
+          echo "Launch and single instance verified"
