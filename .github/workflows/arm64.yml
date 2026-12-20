@@ -1,0 +1,32 @@
+name: Windows ARM64
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+      - run: rustup default stable-aarch64-pc-windows-msvc
+      - run: npm ci
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: npm run tauri build -- --no-bundle --target aarch64-pc-windows-msvc
+      - shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler /DArm64 installer/classicchat.iss
+          if ($LASTEXITCODE) { throw 'ISCC' }
+          $exe = 'src-tauri/target/aarch64-pc-windows-msvc/release/classicchat.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ([BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes,60)+4) -ne 0xaa64) { throw 'PE architecture' }
+          ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -Binary $exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClassicChat-arm64
+          path: dist/*-arm64.exe
+          if-no-files-found: error

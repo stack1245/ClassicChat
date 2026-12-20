@@ -1,0 +1,31 @@
+# ClassicChat 1.0.0 출시 기준
+
+[Windows Classic 공식 안내](https://help.openai.com/en/articles/9982051-using-the-chatgpt-windows-app)와 [macOS 지원 안내](https://help.openai.com/en/articles/9275200-downloading-the-chatgpt-macos-app)를 기준으로 한다. 로컬 Windows Classic 1.2026.190.0의 패키지 최소 빌드는 18362다. 더 넓은 공개 기준인 17763에서도 확인한다.
+
+각 단계의 모든 항목에 실행 환경과 결과가 남아야 출시할 수 있다. 미실행은 통과로 집계하지 않는다.
+
+| 단계 | 완료 기준 |
+| --- | --- |
+| M1 창과 호출 | 처음에는 미니 창이 작업 영역 하단 중앙에 나타난다. 이동과 재시작 후 위치를 유지하고 모니터 분리 후에도 접근 가능하다. 기존 설정은 보존한다. 중복 실행과 최소화 복원 시 동일한 창과 웹뷰가 입력 포커스를 받는다. |
+| M2 대화와 로그인 | 실제 로그인과 인증 팝업, 메인·미니 간 세션 공유, 재시작 후 유지, 새 대화·전송·복사·스크롤·첨부를 확인한다. 외부 링크는 기본 브라우저에서 열리고 원격 IPC는 거부된다. |
+| M3 단축키와 상주 | Alt 또는 Option과 Space를 함께 누르면 한 번만 전환된다. OS 등록 충돌과 변경 실패 복구, 트레이 6개 항목, 닫기와 종료, 항상 위, 시작 숨김, macOS Dock 재호출을 확인한다. |
+| M4 화면과 설정 | 두 테마에서 키보드로 설정을 바꾸고 재시작 후 유지한다. 손상 원본을 보존한다. Classic Mode를 켰다가 꺼도 입력 및 대화 내용이 보존되고 실제 CSP 아래에서 스타일이 완전히 제거된다. |
+| M5 배포 | Windows 10 17763 이상 x64·ARM64와 macOS 14 이상 Intel·Apple Silicon에서 설치, 실행, 제거를 확인한다. WebView2 미설치 안내, 업데이트 시 설정 보존, 서명·공증 상태를 기록한다. 정적 검사, 테스트, 패키지 아키텍처와 체크섬을 확인하고 검증 기록을 갱신한 후 태그와 릴리스를 게시한다. |
+
+## 재현 명령
+
+Windows에서 npm install 후 다음 검사를 실행한다. macOS는 저장소의 Universal macOS 워크플로에서 두 아키텍처와 DMG를 검증한다.
+
+```powershell
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo check --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml
+node --test tests/*.cjs
+npm run tauri build -- --no-bundle
+iscc installer/classicchat.iss
+./tests/installer.ps1
+rustup target add aarch64-pc-windows-msvc
+npm run tauri build -- --no-bundle --target aarch64-pc-windows-msvc
+iscc /DArm64 installer/classicchat.iss
+```
