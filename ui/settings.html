@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassicChat</title>
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="settings.js"></script>
+</head>
+<body>
+  <main>
+    <h1 id="heading"></h1>
+    <fieldset id="controls" disabled aria-labelledby="heading">
+      <label><span id="shortcutEnabledLabel"></span><input id="shortcutEnabled" type="checkbox" role="switch"></label>
+      <form id="editor">
+        <input id="shortcut" aria-describedby="status error" autocomplete="off" spellcheck="false">
+        <button id="apply" type="submit"></button>
+      </form>
+      <p id="status" role="status"></p>
+      <p id="error" role="alert"></p>
+      <label><span id="launcherTargetLabel"></span>
+        <select id="launcherTarget">
+          <option id="main" value="main"></option>
+          <option id="mini" value="mini"></option>
+        </select>
+      </label>
+      <label><span id="classicModeLabel"></span><input id="classicMode" type="checkbox" role="switch"></label>
+      <label><span id="alwaysOnTopLabel"></span><input id="alwaysOnTop" type="checkbox" role="switch"></label>
+      <label><span id="closeToTrayLabel"></span><input id="closeToTray" type="checkbox" role="switch"></label>
+      <label><span id="startHiddenLabel"></span><input id="startHidden" type="checkbox" role="switch"></label>
+    </fieldset>
+    <footer>
+      <h2 id="about"></h2>
+      <p id="version"></p>
+      <p id="notice"></p>
+    </footer>
+  </main>
+</body>
+</html>

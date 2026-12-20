@@ -1,0 +1,75 @@
+:root {
+  --background: #fff;
+  --foreground: #0a0a0a;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --muted-foreground: #525252;
+  --border: #e5e5e5;
+  --destructive: #b91c1c;
+  --radius: .625rem;
+  font: 14px/1.5 system-ui, sans-serif;
+  color: var(--foreground);
+  background: var(--background);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { margin: auto; max-width: 36rem; padding: clamp(16px, 5vw, 28px); }
+h1 { margin: 0 0 8px; font-size: 1.65rem; letter-spacing: -.04em; }
+fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
+label, form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+label { min-height: 50px; font-weight: 500; cursor: pointer; }
+label + label, footer { border-top: 1px solid var(--border); }
+input, button, select {
+  font: inherit;
+  color: inherit;
+  background: var(--background);
+  border: 1px solid var(--muted-foreground);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 6px 10px;
+  min-height: 36px;
+}
+#shortcut { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
+select, button { cursor: pointer; }
+button {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+  padding-inline: 18px;
+  font-weight: 500;
+}
+button:hover { opacity: .9; }
+[role="switch"] {
+  appearance: none;
+  margin: 0;
+  padding: 2px;
+  width: 42px;
+  min-height: 24px;
+  flex: none;
+  border-radius: 99px;
+  background: var(--border);
+  cursor: pointer;
+}
+[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+[role="switch"]:checked { background: var(--primary); }
+[role="switch"]:checked::before { margin-left: auto; background: var(--background); }
+:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
+p { font-size: .93rem; color: var(--muted-foreground); margin: 3px 0; overflow-wrap: anywhere; }
+#status { margin-top: 8px; }
+#error { color: var(--destructive); }
+h2 { margin: 16px 0 6px; font-size: 1rem; font-weight: 600; }
+@media (forced-colors: active) {
+  [role="switch"] { appearance: auto; }
+  [role="switch"]::before { content: none; }
+}

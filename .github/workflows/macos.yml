@@ -1,0 +1,24 @@
+name: Universal macOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: npm run tauri build -- --target universal-apple-darwin
+      - run: |
+          cd src-tauri/target/universal-apple-darwin/release
+          lipo -verify_arch x86_64 arm64 classicchat
+          hdiutil verify bundle/dmg/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClassicChat-macOS
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error

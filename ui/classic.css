@@ -1,0 +1,16 @@
+/* TODO(verify): Check these selectors against signed-in desktop and mini layouts. */
+/* Hide the sidebar upgrade promotion to keep navigation focused on chats. */
+nav [data-testid="accounts-plan-upgrade"] {
+  display: none !important;
+}
+
+/* Hide the header upgrade shortcut to leave more room for the model selector. */
+header [data-testid="upgrade-button"] {
+  display: none !important;
+}
+
+/* Flatten user message bubbles for a classic transcript appearance. */
+[data-testid^="conversation-turn-"] [data-testid="user-message"] {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
