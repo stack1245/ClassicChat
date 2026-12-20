@@ -1,0 +1,233 @@
+use super::*;
+use serde_json::json;
+use std::{
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
+};
+
+fn eventually(name: &str, mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !condition() {
+        assert!(Instant::now() < deadline, "timeout: {name}");
+        thread::sleep(Duration::from_millis(200));
+    }
+    println!("PASS {name}");
+}
+
+fn js(window: &Window, script: &str) -> bool {
+    let (tx, rx) = mpsc::channel();
+    window
+        .eval_with_callback(script, move |result| {
+            let _ = tx.send(result);
+        })
+        .unwrap();
+    rx.recv_timeout(Duration::from_secs(3))
+        .is_ok_and(|v| v == "true")
+}
+
+fn exercise(app: &AppHandle) {
+    let main = app.get_webview_window("main").unwrap();
+    assert!(app.get_webview_window("mini").is_none());
+    assert_eq!(snapshot(app).launcher_target, "mini");
+    toggle(app, "mini").unwrap();
+    let mini = app.get_webview_window("mini").unwrap();
+    eventually("mini visible", || mini.is_visible().unwrap());
+    let size = mini
+        .inner_size()
+        .unwrap()
+        .to_logical::<f64>(mini.scale_factor().unwrap());
+    assert!((size.width - 420.).abs() < 2. && (size.height - 640.).abs() < 2.);
+    settings(app).unwrap();
+    let local = app.get_webview_window("settings").unwrap();
+    settings(app).unwrap();
+    assert_eq!(
+        local.hwnd().unwrap(),
+        app.get_webview_window("settings").unwrap().hwnd().unwrap()
+    );
+    eventually("local settings IPC", || {
+        js(
+            &local,
+            "document.getElementById('controls')?.disabled===false",
+        )
+    });
+    eventually("mini origin", || {
+        js(
+            &mini,
+            "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
+        )
+    });
+    mini.eval("window.__TAURI__.core.invoke('get_settings').then(()=>false,e=>{window.__qaDenied=/denied|not allowed/i.test(String(e))})").unwrap();
+    eventually("remote mini denied", || {
+        js(&mini, "window.__qaDenied===true")
+    });
+    local
+        .eval("document.getElementById('alwaysOnTop').click()")
+        .unwrap();
+    eventually("topmost on both windows and tray", || {
+        snapshot(app).always_on_top
+            && main.is_always_on_top().unwrap()
+            && mini.is_always_on_top().unwrap()
+            && app.state::<Checks>().top.is_checked().unwrap()
+    });
+    local
+        .eval("document.getElementById('classicMode').click()")
+        .unwrap();
+    eventually("shared webview storage", || {
+        js(
+            &main,
+            "(localStorage.setItem('classicchat-qa-test','shared'),true)",
+        ) && js(
+            &mini,
+            "localStorage.getItem('classicchat-qa-test')==='shared'",
+        )
+    });
+    main.eval("localStorage.removeItem('classicchat-qa-test')")
+        .unwrap();
+    let styled = "!!window[Symbol.for('io.github.stack1245.classicchat.style')]";
+    eventually("classic settings to main, mini and tray", || {
+        app.state::<Checks>().classic.is_checked().unwrap()
+            && js(&main, styled)
+            && js(&mini, styled)
+    });
+    mini.eval("window.__qaReload=true;location.reload()")
+        .unwrap();
+    eventually("classic restored after reload", || {
+        js(&mini, "window.__qaReload===undefined && document.readyState==='complete' && location.origin==='https://chatgpt.com'") && js(&mini,styled)
+    });
+    main.eval("void window.open('https://auth.openai.com/','_blank')")
+        .unwrap();
+    eventually("auth popup created", || {
+        app.get_webview_window("auth-1").is_some()
+    });
+    let auth = app.get_webview_window("auth-1").unwrap();
+    eventually("auth origin", || {
+        js(
+            &auth,
+            "location.origin==='https://auth.openai.com' && document.readyState!=='loading'",
+        )
+    });
+    assert!(js(&auth, &format!("!({styled})")));
+    auth.eval("window.__TAURI__.core.invoke('get_settings').catch(e=>{window.__qaDenied=/denied|not allowed/i.test(String(e))})").unwrap();
+    eventually("auth IPC denied", || js(&auth, "window.__qaDenied===true"));
+    auth.close().unwrap();
+    let occupied = "Ctrl+Alt+Shift+F10";
+    let shortcuts = app.global_shortcut();
+    shortcuts.register(occupied).unwrap();
+    let before = serde_json::to_value(prefs::get_settings(local.clone()).unwrap()).unwrap();
+    assert!(change(app, json!({"shortcut":occupied})).is_err());
+    shortcuts.unregister(occupied).unwrap();
+    let after = serde_json::to_value(prefs::get_settings(local.clone()).unwrap()).unwrap();
+    assert_eq!(before, after);
+    assert!(shortcuts.is_registered(before["activeShortcut"].as_str().unwrap()));
+    println!("PASS occupied shortcut preserves active binding");
+    change(app, json!({"classicMode":false,"alwaysOnTop":false})).unwrap();
+    eventually("settings event and style cleanup", || {
+        js(&local,"!document.getElementById('classicMode').checked && !document.getElementById('alwaysOnTop').checked") && js(&main,&format!("!({styled})")) && js(&mini,&format!("!({styled})")) && !mini.is_always_on_top().unwrap() && !main.is_always_on_top().unwrap()
+    });
+    let mut position = mini.outer_position().unwrap();
+    position.x += 35;
+    position.y -= 45;
+    mini.set_position(position).unwrap();
+    eventually("mini moved", || mini.outer_position().unwrap() == position);
+    mini.close().unwrap();
+    eventually("mini closed", || app.get_webview_window("mini").is_none());
+    toggle(app, "mini").unwrap();
+    let reopened = app.get_webview_window("mini").unwrap();
+    eventually("mini placement restored", || {
+        reopened.outer_position().unwrap() == position
+    });
+    reopened.close().unwrap();
+    local.close().unwrap();
+    eventually("independent close", || {
+        app.get_webview_window("settings").is_none()
+            && app.get_webview_window("mini").is_none()
+            && app.get_webview_window("main").is_some()
+    });
+}
+
+#[test]
+#[ignore = "Requires an interactive Windows desktop and WebView2"]
+fn native_windows() {
+    let mut context = tauri::generate_context!();
+    let suffix =
+        std::env::var("CLASSICCHAT_TEST_ID").unwrap_or_else(|_| std::process::id().to_string());
+    assert!(
+        !suffix.is_empty() && suffix.len() <= 32 && suffix.bytes().all(|b| b.is_ascii_hexdigit())
+    );
+    let id = format!("io.github.stack1245.classicchat.qa{suffix}");
+    let restart = std::env::var_os("CLASSICCHAT_TEST_RESTART").is_some();
+    context.config_mut().identifier = id.clone();
+    let app = tauri::Builder::default()
+        .any_thread()
+        .invoke_handler(tauri::generate_handler![
+            prefs::get_settings,
+            prefs::update_settings
+        ])
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_filter(|s| matches!(s, "main" | "mini"))
+                .with_state_flags(flags())
+                .build(),
+        )
+        .build(context)
+        .unwrap();
+    let path = app.path().app_data_dir().unwrap();
+    assert!(path.ends_with(&id) && path.exists() == restart);
+    println!("QA profile {id}");
+    let result = std::sync::Arc::new(AtomicBool::new(false));
+    let finished = result.clone();
+    let code = app.run_return(move |app, event| {
+        if matches!(event, tauri::RunEvent::Ready) {
+            app.manage(Model::load(app).unwrap());
+            tray(app).unwrap();
+            chat(app, "main").unwrap();
+            let a = app.clone();
+            let flag = finished.clone();
+            thread::spawn(move || {
+                let b = a.clone();
+                let ok = thread::spawn(move || {
+                    if restart {
+                        let state: serde_json::Value = serde_json::from_slice(
+                            &std::fs::read(
+                                b.path()
+                                    .app_config_dir()
+                                    .unwrap()
+                                    .join(".window-state.json"),
+                            )
+                            .unwrap(),
+                        )
+                        .unwrap();
+                        toggle(&b, "mini").unwrap();
+                        for label in ["main", "mini"] {
+                            let w = b.get_webview_window(label).unwrap();
+                            let saved = &state[label];
+                            eventually(&format!("restart placement {label}"), || {
+                                let pos = w.outer_position().unwrap();
+                                let size = w.inner_size().unwrap();
+                                saved["x"] == pos.x
+                                    && saved["y"] == pos.y
+                                    && saved["width"] == size.width
+                                    && saved["height"] == size.height
+                            });
+                        }
+                    } else {
+                        exercise(&b)
+                    }
+                })
+                .join()
+                .is_ok();
+                flag.store(ok, Ordering::SeqCst);
+                a.exit(i32::from(!ok));
+            });
+        }
+    });
+    assert_eq!(code, 0);
+    assert!(result.load(Ordering::SeqCst));
+}

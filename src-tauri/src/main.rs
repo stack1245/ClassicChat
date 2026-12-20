@@ -348,3 +348,6 @@ fn origins() {
         assert!(!allowed(&s.parse().unwrap()));
     }
 }
+
+#[cfg(all(test, target_os = "windows"))]
+mod desktop_test;
