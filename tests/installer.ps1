@@ -5,11 +5,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $setup = Get-Item -LiteralPath $Installer
-if ($setup.VersionInfo.FileDescription -ne 'ClassicChat Setup 1.0.0') {
+if ($setup.VersionInfo.FileDescription.TrimEnd() -ne 'ClassicChat Setup 1.0.0') {
     throw 'Expected the 1.0.0 installer with isolated test AppId support.'
 }
 $expected = (Get-FileHash -LiteralPath $Binary).Hash
-$id = [guid]::NewGuid().ToString('N')
+$id = [guid]::NewGuid().ToString('N').Substring(0,10)
 $dir = Join-Path ([IO.Path]::GetTempPath()) "ClassicChat Test $id"
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.stack1245.classicchat.test.${id}_is1"
 if ((Test-Path -LiteralPath $dir) -or (Test-Path -LiteralPath $key)) {
