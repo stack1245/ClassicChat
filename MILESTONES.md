@@ -29,3 +29,5 @@ rustup target add aarch64-pc-windows-msvc
 npm run tauri build -- --no-bundle --target aarch64-pc-windows-msvc
 iscc /DArm64 installer/classicchat.iss
 ```
+
+Windows x64에서 실행 중인 ClassicChat이 없을 때 PowerShell 7과 Node.js 24로 `./tests/webview.ps1`을 실행한다. 실행 파일은 먼저 릴리스 모드로 빌드한다. 검사는 임시 WebView2 프로필에서만 루프백 디버깅 포트를 열고, 테스트가 시작한 프로세스를 종료한 다음 임시 프로필을 휴지통으로 옮긴다. 실행 중 로그인하지 않는다.

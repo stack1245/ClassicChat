@@ -13,8 +13,10 @@
 | Mac 실기 | [macOS 15.8.3 arm64 및 x86_64](https://github.com/stack1245/ClassicChat/actions/runs/50660070486)에서 같은 SHA256의 DMG 마운트, 앱 복사, 최소 버전 14.0 및 버전 정보 확인, 실행, 두 번째 실행 후 기존 PID 단독 유지와 설정 파일의 기본 대상 mini 검사를 통과했습니다. |
 | Windows 창과 단축키 | 숨김·단일 인스턴스·동일 창 복원 통과. [일반 실행](https://github.com/stack1245/ClassicChat/actions/runs/50660271090)에서는 최초 실행과 복원 후 전경 HWND가 모두 일치했습니다. 로컬에서 WindowStyle Hidden으로 시작한 백그라운드 재실행은 전경 비교에 실패했습니다. Alt+Space가 이미 점유된 환경에서 Ctrl+Alt+Space 등록을 검사해 실행 전 0, 동작 중 1409(이미 등록됨), 종료 후 0을 확인했습니다. 키 입력은 미실행입니다. |
 | Windows 실제 웹뷰 | 격리된 WebView2 프로필에서 ChatGPT 문서와 쿠키 안내, 비필수 쿠키 거부 후 로그인과 입력란(mobile-composer-prompt), 로그인 선택 후 인증 옵션 표시를 확인했습니다. 자격 증명 입력과 전송은 미실행입니다. |
+| WebView2 실기 | Windows x64 릴리스 실행 파일로 tests/webview.ps1 통과. 원격 main에서 설정 조회와 변경 명령이 모두 거부됐습니다. about:blank 차단과 auth.openai.com 분리 창 생성, 메인 탐색 유지도 확인했습니다. |
+| CSS 및 프로필 | 실제 비로그인 페이지에 동일한 Classic Mode 소스를 평가했습니다. 인라인 규칙 3개를 중복 없이 적용하고 완전히 제거하는 과정을 두 차례 확인했습니다. 격리 프로필에서 시험용 localStorage 값이 프로세스 재시작 후 유지됐습니다. 사용자 쿠키와 인증 정보는 읽지 않았습니다. |
 | SHA256 | 아래 세 파일을 tests/checksums.ps1로 dist/v1.0.0에 모아 SHA256SUMS.txt를 생성하고 각 복사본을 재검증했습니다. |
-| 출시 전 실기 | 로그인·세션, 실제 웹뷰의 링크·IPC·DOM·CSP, 단축키 입력·트레이 전체 메뉴, 다중 모니터, 최소 OS와 Mac 상호작용 등은 미검증입니다. 코드 서명과 공증은 적용하지 않았습니다. |
+| 출시 전 실기 | 로그인 후 세션과 IdP 인증 완료, 외부 브라우저, 로그인 후 DOM, CSP 차단 시 대체 스타일, 미니 및 인증 창 IPC, 단축키 입력·트레이 전체 메뉴, 다중 모니터, 최소 OS와 Mac 상호작용 등은 미검증입니다. 코드 서명과 공증은 적용하지 않았습니다. |
 
 ~~~text
 29bd3119dbdeaa2306bd2116012e61bcdbe7136dca8c4f8cd875480dc31c79c9  ClassicChat-1.0.0-x64.exe
