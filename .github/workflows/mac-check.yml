@@ -5,6 +5,11 @@ on:
       run_id:
         description: Universal macOS build run ID
         required: true
+        type: string
+      sha256:
+        description: SHA256 of the candidate DMG
+        required: true
+        type: string
 permissions:
   actions: read
   contents: read
@@ -17,25 +22,51 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
+      - name: Verify Universal macOS build origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -er --arg repo "$GITHUB_REPOSITORY" 'select(.path == ".github/workflows/macos.yml" and
+              .event == "workflow_dispatch" and .head_branch == "main" and
+              .head_repository.full_name == $repo and .conclusion == "success") | .head_sha'
       - uses: actions/download-artifact@v4
         with:
           name: ClassicChat-macOS
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - name: Mount, install and launch on a clean runner
+        env:
+          PACKAGE_SHA: ${{ inputs.sha256 }}
         shell: bash
         run: |
           set -euo pipefail
           uname -m
           sw_vers
-          shasum -a 256 *.dmg
-          hdiutil verify *.dmg
+          dmg=ClassicChat_1.0.0_universal.dmg
+          [[ "$PACKAGE_SHA" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$PACKAGE_SHA" "$dmg" | shasum -a 256 -c -
+          hdiutil verify "$dmg"
+          # Report distribution readiness separately from functional checks.
+          report() {
+            local status=0
+            "$@" || status=$?
+            printf '%s exit=%d\n' "$*" "$status" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          report xcrun stapler validate "$dmg"
           mountpoint="$RUNNER_TEMP/ClassicChatVolume"
           mkdir "$mountpoint"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" *.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$dmg"
           app="$RUNNER_TEMP/ClassicChat.app"
           ditto "$mountpoint/ClassicChat.app" "$app"
           hdiutil detach "$mountpoint"
+          report codesign -dv --verbose=2 "$app"
+          report codesign --verify --deep --strict "$app"
+          report xcrun stapler validate "$app"
+          report spctl --assess --type execute --verbose=2 "$app"
           plist="$app/Contents/Info.plist"
           test "$(plutil -extract CFBundleIdentifier raw "$plist")" = io.github.stack1245.classicchat
           test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 1.0.0
