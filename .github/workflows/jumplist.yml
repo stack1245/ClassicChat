@@ -2,6 +2,10 @@ name: Windows installed jump list
 on:
   workflow_dispatch:
     inputs:
+      switch_shell:
+        description: Toggle Windows mode only while ClassicChat runs
+        type: boolean
+        default: false
       dark_shell:
         description: Verify dark Windows taskbar and jump list
         type: boolean
@@ -53,25 +57,10 @@ jobs:
         if: inputs.dark_shell
         shell: pwsh
         run: |
-          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted desktop required' }
-          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-          if (!(Test-Path $key)) { New-Item $key -Force | Out-Null }
-          foreach ($property in 'SystemUsesLightTheme','AppsUseLightTheme') {
-            New-ItemProperty $key -Name $property -Value 0 -PropertyType DWord -Force | Out-Null
-          }
-          Add-Type @'
-          using System;
-          using System.Runtime.InteropServices;
-          public static class ThemeNotification {
-              [DllImport("user32.dll",CharSet=CharSet.Unicode)]
-              public static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,IntPtr w,string l,uint flags,uint timeout,out IntPtr result);
-          }
-          '@
-          $result = [IntPtr]::Zero
-          [void][ThemeNotification]::SendMessageTimeout([IntPtr]65535,26,[IntPtr]::Zero,'ImmersiveColorSet',2,1000,[ref]$result)
-          Start-Sleep 3
+          ./tests/set-shell-theme.ps1 -Mode 0
       - name: Install and exercise candidate
         env:
+          SWITCH_SHELL: ${{ inputs.switch_shell }}
           PACKAGE_SHA: ${{ inputs.sha256 }}
         run: ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-x64.exe -JumpList -PackageHash $env:PACKAGE_SHA
       - uses: actions/upload-artifact@v4

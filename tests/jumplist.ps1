@@ -143,6 +143,17 @@ function Invoke-JumpTask([int]$Index) {
     throw 'Jump list is incomplete'
 }
 Start-Sleep 4
+if ($env:SWITCH_SHELL -eq 'true') {
+    $themeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    $original = Get-ItemProperty -Path $themeKey
+    $next = if ($original.SystemUsesLightTheme -eq 0) { 1 } else { 0 }
+    & "$PSScriptRoot/set-shell-theme.ps1" -Mode $next -SystemOnly
+    $changed = Get-ItemProperty -Path $themeKey
+    if ($changed.SystemUsesLightTheme -ne $next -or $changed.AppsUseLightTheme -ne $original.AppsUseLightTheme) {
+        throw 'Expected only Windows mode to change'
+    }
+    Write-Host "Changed Windows mode to $next without changing app theme"
+}
 $folder = Join-Path $env:APPDATA 'Microsoft/Windows/Recent/CustomDestinations'
 $matchesFound = 0
 foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.customDestinations-ms') {
