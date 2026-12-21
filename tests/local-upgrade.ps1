@@ -1,6 +1,6 @@
 # Test local x64 packages only. The original 0.1.0 installer has a fixed AppId.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$CandidateSHA256)
+param([Parameter(Mandatory)][string]$CandidateSHA256,[switch]$TestProfile)
 $ErrorActionPreference = 'Stop'
 $old = Get-Item "$PSScriptRoot/../dist/ClassicChat-0.1.0-x64.exe"
 $new = Get-Item "$PSScriptRoot/../dist/ClassicChat-1.0.0-x64.exe"
@@ -19,6 +19,12 @@ foreach ($path in $existing) {
 }
 if (Get-Process classicchat -ErrorAction Ignore) { throw 'Application in use' }
 $before = if (Test-Path $settings) { (Get-FileHash $settings).Hash }
+$profileDir = Split-Path $settings
+$bounds = Join-Path $profileDir '.window-state.json'
+if ($TestProfile -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
+    $env:GITHUB_ACTIONS -ne 'true' -or (Test-Path $profileDir))) {
+    throw 'Profile fixtures require an empty GitHub-hosted desktop'
+}
 function Invoke-TestPackage([string]$File, [string]$Options) {
     $result = Start-Process -FilePath $File -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS $Options" -WindowStyle Hidden -Wait -PassThru
     if ($result.ExitCode) { throw "Package failed with code $($result.ExitCode)" }
@@ -35,6 +41,19 @@ try {
     if ((Confirm-UpgradePath) -ne '0.1.0' -or !(Test-Path $shortcut)) { throw 'Original install failed' }
     $original = (Get-FileHash $exe).Hash
     Write-Output 'PASS original package and Start menu shortcut'
+    if ($TestProfile) {
+        $null = New-Item -ItemType Directory -Path $profileDir
+        @{
+            version=1; shortcut='Ctrl+Alt+F10'; shortcutEnabled=$false; launcherTarget='main'
+            alwaysOnTop=$true; closeToTray=$true; startHidden=$false; classicMode=$true
+        } | ConvertTo-Json | Set-Content $settings
+        @{main=@{
+            x=76; y=58; width=718; height=451; prev_x=76; prev_y=58
+            maximized=$false; visible=$true; decorated=$true; fullscreen=$false
+        }} | ConvertTo-Json | Set-Content $bounds
+        $before = (Get-FileHash $settings).Hash
+        $oldBounds = (Get-FileHash $bounds).Hash
+    }
     Invoke-TestPackage $new.FullName '/TASKS="!desktopicon"'
     if ((Confirm-UpgradePath) -ne '1.0.0') { throw 'Upgrade registration failed' }
     $hash = (Get-FileHash $exe).Hash
@@ -47,6 +66,44 @@ try {
     }
     Write-Output 'PASS Start menu AppUserModelID'
     Write-Output 'PASS in-place upgrade, registration, shortcuts and installed binary'
+    if ($TestProfile) {
+        if ((Get-FileHash $bounds).Hash -ne $oldBounds -or (Get-FileHash $settings).Hash -ne $before) {
+            throw 'Installation changed the legacy profile'
+        }
+        Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class UpgradeWindow {
+    public struct Rect { public int left,top,right,bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect r);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr w,out Rect r);
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr w,int index);
+    public static bool Restored(IntPtr w) {
+        Rect frame,client;
+        return w!=IntPtr.Zero && GetWindowRect(w,out frame) && GetClientRect(w,out client)
+            && frame.left==76 && frame.top==58 && client.right==718 && client.bottom==451
+            && (GetWindowLongW(w,-20)&8)!=0;
+    }
+}
+'@
+        $app = Start-Process $exe -WindowStyle Hidden -PassThru
+        try {
+            for ($i=0;$i -lt 80;$i++) {
+                Start-Sleep -Milliseconds 250
+                $app.Refresh()
+                if ($app.HasExited) { throw 'Upgraded app exited' }
+                if ([UpgradeWindow]::Restored($app.MainWindowHandle)) { break }
+            }
+            if ($i -eq 80) { throw 'Upgraded app did not restore location, size and always-on-top' }
+            Write-Output 'PASS upgraded app restored main position, client size and always-on-top'
+            $quit = Start-Process $exe -ArgumentList '--quit' -WindowStyle Hidden -PassThru
+            if (!$quit.WaitForExit(15000) -or $quit.ExitCode -or !$app.WaitForExit(15000) -or $app.ExitCode) {
+                throw 'Upgraded app did not exit cleanly'
+            }
+        } finally {
+            if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
+        }
+    }
 } finally {
     if ((Test-Path $uninstaller) -and (Test-Path $key)) {
         [void](Confirm-UpgradePath)
@@ -57,4 +114,11 @@ Start-Sleep 2
 foreach ($path in $existing) { if (Test-Path $path) { throw "Remaining path $path" } }
 $after = if (Test-Path $settings) { (Get-FileHash $settings).Hash }
 if ($before -ne $after) { throw 'Settings changed' }
+if ($TestProfile) {
+    $saved = (Get-Content $bounds -Raw | ConvertFrom-Json).main
+    if ($saved.x -ne 76 -or $saved.y -ne 58 -or $saved.width -ne 718 -or $saved.height -ne 451) {
+        throw 'Window state changed after shutdown or removal'
+    }
+    Write-Output 'PASS legacy window bounds retained after removal'
+}
 Write-Output 'PASS preserved profile and clean uninstall'
