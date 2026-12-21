@@ -2,7 +2,25 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## 현재 후보 531f649
+## 현재 후보 f929611 / 68fbbf0
+
+macOS 메인·미니 창에서 연결 실패 시 재시도 화면을 표시합니다. 재시도하면 ChatGPT 홈으로 이동하며 작성 중인 내용의 복구는 보장하지 않습니다. 두 커밋의 차이는 tests/offline.m뿐입니다.
+
+[macOS 15 양쪽 아키텍처의 WKWebView 검사](https://github.com/stack1245/ClassicChat/actions/runs/50826566539)에서 로컬 연결을 끊어 -1005 오류를 재현했습니다. 실제 복구 처리기와 번들 HTML·CSS를 시험용 웹뷰에서 실행하고 재시도 시 기존 탐색 정책에 홈 주소가 전달되는 것까지 확인했습니다. 설치본에서 DNS 장애를 재현한 시험은 아닙니다.
+
+[Universal DMG 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50825920381)와 [동일 DMG의 Intel 및 Apple Silicon 실행 검사](https://github.com/stack1245/ClassicChat/actions/runs/50827087532)가 통과했습니다. 두 바이너리의 배포 대상 14.0과 macOS 15에서 단일 실행·숨김 시작·재호출을 확인했습니다.
+
+Windows에서 fmt, Clippy, check, Rust 11건, JavaScript 9건, x64 설치·제거, v0.1.0 업그레이드 및 WebView 재시작을 검증했습니다. [x64 창·트레이 검사](https://github.com/stack1245/ClassicChat/actions/runs/50826795719)와 [ARM64 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50826795783)도 통과했습니다. 최소 OS 실기, 원본과 다중 화면 대조, 실제 계정 로그인·대화, 캡처 자동 첨부, 트레이 로그아웃 및 macOS 앱 연동은 남아 있습니다.
+
+tests/checksums.ps1로 세 파일의 복사본을 대조했습니다.
+
+```text
+f72dd6ba7b9f2d0565b1a5c7ff161216a038687c05bec96ef14a3514542c9e95  ClassicChat-1.0.0-x64.exe
+0914c1c1e555deac43a66d0cacc2fc304e8a1be5e35798f0d3ee1f8a2181f231  ClassicChat-1.0.0-arm64.exe
+a7647575a72a279200868c2cee166fcdb743753cf17e73268e20bcb58e16ca35  ClassicChat_1.0.0_universal.dmg
+```
+
+## 이전 후보 531f649
 
 Windows 메인·미니 창에 연결 오류 안내와 Try again을 추가했습니다. WebView2가 같은 이동 번호에 대해 오류 페이지를 표시하고 실패를 보고한 경우에만 처리합니다. 인증서 오류 및 취소 상태는 복구 대상에서 제외합니다. 테스트용 로컬 포트의 연결 거부를 재현하고, 번들 화면에서 재시도한 뒤 chatgpt.com으로 이동하는 것을 확인했습니다. 실제 설치본의 DNS 장애 시작 시험과 macOS의 동일한 복구 화면은 아직 확인하지 않았습니다. 재시도는 홈으로 이동합니다.
 
