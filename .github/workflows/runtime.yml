@@ -1,0 +1,40 @@
+name: Windows WebView2 prerequisite
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+        description: Windows x64 package checks run with a tray artifact
+permissions:
+  actions: read
+  contents: read
+jobs:
+  prerequisite:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify artifact origin
+        shell: pwsh
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:RUN_ID -notmatch '^[0-9]+$') { throw 'Expected numeric run ID' }
+          $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID"
+          $run = Invoke-RestMethod $uri -Headers @{Authorization="Bearer $env:GH_TOKEN"}
+          if ($run.conclusion -ne 'success' -or $run.path -ne '.github/workflows/windows-check.yml' -or $run.event -ne 'workflow_dispatch' -or
+              $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) {
+              throw 'Expected a Windows x64 package check on main'
+          }
+          Write-Output "Testing Windows x64 artifact from $($run.head_sha)"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-tray-x64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: src-tauri/target/release
+      - run: ./tests/runtime.ps1
