@@ -2,7 +2,23 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## 현재 후보 708ab67
+## 현재 후보 b2f39d4
+
+Windows 자동 실행은 설치 시 선택 사항입니다. [Windows x64 별도 환경](https://github.com/stack1245/ClassicChat/actions/runs/50815394597)에서 선택 시 시작 바로가기의 대상과 --startup 인수를 대조하고 제거 후 바로가기 정리를 확인했습니다. 로그인 명령을 반복해도 창을 표시하지 않았고 일반 실행이 기존 프로세스의 메인 창을 복원했습니다. Windows 계정 로그아웃과 재로그인은 시험하지 않았습니다.
+
+로컬 x64에서 기본 해제 상태로 설치와 업그레이드, 기존 프로필 보존, 원격 웹뷰의 Windows 설정 호출 거부, 재시작 시 시험용 저장값 유지를 확인했습니다. fmt, Clippy, check, Rust 9건, JavaScript 9건, native.ps1 4회가 통과했습니다.
+
+[ARM64 빌드와 설치·제거](https://github.com/stack1245/ClassicChat/actions/runs/50815394903), [Universal DMG 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50815394495), [macOS 15의 두 아키텍처에서 설치와 실행](https://github.com/stack1245/ClassicChat/actions/runs/50816613606)이 통과했습니다. 양쪽의 DMG 해시, 배포 대상 14.0, 단일 인스턴스와 숨김 시작 및 재호출을 확인했습니다. 실제 ChatGPT 로그인, 최소 OS 실기, 트레이와 원본 동작 대조는 미완료입니다.
+
+tests/checksums.ps1로 dist/v1.0.0/SHA256SUMS.txt를 생성하고 세 파일을 다시 검증했습니다.
+
+```text
+5ce394785412675fbd90bf8c9f828875f5b2deee68b97e7e20b4c8ae3fe05818  ClassicChat-1.0.0-x64.exe
+e7a9b8b5aa596e6ee8b2e18d085452a9c76791c5dade7d7608e778115e8bdcc6  ClassicChat-1.0.0-arm64.exe
+5d60c65ab64e28818e019315594d480c5b9db1be9393a6d9ff6af4984ce5bfcb  ClassicChat_1.0.0_universal.dmg
+```
+
+## 이전 후보 708ab67
 
 Windows x64 로컬 릴리스와 ISCC 빌드, 설치·제거, v0.1.0 업그레이드, 시작 메뉴 식별자와 프로필 보존, 격리 WebView2 검사를 통과했습니다. [Windows ARM64 빌드와 설치·제거](https://github.com/stack1245/ClassicChat/actions/runs/50812616653), [Universal DMG 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50812616520), [macOS 15에서 Intel과 Apple Silicon 설치 및 실행](https://github.com/stack1245/ClassicChat/actions/runs/50813597395)이 통과했습니다. 두 Mac에서 동일한 DMG 해시, 배포 대상 14.0, 단일 인스턴스, 숨김 시작과 재호출을 확인했습니다.
 
