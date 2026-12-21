@@ -47,6 +47,7 @@ Name: "login"; Description: "{cm:LaunchAtLogin}"; Flags: unchecked; Check: IsNor
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
+Source: "..\src-tauri\icons\tasks\*.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src-tauri\target\{#TargetDir}\classicchat.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

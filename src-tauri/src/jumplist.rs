@@ -16,13 +16,13 @@ pub const STARTUP: &str = "--startup";
 pub const MINI: &str = "--open-companion";
 pub const RELOAD: &str = "--reload";
 pub const QUIT: &str = "--quit";
-const TASKS: [(&str, &str); 3] = [
-    ("Open companion window", MINI),
-    ("Reload", RELOAD),
-    ("Quit ClassicChat", QUIT),
+const TASKS: [(&str, &str, &str); 3] = [
+    ("Open companion window", MINI, "companion.ico"),
+    ("Reload", RELOAD, "reload.ico"),
+    ("Quit ClassicChat", QUIT, "quit.ico"),
 ];
 
-fn tasks(path: &HSTRING) -> Result<IObjectCollection> {
+fn tasks(exe: &std::path::Path) -> Result<IObjectCollection> {
     // The WebView2 UI thread owns the COM apartment. Property values and
     // shell links stay alive until their respective stores copy them.
     unsafe {
@@ -30,11 +30,11 @@ fn tasks(path: &HSTRING) -> Result<IObjectCollection> {
             CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
         let mut key = PROPERTYKEY::default();
         PSGetPropertyKeyFromName(w!("System.Title"), &mut key)?;
-        for (title, arg) in TASKS {
+        for (title, arg, icon) in TASKS {
             let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-            link.SetPath(path)?;
+            link.SetPath(&HSTRING::from(exe.as_os_str()))?;
             link.SetArguments(&HSTRING::from(arg))?;
-            link.SetIconLocation(path, 0)?;
+            link.SetIconLocation(&HSTRING::from(exe.with_file_name(icon).as_os_str()), 0)?;
             let store: IPropertyStore = link.cast()?;
             store.SetValue(&key, &PROPVARIANT::from(title))?;
             store.Commit()?;
@@ -57,7 +57,7 @@ pub fn install(id: &str) -> Result<()> {
     if !exe.with_file_name("unins000.exe").is_file() {
         return Ok(());
     }
-    let collection = tasks(&HSTRING::from(exe.as_os_str()))?;
+    let collection = tasks(&exe)?;
     // Commit only a complete list. The shell retains the previous list on failure.
     unsafe {
         let list: ICustomDestinationList =
@@ -90,13 +90,22 @@ fn shell_task_roundtrip() -> Result<()> {
         }
         let _guard = Apartment;
         let path = std::env::current_exe().unwrap();
-        let collection = tasks(&HSTRING::from(path.as_os_str()))?;
+        let collection = tasks(&path)?;
         assert_eq!(collection.GetCount()?, TASKS.len() as u32);
         let mut key = PROPERTYKEY::default();
         PSGetPropertyKeyFromName(w!("System.Title"), &mut key)?;
-        for (i, (label, action)) in TASKS.iter().enumerate() {
+        for (i, (label, action, icon)) in TASKS.iter().enumerate() {
             let link: IShellLinkW = collection.GetAt(i as u32)?;
             let mut buf = [0; 128];
+            let mut icon_path = [0; 1024];
+            let mut index = -1;
+            link.GetIconLocation(&mut icon_path, &mut index)?;
+            assert_eq!(index, 0);
+            assert_eq!(
+                String::from_utf16(&icon_path[..icon_path.iter().position(|&c| c == 0).unwrap()])
+                    .unwrap(),
+                path.with_file_name(icon).to_string_lossy()
+            );
             link.GetArguments(&mut buf)?;
             let arg =
                 String::from_utf16(&buf[..buf.iter().position(|&c| c == 0).unwrap()]).unwrap();

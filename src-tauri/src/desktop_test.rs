@@ -305,6 +305,101 @@ fn capture_round_trip(app: &AppHandle, main: &Window) {
     assert!(js(main, &format!("((expected)=>decoded.length===expected.length && decoded.every((v,i)=>v===expected[i]))({expected})")));
 }
 
+// Test-only. Use the owned local settings controller, never a debugging port.
+fn settings_interaction(local: &Window) {
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::core::HSTRING;
+    let send = |method: &'static str, params: serde_json::Value| {
+        assert_eq!(local.label(), "settings");
+        assert_eq!(
+            local.url().unwrap().as_str(),
+            "http://tauri.localhost/settings.html"
+        );
+        let (tx, rx) = mpsc::channel();
+        local
+            .with_webview(move |platform| {
+                let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                    move |result, _| {
+                        let _ = tx.send(result);
+                        Ok(())
+                    },
+                ));
+                unsafe {
+                    platform
+                        .controller()
+                        .CoreWebView2()
+                        .unwrap()
+                        .CallDevToolsProtocolMethod(
+                            &HSTRING::from(method),
+                            &HSTRING::from(params.to_string()),
+                            &done,
+                        )
+                        .unwrap();
+                }
+            })
+            .unwrap();
+        rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+    };
+    for (theme, color) in [("light", "rgb(255, 255, 255)"), ("dark", "rgb(10, 10, 10)")] {
+        send(
+            "Emulation.setEmulatedMedia",
+            json!({"features":[{"name":"prefers-color-scheme","value":theme}]}),
+        );
+        for width in [520, 380] {
+            send(
+                "Emulation.setDeviceMetricsOverride",
+                json!({"width":width,"height":480,"deviceScaleFactor":1,"mobile":false}),
+            );
+            eventually(&format!("settings {theme} {width}"), || {
+                js(local,&format!(
+                "innerWidth==={width} && document.documentElement.scrollWidth<=document.documentElement.clientWidth && getComputedStyle(document.documentElement).backgroundColor==='{color}'"
+            ))
+            });
+        }
+    }
+    let press = |key: &str, code: u32, modifiers: u32| {
+        for kind in ["keyDown", "keyUp"] {
+            let text = if kind == "keyDown" && key == "Enter" {
+                "\r"
+            } else {
+                ""
+            };
+            send(
+                "Input.dispatchKeyEvent",
+                json!({"type":kind,"key":key,"code":key,"windowsVirtualKeyCode":code,"modifiers":modifiers,"text":text}),
+            );
+        }
+    };
+    assert!(js(
+        local,
+        "(document.getElementById('shortcut').focus(),document.activeElement.id==='shortcut')"
+    ));
+    press("Tab", 9, 0);
+    assert!(js(local, "document.activeElement.id==='record'"));
+    press("Enter", 13, 0);
+    assert!(js(
+        local,
+        "document.getElementById('record').getAttribute('aria-pressed')==='true'"
+    ));
+    press("Escape", 27, 0);
+    assert!(js(
+        local,
+        "document.getElementById('record').getAttribute('aria-pressed')==='false'"
+    ));
+    press("Enter", 13, 0);
+    press("F9", 120, 10);
+    assert!(js(local,"document.activeElement.id==='apply' && document.getElementById('shortcut').value==='Ctrl+Shift+F9'"));
+    press("Enter", 13, 0);
+    eventually(
+        "Tab, Enter, Escape, recording, Apply and settings IPC",
+        || {
+            js(local, "(()=>{if(window.__qaShortcut==='Ctrl+Shift+F9')return true;window.__TAURI__.core.invoke('get_settings').then(s=>window.__qaShortcut=s.shortcut);return false})()")
+        },
+    );
+    send("Emulation.clearDeviceMetricsOverride", json!({}));
+    send("Emulation.setEmulatedMedia", json!({"features":[]}));
+}
+
 fn exercise(app: &AppHandle) {
     let recipient = app.get_webview_window("main").unwrap();
     capture_round_trip(app, &recipient);
@@ -387,13 +482,7 @@ fn exercise(app: &AppHandle) {
         && std::env::var_os("CLASSICCHAT_TEST_ID").is_some()
     {
         change(app, json!({"shortcutEnabled":false})).unwrap();
-        let script =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/settings-live.js");
-        assert!(std::process::Command::new("node")
-            .arg(script)
-            .status()
-            .unwrap()
-            .success());
+        settings_interaction(&local);
         change(app, json!({"shortcut":"Alt+Space"})).unwrap();
         change(app, json!({"shortcutEnabled":true}))
             .or_else(|_| {

@@ -12,7 +12,7 @@ try {
     $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
     $env:WEBVIEW2_USER_DATA_FOLDER = $profiles[1]
     foreach ($pass in 1,2,3,4,5) {
-        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = if ($pass -eq 1) { '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1' } else { $null }
+        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
         if ($pass -eq 2) { $env:CLASSICCHAT_TEST_RESTART = '1' }
         if ($pass -in 3,4) {
             $env:CLASSICCHAT_TEST_RESTART = 'offscreen'

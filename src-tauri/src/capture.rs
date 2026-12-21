@@ -1,10 +1,15 @@
 // The OS owns source selection. No screenshot data
 // or clipboard content passes through the remote IPC bridge.
-use super::{AppHandle, MenuItem};
+#[cfg(target_os = "macos")]
+use super::AppHandle;
+#[cfg(target_os = "macos")]
+use super::MenuItem;
 
 pub const ID: &str = "capture-selection";
+#[cfg(target_os = "macos")]
 pub const LABEL: &str = "Take Screenshot…";
 
+#[cfg(target_os = "macos")]
 pub fn menu_item(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
     MenuItem::with_id(app, ID, LABEL, true, None::<&str>)
 }

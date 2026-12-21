@@ -30,6 +30,7 @@ const TOP: &str = "Main Window Always on Top";
 const CLASSIC: &str = "Classic Mode";
 const MINI: &str = "Mini Chat";
 const SHOW: &str = "Open ClassicChat window";
+#[cfg(target_os = "macos")]
 const QUIT: &str = "Quit ClassicChat";
 // TODO(verify): confirm OAuth redirects, popup origins and IdP embedded-browser support.
 const HOSTS: &[&str] = &[
@@ -171,9 +172,7 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     #[cfg(any(windows, target_os = "macos"))]
     offline::install(&w)?;
     #[cfg(windows)]
-    if label == "mini" {
-        companion::bind(&w)?;
-    }
+    companion::bind(&w)?;
     configure_bounds(app, &w)?;
     {
         let pos = w.outer_position()?;
@@ -269,6 +268,19 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let top = CheckMenuItem::with_id(app, "top", TOP, true, p.always_on_top, None::<&str>)?;
     let classic =
         CheckMenuItem::with_id(app, "classic", CLASSIC, true, p.classic_mode, None::<&str>)?;
+    #[cfg(windows)]
+    let menu = Menu::with_items(
+        app,
+        &[
+            &item("info", &app_info::label(app))?,
+            &item("reload", "Reload")?,
+            &item("show", SHOW)?,
+            &item("mini", "Open companion window")?,
+            &item("logout", "Log out")?,
+            &item("quit", "Quit")?,
+        ],
+    )?;
+    #[cfg(target_os = "macos")]
     let menu = Menu::with_items(
         app,
         &[

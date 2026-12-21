@@ -188,7 +188,7 @@ if (![ClassicTrayTest]::HasTray()) {
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
 [ClassicTrayTest]::Probe($tray)
-$labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Log Out','Quit ClassicChat')
+$labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Log out','Quit')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
@@ -255,27 +255,12 @@ Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
 Write-Output 'PASS companion has no native menu bar'
-# Exercise the command without selecting a source or acquiring pixels.
-Invoke-ClassicMenu 4
-Wait-ClassicCondition 'capture preview opened' { (Find-ClassicWindow 'capture') -ne [IntPtr]::Zero }
-$preview = Find-ClassicWindow 'capture'
-[ClassicTrayTest]::CancelPreview($AppProcessId,$preview)
-Wait-ClassicCondition 'capture cancelled without closing either chat' {
-    (Find-ClassicWindow 'capture') -eq [IntPtr]::Zero -and
-    (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main)
-}
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
 
-Invoke-ClassicMenu 5
-Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
-Invoke-ClassicMenu 6
-Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
-Invoke-ClassicMenu 7
-Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
-Invoke-ClassicMenu 8
+Invoke-ClassicMenu 4
 Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }
-Invoke-ClassicMenu 9
+Invoke-ClassicMenu 5
 if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
 Write-Output 'PASS tray quit'

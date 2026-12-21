@@ -55,6 +55,14 @@ Write-Output "Testing $dir"
 try {
     Invoke-ClassicChatSetup $setup.FullName "/ClassicChatTestId=$id /NOCLOSEAPPLICATIONS /DIR=`"$dir`""
     Confirm-DesktopBinary (Join-Path $dir 'classicchat.exe')
+    foreach ($icon in 'companion.ico','reload.ico','quit.ico') {
+        $asset = Join-Path $PSScriptRoot "../src-tauri/icons/tasks/$icon"
+        $installed = Join-Path $dir $icon
+        if ((Get-FileHash $asset).Hash -ne (Get-FileHash $installed).Hash) {
+            throw "Jump List icon mismatch: $icon"
+        }
+    }
+    Write-Output 'PASS installed Jump List icons'
     if ($PSCmdlet.ParameterSetName -eq 'Package' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
         $exe = Join-Path $dir 'classicchat.exe'
         $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'

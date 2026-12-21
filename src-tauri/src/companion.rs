@@ -121,12 +121,16 @@ pub(super) fn dispatch(app: &AppHandle, action: &'static str) {
 
 #[cfg(windows)]
 pub(super) fn shortcut(key: u32, ctrl: bool, shift: bool, extra: bool) -> Option<&'static str> {
+    if ctrl && !extra && !shift && key == 0xbc {
+        return Some("settings");
+    }
     if !ctrl || !shift || extra {
         return None;
     }
     match key {
         0x4f => Some(NEW),
         0x4d => Some(OPEN),
+        0x53 => Some(super::capture::ID),
         _ => None,
     }
 }
@@ -137,6 +141,7 @@ pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
     };
+    let is_mini = window.label() == "mini";
     let app = window.app_handle().clone();
     window.with_webview(move |platform| {
         let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
@@ -161,11 +166,35 @@ pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
             ) else {
                 return Ok(());
             };
+            if !is_mini && matches!(action, NEW | OPEN) {
+                return Ok(());
+            }
             unsafe {
                 args.SetHandled(true)?;
             }
             if !status.WasKeyDown.as_bool() {
-                dispatch(&app, action);
+                if matches!(action, NEW | OPEN) {
+                    dispatch(&app, action);
+                } else {
+                    let app = app.clone();
+                    let label = if is_mini { "mini" } else { "main" };
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let owner = app.clone();
+                        let _ = app.run_on_main_thread(move || {
+                            if !owner
+                                .get_webview_window(label)
+                                .is_some_and(|w| w.is_focused().unwrap_or(false))
+                            {
+                                return;
+                            }
+                            if action == "settings" {
+                                let _ = super::settings(&owner);
+                            } else {
+                                super::capture::start(&owner);
+                            }
+                        });
+                    });
+                }
             }
             Ok(())
         }));
@@ -178,7 +207,9 @@ pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
             eprintln!("Mini Chat shortcut registration: {error}");
         } else {
             #[cfg(test)]
-            BINDINGS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if is_mini {
+                BINDINGS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
         }
     })
 }
@@ -191,6 +222,8 @@ fn exact_shortcuts() {
             let expected = match (key, mask) {
                 (0x4f, 3) => Some(NEW),
                 (0x4d, 3) => Some(OPEN),
+                (0x53, 3) => Some(super::capture::ID),
+                (0xbc, 1) => Some("settings"),
                 _ => None,
             };
             assert_eq!(
