@@ -155,14 +155,10 @@ jobs:
               var hit: AXUIElement?
               guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
                     let hit, CFEqual(hit, icon) else { fatalError("Dock hit test failed") }
-              for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-                  let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!
-                  event.setIntegerValueField(.mouseEventClickState, value: 1)
-                  event.post(tap: .cghidEventTap)
-                  usleep(100_000)
-              }
+              print("Before Dock action active=\(app.isActive)")
+              guard AXUIElementPerformAction(icon, kAXPressAction as CFString) == .success else { fatalError("Dock press failed") }
               usleep(400_000)
-              print("Clicked verified ClassicChat Dock icon at \(point)")
+              print("Clicked verified ClassicChat Dock icon at \(point) via AXPress active=\(app.isActive)")
               exit(0)
           }
           if CommandLine.arguments[2] == "close" {
