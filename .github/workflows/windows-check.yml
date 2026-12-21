@@ -19,6 +19,27 @@ jobs:
           & $compiler installer/classicchat.iss
           if ($LASTEXITCODE) { throw 'ISCC' }
           ./tests/installer.ps1
+      - name: Verify optional login shortcut on a clean runner
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path dist/ClassicChat-1.0.0-x64.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP "ClassicChat-login-$([guid]::NewGuid())"
+          $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'ClassicChat.lnk'
+          if (Test-Path -LiteralPath $link) { throw 'Unexpected existing shortcut' }
+          try {
+              $install = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=login /DIR=`"$dir`"" -WindowStyle Hidden -Wait -PassThru
+              if ($install.ExitCode -or !(Test-Path -LiteralPath $link)) { throw 'Missing login shortcut' }
+              $entry = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+              if ($entry.TargetPath -ne (Join-Path $dir 'classicchat.exe') -or $entry.Arguments -ne '--startup') { throw 'Incorrect shortcut' }
+              'Verified optional login shortcut target and arguments'
+          } finally {
+              $uninstaller = Join-Path $dir 'unins000.exe'
+              if (Test-Path -LiteralPath $uninstaller) {
+                  $remove = Start-Process $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -Wait -PassThru
+                  if ($remove.ExitCode) { throw 'Uninstall failed' }
+              }
+          }
+          if (Test-Path -LiteralPath $link) { throw 'Login shortcut left after uninstall' }
       - name: Verify window restoration after normal launch
         shell: pwsh
         run: |
@@ -95,3 +116,15 @@ jobs:
           Invoke-TaskCommand '--quit'
           if (!$cold.WaitForExit(15000) -or $cold.ExitCode -ne 0) { throw 'Cold quit failed' }
           'Cold launch showed only companion'
+          $login = Start-Process $exe -ArgumentList '--startup' -PassThru -WindowStyle Hidden
+          Start-Sleep 6
+          Invoke-TaskCommand '--startup'
+          if ($login.HasExited -or [WindowState]::Visible($login.Id,'ClassicChat') -ne [IntPtr]::Zero -or
+              [WindowState]::Visible($login.Id,'Mini Chat') -ne [IntPtr]::Zero) { throw 'Login launch displayed a window' }
+          $normal = Start-Process $exe -PassThru
+          if (!$normal.WaitForExit(15000)) { throw 'Duplicate normal launch remained' }
+          Start-Sleep 2
+          if ([WindowState]::Visible($login.Id,'ClassicChat') -eq [IntPtr]::Zero) { throw 'Normal launch did not restore login instance' }
+          Invoke-TaskCommand '--quit'
+          if (!$login.WaitForExit(15000) -or $login.ExitCode -ne 0) { throw 'Login quit failed' }
+          'Background login and normal activation verified'

@@ -50,6 +50,7 @@ pub struct State {
     active_shortcut: Option<String>,
     error: Option<String>,
     app_version: String,
+    windows_startup: bool,
 }
 pub struct Model(Mutex<State>);
 fn register_first(
@@ -93,6 +94,7 @@ impl Model {
             active_shortcut,
             error,
             app_version: app.package_info().version.to_string(),
+            windows_startup: cfg!(windows),
         })))
     }
 }
@@ -244,6 +246,21 @@ fn local(window: &Window) -> Result<(), String> {
     } else {
         Err("Access denied.".into())
     }
+}
+#[tauri::command]
+pub fn open_startup_settings(window: Window) -> Result<(), String> {
+    local(&window)?;
+    #[cfg(windows)]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        window
+            .app_handle()
+            .opener()
+            .open_url("ms-settings:startupapps", None::<&str>)
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    Err("Windows only.".into())
 }
 #[tauri::command]
 pub fn get_settings(window: Window) -> Result<State, String> {

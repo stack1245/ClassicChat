@@ -12,6 +12,7 @@ use windows::{
     },
 };
 
+pub const STARTUP: &str = "--startup";
 pub const MINI: &str = "--open-companion";
 pub const RELOAD: &str = "--reload";
 pub const QUIT: &str = "--quit";

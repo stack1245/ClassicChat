@@ -44,6 +44,7 @@ function render() {
   if (saved) {
     for (const control of switches) control.checked = saved[control.id];
     target.value = saved.launcherTarget;
+    byId("startupApps").hidden = !saved.windowsStartup;
     if (!dirty) shortcut.value = saved.shortcut;
     byId("status").textContent = saved.activeShortcut
       ? copy.active(saved.activeShortcut) : copy.inactive;
@@ -160,5 +161,12 @@ async function connect() {
   await sync();
   retry.disabled = false;
 }
+byId("startupApps").addEventListener("click", async () => {
+  try {
+    await window.__TAURI__.core.invoke("open_startup_settings");
+  } catch {
+    byId("connection").textContent = "Open Windows Settings → Apps → Startup.";
+  }
+});
 retry.addEventListener("click", connect);
 connect();

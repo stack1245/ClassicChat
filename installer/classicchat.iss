@@ -38,13 +38,19 @@ OutputBaseFilename=ClassicChat-{#AppVersion}-{#Architecture}
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 
+[CustomMessages]
+english.LaunchAtLogin=Start ClassicChat in the background when I sign in to Windows
+korean.LaunchAtLogin=Windows 로그인 시 ClassicChat을 백그라운드에서 시작
+
 [Tasks]
+Name: "login"; Description: "{cm:LaunchAtLogin}"; Flags: unchecked; Check: IsNormalInstall
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "..\src-tauri\target\{#TargetDir}\classicchat.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+Name: "{userstartup}\ClassicChat"; Filename: "{app}\classicchat.exe"; Parameters: "--startup"; AppUserModelID: "io.github.stack1245.classicchat"; Tasks: login; Check: IsNormalInstall
 Name: "{userprograms}\ClassicChat"; Filename: "{app}\classicchat.exe"; AppUserModelID: "io.github.stack1245.classicchat"; Check: IsNormalInstall
 Name: "{userdesktop}\ClassicChat"; Filename: "{app}\classicchat.exe"; AppUserModelID: "io.github.stack1245.classicchat"; Tasks: desktopicon; Check: IsNormalInstall
 

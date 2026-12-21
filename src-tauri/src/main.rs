@@ -315,7 +315,7 @@ fn task(args: &[String]) -> Option<&str> {
         [_, action]
             if matches!(
                 action.as_str(),
-                jumplist::MINI | jumplist::RELOAD | jumplist::QUIT
+                jumplist::MINI | jumplist::RELOAD | jumplist::QUIT | jumplist::STARTUP
             ) =>
         {
             Some(action)
@@ -328,6 +328,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
             #[cfg(windows)]
             match task(&_args) {
+                Some(jumplist::STARTUP) => return,
                 Some(jumplist::QUIT) => return quit(app),
                 Some(jumplist::MINI) => {
                     if let Some(w) = app.get_webview_window("mini") {
@@ -374,7 +375,8 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             prefs::get_settings,
-            prefs::update_settings
+            prefs::update_settings,
+            prefs::open_startup_settings
         ])
         .setup(|app| {
             let a = app.handle();
@@ -396,6 +398,9 @@ fn main() {
             {
                 if let Err(error) = jumplist::install(&a.config().identifier) {
                     eprintln!("Jump List: {error}");
+                }
+                if task(&args) == Some(jumplist::STARTUP) {
+                    return Ok(());
                 }
                 if task(&args) == Some(jumplist::MINI) {
                     toggle(a, "mini")?;

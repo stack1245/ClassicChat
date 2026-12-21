@@ -112,3 +112,13 @@ test("retry restores listening and controls", async () => {
   await ui.window["settings-changed"]();
   assert.equal(ui.classicMode.checked, true);
 });
+
+test("Windows startup settings use only the fixed local command", async () => {
+  const ui = await setup();
+  assert.equal(ui.startupApps.hidden, true);
+  ui.state.windowsStartup = true;
+  await ui.window["settings-changed"]();
+  assert.equal(ui.startupApps.hidden, false);
+  await ui.startupApps.click();
+  assert.equal(ui.calls.at(-1), "open_startup_settings");
+});

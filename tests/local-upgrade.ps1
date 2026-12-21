@@ -11,7 +11,8 @@ $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.stac
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ClassicChat.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'ClassicChat.lnk'
 $settings = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
-$existing = @($key,$shortcut,$desktop,$dir,"$env:LOCALAPPDATA/Programs/ClassicChat",
+$startup = Join-Path ([Environment]::GetFolderPath("Startup")) "ClassicChat.lnk"
+$existing = @($key,$shortcut,$desktop,$startup,$dir,"$env:LOCALAPPDATA/Programs/ClassicChat",
     $key.Replace('HKCU:','HKLM:'),$key.Replace('HKCU:\Software','HKLM:\Software\WOW6432Node'))
 foreach ($path in $existing) {
     if (Test-Path -LiteralPath $path) { throw "Existing installation or shortcut at $path" }
@@ -38,7 +39,7 @@ try {
     if ((Confirm-UpgradePath) -ne '1.0.0') { throw 'Upgrade registration failed' }
     $hash = (Get-FileHash $exe).Hash
     if ($hash -eq $original -or $hash -ne (Get-FileHash "$PSScriptRoot/../src-tauri/target/release/classicchat.exe").Hash) { throw 'Unexpected installed binary' }
-    if (!(Test-Path $shortcut) -or (Test-Path $desktop)) { throw 'Unexpected shortcuts' }
+    if (!(Test-Path $shortcut) -or (Test-Path $desktop) -or (Test-Path $startup)) { throw 'Unexpected shortcuts' }
     $shell = New-Object -ComObject Shell.Application
     $link = $shell.NameSpace((Split-Path $shortcut)).ParseName((Split-Path $shortcut -Leaf))
     if ($link.ExtendedProperty('System.AppUserModel.ID') -ne 'io.github.stack1245.classicchat') {

@@ -311,7 +311,8 @@ fn native_windows() {
         .any_thread()
         .invoke_handler(tauri::generate_handler![
             prefs::get_settings,
-            prefs::update_settings
+            prefs::update_settings,
+            prefs::open_startup_settings
         ])
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(

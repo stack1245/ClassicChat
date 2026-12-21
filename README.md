@@ -12,6 +12,7 @@ Lightweight desktop wrapper for ChatGPT. ClassicChat is an unofficial project an
 - 미니 창은 처음에 포인터가 있는 모니터의 하단 중앙에 뜹니다. 같은 화면에서는 이동한 위치를 기억합니다. 다른 화면에서 호출하면 그 화면의 작업 영역 하단으로 이동합니다.
 - 미니 창의 New Chat은 새 대화를 엽니다. Open in Main Window는 저장된 일반 대화 및 GPT 대화 주소를 메인 창에서 엽니다. 전송하지 않은 입력은 옮겨지지 않습니다.
 - 화면 캡처는 트레이의 Take Screenshot… 또는 Windows 미니 창의 More, macOS의 Mini Chat 메뉴에서 시작합니다. 운영체제 도구에서 영역을 선택한 뒤 대화 입력란에 Windows는 Ctrl+V, macOS는 Command+V로 붙여넣습니다. 취소하면 이전 클립보드 내용이 남을 수 있습니다. 첨부 미리보기를 확인한 뒤 전송합니다.
+- Windows 설치 중 로그인 시 백그라운드 시작을 선택하면 현재 계정에만 시작 바로가기를 만듭니다. 기본값은 해제입니다. 등록 후에는 Settings의 Windows startup apps…에서 켜거나 끌 수 있습니다. Start hidden은 일반 실행 때 창을 숨기는 별도 설정입니다.
 - Windows 설치본은 작업 표시줄 점프 목록에 Open companion window, Reload, Quit ClassicChat 명령을 등록합니다. Windows 정책에 따라 메뉴가 표시되지 않을 수 있습니다.
 - 로그인에는 운영체제 웹뷰의 기본 프로필을 사용합니다. 외부 링크는 기본 브라우저에서 열립니다. 일부 인증 제공자는 내장 웹뷰에서의 로그인을 제한할 수 있습니다.
 

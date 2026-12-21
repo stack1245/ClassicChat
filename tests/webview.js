@@ -63,6 +63,9 @@ async function main() {
     assert.equal(denied,true);
     const writeDenied = await evaluate('window.__TAURI__.core.invoke("update_settings",{patch:{launcherTarget:"invalid-test-target"}}).then(()=>false,e=>/access denied|not allowed|forbidden/i.test(String(e)))');
     assert.equal(writeDenied,true);
+    const startupDenied = await evaluate('window.__TAURI__.core.invoke("open_startup_settings").then(()=>false,e=>/access denied|not allowed|forbidden/i.test(String(e)))');
+    assert.equal(startupDenied,true);
+    console.log("PASS remote OS settings request denied");
     console.log("PASS settings read and write rejected");
     // This test runs in the throwaway profile created by webview.ps1.
     // Decline optional cookies and leave the test draft unsent.
