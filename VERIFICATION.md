@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 저장소와 인증 팝업 (fd07316 시험, 94fdf5b 후보)
+
+[macOS 15 격리 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50881224451)에서 Intel 및 Apple Silicon의 메인창이 chatgpt.com에 쓴 localStorage 및 IndexedDB 시험 값을 미니창과 다음 프로세스의 두 창에서 읽었다. auth.openai.com 팝업을 chatgpt.com으로 직접 이동한 뒤 같은 값을 읽었다. 로그아웃 명령은 메인창을 복원하고 미니창과 팝업을 닫았다.
+
+두 일반 창의 get_settings 호출은 명시적으로 거부됐다. 인증 팝업에서는 두 출처에서 모두 해당 요청의 오류 콜백 ID가 부모 창의 미등록 콜백 진단과 일치했다. 성공 콜백 ID는 일치하지 않았다. 팝업의 Promise는 대기 상태로 남았다. 오류 경로는 확인했으나 팝업으로 거부 메시지가 직접 전달되지는 않았다. 이 시험은 Tauri 2.13.1의 scripts/core.js 콜백 등록 순서와 Wry의 공유 컨트롤러 동작에 의존한다. 라이브러리 변경 시 재확인한다.
+
+시험 전용 코드와 워크플로만 변경했다. 실제 인증 제공자 로그인과 계정 세션 유지, 서버 로그아웃은 별도 검증 대상이다.
+
 ## macOS 미니창 배치와 설치 후보 (94fdf5b)
 
 [Apple Silicon 최초 위치 오차](https://github.com/Stack1245/ClassicChat/actions/runs/50873986168)에서 미니창이 (292, 125) 대신 (292, 122)에 열렸다. macOS 최초 생성과 모니터 변경 시 크기 제한을 적용한 뒤 좌표를 다시 비교하고 필요한 경우 보정한다. 사용자가 같은 모니터에서 옮긴 위치는 유지한다.
