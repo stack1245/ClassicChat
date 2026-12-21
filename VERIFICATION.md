@@ -2,6 +2,17 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 세 플랫폼 설치 후보 (a328093)
+
+Windows x64는 빌드 커밋 4959baa와 a328093 사이에 이 문서만 바뀌어 앞서 시험한 설치 파일을 사용했다. 세 파일은 dist/candidate-a328093에서 SHA256SUMS.txt로 다시 대조했다.
+
+- [Universal 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50854611950)와 [macOS 15 Intel 및 Apple Silicon 설치 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50855875133)가 통과했다. 같은 DMG에서 두 아키텍처, 최소 OS 설정, 실행과 창 표시 상태를 확인했다. macOS 14 실기 확인은 남아 있다.
+- [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50854617007)는 통과했다. [별도 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50856040311)에서 해시, 작업 목록 아이콘 설치와 앱 초기화가 통과했다. 독립 Win32 아이콘 등록이 실패했고 대조 아이콘과 앱의 좌표 조회가 모두 0x80004005를 반환했다. 트레이 시험은 시간 초과로 실패했다. 정상적인 알림 영역이 있는 Windows ARM64 환경에서 검증해야 한다.
+
+    9cde8737725b2ebc6fe3cbdd072f3a2a77717a811f896f6ab97373ea33fe4a7f  ClassicChat_1.0.0_universal.dmg
+    d94e9cde02f85ccf25bbb6b62b5a2401cae6f6da868a08e56d7f2ae9aef954e5  ClassicChat-1.0.0-arm64.exe
+    ad2e3b4ee80408823257fd780d3357ba45929d2eb70f1a12366688955fc2ec71  ClassicChat-1.0.0-x64.exe
+
 ## Windows 작업 표시줄과 트레이 (4959baa)
 
 - [Windows x64 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50852607887)에서 설치 전후 트레이 여섯 항목의 순서와 실행, 미니창 메뉴 표시줄 부재, 로그아웃 후 창 전환, 종료를 확인했다. 이전 트레이 추가 항목 기록은 과거 빌드에 해당한다.
