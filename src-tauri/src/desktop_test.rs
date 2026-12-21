@@ -130,9 +130,7 @@ fn live_draft(app: &AppHandle) {
     offline_handoff(&main, &mini);
 }
 
-fn offline_handoff(main: &Window, mini: &Window) {
-    use webview2_com::{take_pwstr, NavigationStartingEventHandler};
-    use windows::core::PWSTR;
+fn display_error(main: &Window) {
     main.navigate("http://tauri.localhost/offline.html".parse().unwrap())
         .unwrap();
     eventually("main displays local error page", || {
@@ -142,14 +140,20 @@ fn offline_handoff(main: &Window, mini: &Window) {
                 "document.querySelector('h1')?.textContent==='Unable to connect'",
             )
     });
-    // Observe the actual main WebView request and cancel before network access.
+}
+
+fn observe_navigation(main: &Window, cancel: bool) -> mpsc::Receiver<String> {
+    use webview2_com::{take_pwstr, NavigationStartingEventHandler};
+    use windows::core::PWSTR;
     let (tx, rx) = mpsc::channel();
     let (ready, installed) = mpsc::channel();
     main.with_webview(move |platform| {
         let handler = NavigationStartingEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
                 unsafe {
-                    args.SetCancel(true)?;
+                    if cancel {
+                        args.SetCancel(true)?;
+                    }
                     let mut uri = PWSTR::null();
                     args.Uri(&mut uri)?;
                     let _ = tx.send(take_pwstr(uri));
@@ -170,6 +174,12 @@ fn offline_handoff(main: &Window, mini: &Window) {
     })
     .unwrap();
     installed.recv_timeout(Duration::from_secs(5)).unwrap();
+    rx
+}
+
+fn offline_handoff(main: &Window, mini: &Window) {
+    display_error(main);
+    let rx = observe_navigation(main, true);
     assert!(js(mini, "(()=>{history.replaceState(history.state,'','/g/g-test/c/qa-123/?temporary=1#selection');return true})()"));
     eventually("companion route updated", || {
         mini.url().unwrap().as_str()
@@ -612,17 +622,34 @@ fn popup_and_logout(app: &AppHandle) {
         .navigate("https://chatgpt.com/".parse().unwrap())
         .unwrap();
     storage_probe(&popup, false);
+    display_error(&main);
+    let picker = Builder::new(
+        app,
+        "selection-mini-998",
+        WebviewUrl::App("capture.html".into()),
+    )
+    .title("Capture QA")
+    .build()
+    .unwrap();
+    eventually("capture picker open before logout", || {
+        js(&picker, "typeof choose==='function' && !!window.__TAURI__")
+    });
     main.hide().unwrap();
+    let requests = observe_navigation(&main, false);
     log_out(app).unwrap();
+    assert!(
+        requests.recv_timeout(Duration::from_secs(10)).unwrap()
+            == "https://chatgpt.com/auth/logout"
+    );
+    println!("PASS offline main starts service logout navigation");
     eventually(
-        "logout restores main and closes companion and authentication popup",
+        "logout restores main and closes companion, authentication popup and capture picker",
         || {
             main.is_visible().unwrap()
                 && !main.is_minimized().unwrap()
-                && !app
-                    .webview_windows()
-                    .keys()
-                    .any(|label| label == "mini" || label.starts_with("auth-"))
+                && !app.webview_windows().keys().any(|label| {
+                    label == "mini" || label.starts_with("auth-") || label.starts_with("selection-")
+                })
         },
     );
 }
