@@ -9,7 +9,30 @@ Add-Type @"
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
+[ComImport,Guid("618736E0-3C3D-11CF-810C-00AA00389B71"),InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+public interface IClassicAccessible {
+    [DispId(-5001)] int ChildCount { get; }
+    [DispId(-5003)] string Name([MarshalAs(UnmanagedType.Struct)] object id);
+    [DispId(-5018)] void Invoke([MarshalAs(UnmanagedType.Struct)] object id);
+}
 public static class ClassicTrayTest {
+    [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd,uint objectId, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IClassicAccessible result);
+    public static bool InvokeMenu(uint pid, string[] labels, int index) {
+        IntPtr hwnd = Menu(pid);
+        if(hwnd==IntPtr.Zero || !IsWindowVisible(hwnd)) return false;
+        Guid iid=typeof(IClassicAccessible).GUID;
+        IClassicAccessible popup;
+        if(AccessibleObjectFromWindow(hwnd,0xfffffffc,ref iid,out popup)!=0 || popup==null) return false;
+        int count=popup.ChildCount;
+        if(count==0) return false;
+        if(count!=labels.Length) throw new Exception("Accessible item count "+count);
+        for(int i=0;i<count;i++) {
+            string title=popup.Name(i+1);
+            if(title!=labels[i]) throw new Exception("Unexpected label at "+i+": "+title);
+        }
+        popup.Invoke(index+1);
+        return true;
+    }
     public static IntPtr Main;
     [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
@@ -116,13 +139,28 @@ function Invoke-ClassicMenu([int]$Index) {
     Wait-ClassicCondition 'notification icon available' { [ClassicTrayTest]::TrayId($tray) -ne [uint32]::MaxValue }
     [ClassicTrayTest]::OpenMenu($AppProcessId,$tray)
     Wait-ClassicCondition 'native menu opened' { ([ClassicTrayTest]::Menu($AppProcessId)) -ne [IntPtr]::Zero }
-    $menu = [Windows.Automation.AutomationElement]::FromHandle(([ClassicTrayTest]::Menu($AppProcessId)))
-    $items = $menu.FindAll([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition)
-    if ($items.Count -ne $labels.Count) { throw "Menu item count $($items.Count)" }
-    for ($i=0;$i -lt $labels.Count;$i++) {
-        if ($items[$i].Current.Name -ne $labels[$i]) { throw "Wrong menu item at $i - $($items[$i].Current.Name)" }
+    $invoked = $false
+    for ($attempt=0;$attempt -lt 25;$attempt++) {
+        Start-Sleep -Milliseconds 150
+        $hwnd = [ClassicTrayTest]::Menu($AppProcessId)
+        if ($hwnd -eq [IntPtr]::Zero -or ![ClassicTrayTest]::IsWindowVisible($hwnd)) { continue }
+        $menu = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
+        $items = $menu.FindAll([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::MenuItem))
+        if ($items.Count -eq $labels.Count) {
+            for ($i=0;$i -lt $labels.Count;$i++) {
+                if ($items[$i].Current.Name -ne $labels[$i]) { throw "Wrong label $i $($items[$i].Current.Name)" }
+            }
+            $items[$Index].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $invoked = $true
+            break
+        }
+        if ($attempt -ge 3 -and [ClassicTrayTest]::InvokeMenu($AppProcessId,$labels,$Index)) {
+            $invoked = $true
+            break
+        }
     }
-    $items[$Index].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    if (!$invoked) { throw 'Native menu or accessible items missing' }
     Start-Sleep -Milliseconds 600
     Write-Output "Invoked $($labels[$Index])"
 }

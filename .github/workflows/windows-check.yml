@@ -128,6 +128,11 @@ jobs:
           Invoke-TaskCommand '--quit'
           if (!$login.WaitForExit(15000) -or $login.ExitCode -ne 0) { throw 'Login quit failed' }
           'Background login and normal activation verified'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClassicChat-tray-x64
+          path: src-tauri/target/release/classicchat.exe
+          if-no-files-found: error
       - name: Exercise the x64 notification area and menu
         shell: pwsh
         run: |
