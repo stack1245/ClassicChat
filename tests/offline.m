@@ -1,0 +1,82 @@
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#import <arpa/inet.h>
+#import <unistd.h>
+#import <assert.h>
+
+extern void classicchat_install_recovery(void *);
+
+@interface Probe : NSObject <WKURLSchemeHandler, WKNavigationDelegate>
+@property(nonatomic) BOOL sawFailure;
+@property(nonatomic) BOOL retry;
+@property(nonatomic) BOOL done;
+@end
+
+@implementation Probe
+- (void)webView:(WKWebView *)view startURLSchemeTask:(id<WKURLSchemeTask>)task {
+    NSURL *url = task.request.URL;
+    BOOL css = [url.path isEqualToString:@"/offline.css"];
+    assert(css || [url.path isEqualToString:@"/offline.html"]);
+    NSData *data = [NSData dataWithContentsOfFile:css ? @"ui/offline.css" : @"ui/offline.html"];
+    assert(data.length > 0);
+    NSURLResponse *response = [[NSURLResponse alloc] initWithURL:url MIMEType:css ? @"text/css" : @"text/html"
+        expectedContentLength:data.length textEncodingName:@"UTF-8"];
+    [task didReceiveResponse:response];
+    [task didReceiveData:data];
+    [task didFinish];
+}
+- (void)webView:(WKWebView *)view stopURLSchemeTask:(id<WKURLSchemeTask>)task {}
+- (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
+ decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
+    if ([action.request.URL.absoluteString isEqualToString:@"https://chatgpt.com/"]) {
+        assert(self.sawFailure && self.retry);
+        decide(WKNavigationActionPolicyCancel);
+        self.done = YES;
+        return;
+    }
+    decide(WKNavigationActionPolicyAllow);
+}
+- (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    NSLog(@"Navigation failure %@ %ld", error.domain, (long)error.code);
+    self.sawFailure = YES;
+}
+- (void)webView:(WKWebView *)view didFinishNavigation:(WKNavigation *)navigation {
+    assert([view.URL.absoluteString isEqualToString:@"tauri://localhost/offline.html"]);
+    [view evaluateJavaScript:@"getComputedStyle(document.body).display === 'grid' && document.querySelector('a').textContent==='Try again'"
+        completionHandler:^(id result, NSError *error) {
+            assert(!error && [result boolValue]);
+            self.retry = YES;
+            [view evaluateJavaScript:@"document.querySelector('a').click()" completionHandler:nil];
+        }];
+}
+@end
+
+int main(void) {
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        int fd = socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in addr = {.sin_len = sizeof(addr), .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+        socklen_t length = sizeof(addr);
+        assert(fd >= 0 && bind(fd, (struct sockaddr *)&addr, length) == 0);
+        assert(getsockname(fd, (struct sockaddr *)&addr, &length) == 0);
+        // Keep the reserved loopback port unlistened so the connection fails.
+        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u/", ntohs(addr.sin_port)]];
+        Probe *probe = [Probe new];
+        WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+        config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+        [config setURLSchemeHandler:probe forURLScheme:@"tauri"];
+        __attribute__((objc_precise_lifetime)) WKWebView *view = [[WKWebView alloc] initWithFrame:NSMakeRect(0,0,440,572) configuration:config];
+        view.navigationDelegate = probe;
+        classicchat_install_recovery((__bridge void *)view);
+        classicchat_install_recovery((__bridge void *)view);
+        [view loadRequest:[NSURLRequest requestWithURL:url]];
+        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:25];
+        while (!probe.done && deadline.timeIntervalSinceNow > 0) {
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        }
+        close(fd);
+        assert(probe.done);
+        NSLog(@"PASS WKWebView failure, bundled retry page and original navigation policy");
+    }
+    return 0;
+}

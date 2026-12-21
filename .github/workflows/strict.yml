@@ -15,3 +15,8 @@ jobs:
         with:
           persist-credentials: false
       - run: swiftc -parse-as-library tests/strict.swift -o "$RUNNER_TEMP/strict" && "$RUNNER_TEMP/strict"
+      - name: Verify local recovery and WKWebView policy
+        run: |
+          clang -fobjc-arc -fblocks -DCLASSICCHAT_LOCAL_TEST -framework WebKit -framework Cocoa \
+            src-tauri/src/offline_mac.m tests/offline.m -o "$RUNNER_TEMP/recovery"
+          "$RUNNER_TEMP/recovery"

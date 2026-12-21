@@ -7,6 +7,9 @@ mod companion;
 mod jumplist;
 #[cfg(windows)]
 mod offline;
+#[cfg(target_os = "macos")]
+#[path = "offline_mac.rs"]
+mod offline;
 mod prefs;
 use prefs::{change, snapshot, Model};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -61,14 +64,14 @@ fn navigate(app: &AppHandle, url: &Url) -> bool {
     false
 }
 fn remote<'a>(app: &'a AppHandle, label: &str, url: Url) -> Builder<'a, tauri::Wry, AppHandle> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let chat_window = matches!(label, "main" | "mini");
     let nav = app.clone();
     let popup = app.clone();
     Builder::new(app, label, WebviewUrl::External(url))
         .title(NAME)
         .on_navigation(move |url| {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             if chat_window && offline::local(url) {
                 return true;
             }
@@ -172,7 +175,7 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
         b = b.inner_size(912., 596.).center();
     }
     let w = b.build()?;
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     offline::install(&w)?;
     #[cfg(windows)]
     if label == "mini" {
@@ -249,7 +252,7 @@ struct Checks {
     classic: CheckMenuItem<tauri::Wry>,
 }
 fn reload(w: &Window) -> tauri::Result<()> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     if offline::local(&w.url()?) {
         return w.navigate(format!("https://{}/", HOSTS[0]).parse().unwrap());
     }

@@ -46,7 +46,7 @@ pub(super) fn new_chat(app: &AppHandle) -> tauri::Result<()> {
         Some(w) => {
             let url = w.url()?;
             let can_reset = on_site(&url);
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             let can_reset = can_reset || super::offline::local(&url);
             if can_reset {
                 w.navigate(home())?;
