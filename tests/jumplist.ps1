@@ -20,6 +20,7 @@ function Invoke-JumpClick($Element,[switch]$Right) {
     [JumpInput]::mouse_event($down,0,0,0,[UIntPtr]::Zero)
     Start-Sleep -Milliseconds 160
     [JumpInput]::mouse_event(2*$down,0,0,0,[UIntPtr]::Zero)
+    if ($Right) { return $rect }
 }
 $tasks = 'Open companion window','Reload','Quit ClassicChat'
 function Invoke-JumpTask([int]$Index) {
@@ -37,13 +38,14 @@ function Invoke-JumpTask([int]$Index) {
     }
     foreach ($button in $buttons) { Write-Host "Candidate $($button.Current.Name) $($button.Current.ClassName)" }
     if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
-    Invoke-JumpClick $buttons[0] -Right
+    # Shell anchors the popup at the click. New taskbar entries can shift
+    # the button while the popup is already visible.
+    $rect = Invoke-JumpClick $buttons[0] -Right
     Start-Sleep -Seconds 3
     if ($buttons[0].Current.ClassName -match 'TaskListButton') {
         # Capture only the shell region on the fresh hosted runner.
         Add-Type -AssemblyName System.Drawing,System.Windows.Forms
         $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-        $rect = $buttons[0].Current.BoundingRectangle
         $x = [Math]::Clamp([int]($rect.X+$rect.Width/2-240),0,($screen.Width-480))
         $image = [Drawing.Bitmap]::new(480,420)
         $graphics = [Drawing.Graphics]::FromImage($image)
