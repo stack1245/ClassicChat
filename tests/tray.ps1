@@ -53,6 +53,12 @@ public static class ClassicTrayTest {
     [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent,IntPtr child);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+    public static void ReportFocus(IntPtr window) {
+        GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
+        bool available=GetGUIThreadInfo(0,ref info);
+        Console.WriteLine("Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
+            available,IsWindowVisible(window),info.active==window,IsChild(window,info.focus),IsIconic(window));
+    }
     public static IntPtr FocusedBrowser(IntPtr window) {
         GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
         if(!GetGUIThreadInfo(0,ref info) || info.active!=window || IsIconic(window)
@@ -304,63 +310,73 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
         !$Owner.HasExited -and [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
     }
 }
-# Verify keyboard and window behavior independently of Explorer's notification area.
+function Test-ClassicKeys {
+    Test-ClassicRecall $main 'main'
+    [ClassicTrayTest]::Launcher($main)
+    Wait-ClassicCondition 'Alt+Space creates companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+    $mini = Find-ClassicWindow 'mini'
+    if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
+    Test-ClassicRecall $mini 'mini'
+    [ClassicTrayTest]::Launcher($mini)
+    Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
+        ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
+    }
+    Start-Sleep -Milliseconds 400
+    if ([ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion reopened on key release' }
+    [ClassicTrayTest]::Launcher($main)
+    Wait-ClassicCondition 'Alt+Space restores same focused companion' {
+        [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
+    }
+    Start-Sleep -Milliseconds 400
+    if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
+    Write-Output 'PASS companion has no native menu bar'
+    # An editor owned by the isolated test host, outside the app and its WebViews.
+    [ClassicTrayTest]::Launcher($mini)
+    Wait-ClassicCondition 'companion hidden before external call' { ![ClassicTrayTest]::IsWindowVisible($mini) }
+    Add-Type -AssemblyName System.Windows.Forms
+    $form = [System.Windows.Forms.Form]::new()
+    try {
+        $editor = [System.Windows.Forms.TextBox]::new()
+        $editor.Text = 'sample draft'
+        $form.Controls.Add($editor)
+        $form.Show()
+        $form.Activate()
+        $null = $editor.Focus()
+        Wait-ClassicCondition 'external editor focused' {
+            [System.Windows.Forms.Application]::DoEvents()
+            [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)
+        }
+        foreach ($length in 0,3) {
+            $editor.Select(4,$length)
+            [ClassicTrayTest]::EditorLauncher($form.Handle,$editor.Handle)
+            Wait-ClassicCondition 'external Alt+Space focuses existing companion' {
+                [System.Windows.Forms.Application]::DoEvents()
+                [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
+            }
+            [ClassicTrayTest]::Launcher($mini)
+            Start-Sleep -Milliseconds 250
+            [System.Windows.Forms.Application]::DoEvents()
+            Write-Output "After toggle mini=$([ClassicTrayTest]::IsWindowVisible($mini)) editor=$([ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)) selection=$($editor.SelectionStart),$($editor.SelectionLength) draft=$($editor.Text -ceq 'sample draft')"
+            Wait-ClassicCondition "external focus restored with selection 4,$length" {
+                [System.Windows.Forms.Application]::DoEvents()
+                ![ClassicTrayTest]::IsWindowVisible($mini) -and
+                    [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle) -and
+                    $editor.Text -ceq 'sample draft' -and $editor.SelectionStart -eq 4 -and $editor.SelectionLength -eq $length
+            }
+        }
+    } finally {
+        $form.Dispose()
+    }
+}
 Start-Sleep 3
-Test-ClassicRecall $main 'main'
-[ClassicTrayTest]::Launcher($main)
-Wait-ClassicCondition 'Alt+Space creates companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
-$mini = Find-ClassicWindow 'mini'
-if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
-Test-ClassicRecall $mini 'mini'
-[ClassicTrayTest]::Launcher($mini)
-Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
-    ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
-}
-Start-Sleep -Milliseconds 400
-if ([ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion reopened on key release' }
-[ClassicTrayTest]::Launcher($main)
-Wait-ClassicCondition 'Alt+Space restores same focused companion' {
-    [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
-}
-Start-Sleep -Milliseconds 400
-if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
-Write-Output 'PASS companion has no native menu bar'
-# An editor owned by the isolated test host, outside the app and its WebViews.
-[ClassicTrayTest]::Launcher($mini)
-Wait-ClassicCondition 'companion hidden before external call' { ![ClassicTrayTest]::IsWindowVisible($mini) }
-Add-Type -AssemblyName System.Windows.Forms
-$form = [System.Windows.Forms.Form]::new()
+[ClassicTrayTest]::ReportFocus($main)
+$keyboardFailure = $null
 try {
-    $editor = [System.Windows.Forms.TextBox]::new()
-    $editor.Text = 'sample draft'
-    $form.Controls.Add($editor)
-    $form.Show()
-    $form.Activate()
-    $null = $editor.Focus()
-    Wait-ClassicCondition 'external editor focused' {
-        [System.Windows.Forms.Application]::DoEvents()
-        [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)
-    }
-    foreach ($length in 0,3) {
-        $editor.Select(4,$length)
-        [ClassicTrayTest]::EditorLauncher($form.Handle,$editor.Handle)
-        Wait-ClassicCondition 'external Alt+Space focuses existing companion' {
-            [System.Windows.Forms.Application]::DoEvents()
-            [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
-        }
-        [ClassicTrayTest]::Launcher($mini)
-        Start-Sleep -Milliseconds 250
-        [System.Windows.Forms.Application]::DoEvents()
-        Write-Output "After toggle mini=$([ClassicTrayTest]::IsWindowVisible($mini)) editor=$([ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)) selection=$($editor.SelectionStart),$($editor.SelectionLength) draft=$($editor.Text -ceq 'sample draft')"
-        Wait-ClassicCondition "external focus restored with selection 4,$length" {
-            [System.Windows.Forms.Application]::DoEvents()
-            ![ClassicTrayTest]::IsWindowVisible($mini) -and
-                [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle) -and
-                $editor.Text -ceq 'sample draft' -and $editor.SelectionStart -eq 4 -and $editor.SelectionLength -eq $length
-        }
-    }
-} finally {
-    $form.Dispose()
+    Test-ClassicKeys
+} catch {
+    $keyboardFailure = $_
+    [ClassicTrayTest]::ReportFocus($main)
+    Write-Warning "Keyboard check failed: $_"
 }
 Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($process.SessionId)"
 if (![ClassicTrayTest]::HasTray()) {
@@ -391,3 +407,4 @@ Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWi
 Invoke-ClassicMenu 5
 if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
 Write-Output 'PASS tray quit'
+if ($keyboardFailure) { throw $keyboardFailure }
