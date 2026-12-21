@@ -13,30 +13,6 @@ const style = enabled => source.replace("__ORIGIN__",JSON.stringify(origin))
   .replace("__ENABLED__", String(enabled)).replace("__CSS__",JSON.stringify(css));
 const state = 'window[Symbol.for("io.github.stack1245.classicchat.style")]';
 
-async function checkExternal(evaluate) {
-  assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
-  assert.equal(process.env.GITHUB_ACTIONS,"true");
-  const route="/"+require("node:crypto").randomUUID();
-  let reached=false;
-  const server=require("node:http").createServer((req,res)=>{
-    if(req.url===route && req.method==="GET") reached=true;
-    res.writeHead(200,{"Content-Type":"text/plain"}).end("ClassicChat link test");
-  });
-  server.listen(0,"127.0.0.1");
-  try {
-    await once(server,"listening");
-    const url="http://127.0.0.1:"+server.address().port+route;
-    const before=await evaluate("performance.timeOrigin");
-    await evaluate("location.assign("+JSON.stringify(url)+")");
-    for(let i=0;i<60 && !reached;i++) await sleep(500);
-    assert(reached,"No browser request for the unique loopback URL");
-    await sleep(500);
-    assert.equal(await evaluate("location.origin"),origin);
-    assert.equal(await evaluate("performance.timeOrigin"),before);
-    console.log("PASS external URL reached loopback server without navigating app");
-  } finally {server.close();server.closeAllConnections();}
-}
-
 async function main() {
   let target;
   for(let i=0; i<40 && !target; i++){
@@ -72,7 +48,6 @@ async function main() {
   try {
     await sleep(5000);
     assert.equal(await evaluate('location.origin'),origin);
-    if(process.argv[4]==="external") return await checkExternal(evaluate);
     const markerKey = "io.github.stack1245.classicchat.test." + process.argv[3];
     assert(/^[a-f0-9]{32}$/.test(process.argv[3]));
     if(process.argv[4]==="verify"){

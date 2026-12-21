@@ -201,7 +201,9 @@ fn native_windows() {
             thread::spawn(move || {
                 let b = a.clone();
                 let ok = thread::spawn(move || {
-                    if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref()==Ok("legacy"){
+                    if std::env::var_os("CLASSICCHAT_CHECK_BROWSER").is_some() {
+                        external_link(&b);
+                    } else if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref()==Ok("legacy"){
                         settings(&b).unwrap();
                         let local=b.get_webview_window("settings").unwrap();
                         let cfg=serde_json::to_value(prefs::get_settings(local.clone()).unwrap()).unwrap();
@@ -266,4 +268,52 @@ fn native_windows() {
     });
     assert_eq!(code, 0);
     assert!(result.load(Ordering::SeqCst));
+}
+
+fn external_link(app: &AppHandle) {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    let w = app.get_webview_window("main").unwrap();
+    eventually("main loaded", || {
+        js(
+            &w,
+            "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
+        )
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let route = format!("/check-{}", std::process::id());
+    let url = format!("http://{}{route}", listener.local_addr().unwrap());
+    let deadline = Instant::now() + Duration::from_secs(40);
+    w.eval(format!(
+        "window.__qaBefore=performance.timeOrigin;location.assign('{url}')"
+    ))
+    .unwrap();
+    loop {
+        assert!(Instant::now() < deadline, "No external browser request");
+        if let Ok((mut conn, _)) = listener.accept() {
+            conn.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+            let mut data = [0u8; 1024];
+            let Ok(n) = conn.read(&mut data) else {
+                continue;
+            };
+            let requested = data[..n].starts_with(format!("GET {route} HTTP/").as_bytes());
+            let _=conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK");
+            if requested {
+                break;
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    thread::sleep(Duration::from_secs(1));
+    assert!(js(
+        &w,
+        "location.origin==='https://chatgpt.com' && window.__qaBefore===performance.timeOrigin"
+    ));
+    assert_eq!(app.webview_windows().len(), 1);
+    println!("PASS loopback URL reached outside the unchanged main WebView");
 }
