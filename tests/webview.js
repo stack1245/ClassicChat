@@ -13,6 +13,30 @@ const style = enabled => source.replace("__ORIGIN__",JSON.stringify(origin))
   .replace("__ENABLED__", String(enabled)).replace("__CSS__",JSON.stringify(css));
 const state = 'window[Symbol.for("io.github.stack1245.classicchat.style")]';
 
+async function checkExternal(evaluate) {
+  assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
+  assert.equal(process.env.GITHUB_ACTIONS,"true");
+  const route="/"+require("node:crypto").randomUUID();
+  let reached=false;
+  const server=require("node:http").createServer((req,res)=>{
+    if(req.url===route && req.method==="GET") reached=true;
+    res.writeHead(200,{"Content-Type":"text/plain"}).end("ClassicChat link test");
+  });
+  server.listen(0,"127.0.0.1");
+  try {
+    await once(server,"listening");
+    const url="http://127.0.0.1:"+server.address().port+route;
+    const before=await evaluate("performance.timeOrigin");
+    await evaluate("location.assign("+JSON.stringify(url)+")");
+    for(let i=0;i<60 && !reached;i++) await sleep(500);
+    assert(reached,"No browser request for the unique loopback URL");
+    await sleep(500);
+    assert.equal(await evaluate("location.origin"),origin);
+    assert.equal(await evaluate("performance.timeOrigin"),before);
+    console.log("PASS external URL reached loopback server without navigating app");
+  } finally {server.close();server.closeAllConnections();}
+}
+
 async function main() {
   let target;
   for(let i=0; i<40 && !target; i++){
@@ -26,7 +50,10 @@ async function main() {
   const ws = new WebSocket(url);
   await once(ws,"open");
   let id=0;
-  async function evaluate(expression) {
+  function evaluate(expression) {
+    return request("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+  }
+  async function request(method,params) {
     const result = new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(Error("Evaluation timed out")),10000);
       function receive(event){
@@ -35,16 +62,17 @@ async function main() {
         ws.removeEventListener("message",receive);
         clearTimeout(timer);
         if(msg.error || msg.result.exceptionDetails)reject(Error("Webview evaluation failed"));
-        else resolve(msg.result.result.value);
+        else resolve(msg.result.result?.value);
       }
       ws.addEventListener("message",receive);
     });
-    ws.send(JSON.stringify({id:++id,method:"Runtime.evaluate",params:{expression,returnByValue:true,awaitPromise:true}}));
+    ws.send(JSON.stringify({id:++id,method,params}));
     return result;
   }
   try {
     await sleep(5000);
     assert.equal(await evaluate('location.origin'),origin);
+    if(process.argv[4]==="external") return await checkExternal(evaluate);
     const markerKey = "io.github.stack1245.classicchat.test." + process.argv[3];
     assert(/^[a-f0-9]{32}$/.test(process.argv[3]));
     if(process.argv[4]==="verify"){
@@ -61,6 +89,26 @@ async function main() {
     const writeDenied = await evaluate('window.__TAURI__.core.invoke("update_settings",{patch:{launcherTarget:"invalid-test-target"}}).then(()=>false,e=>/access denied|not allowed|forbidden/i.test(String(e)))');
     assert.equal(writeDenied,true);
     console.log("PASS settings read and write rejected");
+    // This test runs in the throwaway profile created by webview.ps1.
+    // Decline optional cookies and leave the test draft unsent.
+    const composer = `[...document.querySelectorAll("textarea, [contenteditable=true]")]
+      .find(node => node.getClientRects().length && !node.disabled && !node.readOnly &&
+        (node.id.includes("composer") || node.id.includes("prompt") || node.closest("form")))`;
+    let ready=false;
+    for(let attempt=0; attempt<25 && !ready; attempt++){
+      await evaluate(`[...document.querySelectorAll("button")].find(b=>
+        /^(비필수사항 거부|Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.textContent.trim()))?.click()`);
+      await sleep(400);
+      ready=await evaluate(`(()=>{const c=${composer}; if(!c)return false;
+        c.focus();return document.activeElement===c && !(c.value ?? c.innerText).trim()})()`);
+    }
+    assert(ready,"No empty, focusable composer");
+    const draft="ClassicChat QA · 입력 유지";
+    await request("Input.insertText",{text:draft});
+    const draftIntact = `(()=>{const c=${composer};return !!c && c===document.activeElement &&
+      (c.value ?? c.innerText).trim()===${JSON.stringify(draft)} && getComputedStyle(c).visibility==="visible"})()`;
+    await sleep(300);
+    assert.equal(await evaluate(draftIntact),true,"Draft did not reach composer");
     const before = await evaluate("performance.timeOrigin");
     for(let round=0; round<2; round++) {
       await evaluate(style(true));
@@ -69,10 +117,13 @@ async function main() {
       console.log("Inline, adopted, rule count:",applied);
       assert.equal(applied.filter(n=>n===true).length,1);
       assert.equal(applied[2],3);
+      assert.equal(await evaluate(draftIntact),true,"Draft or focus lost when enabled");
       const removed=await evaluate('(()=>{const s='+state+';const node=s.style,sheet=s.sheet;'+style(false)+';return !node?.isConnected && !document.adoptedStyleSheets.includes(sheet) && !'+state+'})()');
       assert.equal(removed,true);
+      assert.equal(await evaluate(draftIntact),true,"Draft or focus lost when disabled");
     }
     assert.equal(await evaluate("performance.timeOrigin"),before);
+    console.log("PASS unsent draft, focus and visibility across repeated live toggles");
     const popup = await evaluate('window.open("about:blank","_blank")===null');
     await sleep(800);
     const pages = await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
