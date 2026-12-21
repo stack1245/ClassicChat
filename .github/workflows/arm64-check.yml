@@ -41,6 +41,24 @@ jobs:
           path: dist
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Inspect hosted shell readiness before installing
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          Get-Process -Name explorer,ShellExperienceHost,ShellHost,WWAHost -ErrorAction SilentlyContinue |
+            Select-Object ProcessName,SessionId,Responding,MainWindowTitle
+          $root = [Windows.Automation.AutomationElement]::RootElement
+          foreach ($hostProcess in Get-Process -Name WWAHost -ErrorAction SilentlyContinue) {
+            $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty,$hostProcess.Id)
+            $windows = $root.FindAll([Windows.Automation.TreeScope]::Children,$condition)
+            foreach ($window in $windows) {
+              Write-Host "Host window $($window.Current.ClassName) $($window.Current.Name)"
+              $buttons = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
+              foreach ($button in $window.FindAll([Windows.Automation.TreeScope]::Descendants,$buttons)) {
+                Write-Host "Host button $($button.Current.AutomationId) $($button.Current.Name)"
+              }
+            }
+          }
       - name: Install and exercise candidate
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
