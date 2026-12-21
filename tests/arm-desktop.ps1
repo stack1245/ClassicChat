@@ -17,10 +17,14 @@ public static class HostedWindow {
     public struct RECT { public int left,top,right,bottom; }
 }
 '@
-$hwnd = [HostedWindow]::GetForegroundWindow()
-[uint32]$owner = 0
-[void][HostedWindow]::GetWindowThreadProcessId($hwnd,[ref]$owner)
-if (!$owner -or (Get-Process -Id $owner).ProcessName -ne 'WWAHost') { return }
+for ($attempt=0;$attempt -lt 20;$attempt++) {
+    $hwnd = [HostedWindow]::GetForegroundWindow()
+    [uint32]$owner = 0
+    [void][HostedWindow]::GetWindowThreadProcessId($hwnd,[ref]$owner)
+    if ($owner -and (Get-Process -Id $owner -ErrorAction Ignore).ProcessName -eq 'WWAHost') { break }
+    Start-Sleep 1
+}
+if ($attempt -eq 20) { Write-Host 'No setup host observed'; return }
 $bounds = [HostedWindow+RECT]::new()
 if (![HostedWindow]::GetWindowRect($hwnd,[ref]$bounds) -or
     $bounds.left -ne 0 -or $bounds.top -ne 0 -or $bounds.right -ne 1024 -or $bounds.bottom -ne 768) { return }
@@ -61,9 +65,15 @@ function Disable-OptionalChoices {
     throw 'Unexpected privacy toggle layout'
 }
 try {
-    Read-SetupScreen
-    if ((Get-SetupMask 545 106 900 162) -cne 'RB0VlE6Gxj6CXq+/lclZnOSiv1dgAJ/H87ZdpKBUDLU=' -or
-        (Get-SetupMask 803 636 930 675) -cne '5Lj7ydflLhFeQTxDE7aJWimTjIjo+GBsDN1SXna4XXM=') { return }
+    for ($attempt=0;$attempt -lt 15;$attempt++) {
+        Start-Sleep 1
+        Read-SetupScreen
+        $title = Get-SetupMask 545 106 900 162
+        $next = Get-SetupMask 803 636 930 675
+        if ($title -ceq 'RB0VlE6Gxj6CXq+/lclZnOSiv1dgAJ/H87ZdpKBUDLU=' -and
+            $next -ceq '5Lj7ydflLhFeQTxDE7aJWimTjIjo+GBsDN1SXna4XXM=') { break }
+    }
+    if ($attempt -eq 15) { Write-Host "Unknown host screen $title $next"; return }
     Write-Host 'Recognized Windows privacy choices on disposable desktop'
     Disable-OptionalChoices
     Invoke-SetupClick 866 656
