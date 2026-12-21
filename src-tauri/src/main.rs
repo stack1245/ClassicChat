@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_info;
 mod capture;
 mod companion;
 #[cfg(windows)]
@@ -197,7 +198,7 @@ fn show(w: &Window) -> tauri::Result<()> {
 }
 fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(label) {
-        if w.is_visible()? && w.is_focused()? && !w.is_minimized()? {
+        if w.is_visible()? && !w.is_minimized()? && (label == "mini" || w.is_focused()?) {
             w.hide()
         } else {
             show(&w)
@@ -235,6 +236,9 @@ struct Checks {
     top: CheckMenuItem<tauri::Wry>,
     classic: CheckMenuItem<tauri::Wry>,
 }
+fn tray_click(app: &AppHandle) -> tauri::Result<()> {
+    toggle(app, "mini")
+}
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     companion::install(app)?;
     let p = snapshot(app);
@@ -245,9 +249,10 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
+            &item("info", &app_info::label(app))?,
+            &item("reload", "Reload")?,
             &item("show", SHOW)?,
             &item("mini", "Open companion window")?,
-            &item("reload", "Reload")?,
             &capture::menu_item(app)?,
             &top,
             &classic,
@@ -270,12 +275,17 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                     ..
                 }
             ) {
-                let _ = toggle(t.app_handle(), "main");
+                let _ = tray_click(t.app_handle());
             }
         })
         .on_menu_event(|app, e| {
             let p = snapshot(app);
             match e.id.as_ref() {
+                "info" => {
+                    if let Err(error) = app_info::copy(app) {
+                        eprintln!("Copy app info: {error}");
+                    }
+                }
                 "show" => {
                     if let Some(w) = app.get_webview_window("main") {
                         let _ = show(&w);

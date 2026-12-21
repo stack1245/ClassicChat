@@ -267,6 +267,21 @@ fn exercise(app: &AppHandle) {
     eventually("settings event and style cleanup", || {
         js(&local,"!document.getElementById('classicMode').checked && !document.getElementById('alwaysOnTop').checked") && js(&main,&format!("!({styled})")) && js(&mini,&format!("!({styled})")) && mini.is_always_on_top().unwrap() && !main.is_always_on_top().unwrap()
     });
+    show(&main).unwrap();
+    eventually("companion visible without focus", || {
+        mini.is_visible().unwrap() && !mini.is_focused().unwrap()
+    });
+    let original_mini = mini.hwnd().unwrap();
+    tray_click(app).unwrap();
+    eventually("tray hides unfocused companion only", || {
+        !mini.is_visible().unwrap() && main.is_visible().unwrap()
+    });
+    tray_click(app).unwrap();
+    eventually("tray reopens existing companion", || {
+        mini.is_visible().unwrap()
+            && mini.hwnd().unwrap() == original_mini
+            && main.is_visible().unwrap()
+    });
     companion_menu(app, &main, &mini);
     let mut position = mini.outer_position().unwrap();
     position.x += 35;

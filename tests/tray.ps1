@@ -93,12 +93,11 @@ $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
 [ClassicTrayTest]::Main=$main
 Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($process.SessionId)"
 if (![ClassicTrayTest]::HasTray()) {
-    Write-Output '::warning::Tray interaction not run. This runner has no taskbar.'
-    return
+    throw 'Tray interaction unavailable on a runner without a taskbar.'
 }
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
-$labels = @('Open ClassicChat window','Open companion window','Reload','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Quit ClassicChat')
+$labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
@@ -129,18 +128,20 @@ function Invoke-ClassicMenu([int]$Index) {
 }
 if (!$process.CloseMainWindow()) { throw 'Initial close failed' }
 Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
-Invoke-ClassicMenu 0
-Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
-Invoke-ClassicMenu 1
-Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 Invoke-ClassicMenu 2
-# Item 3 opens the interactive OS selector. Only verify its menu label here.
-Invoke-ClassicMenu 4
-Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
+Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
+Invoke-ClassicMenu 3
+Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+Invoke-ClassicMenu 1
+Invoke-ClassicMenu 0
+Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
+# Item 4 opens the interactive OS selector. Only verify its menu label here.
 Invoke-ClassicMenu 5
-Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
+Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
 Invoke-ClassicMenu 6
-Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
 Invoke-ClassicMenu 7
+Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Invoke-ClassicMenu 8
 if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Quit failed' }
 Write-Output 'PASS tray quit'
