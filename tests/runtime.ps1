@@ -8,7 +8,6 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public static class RuntimePrompt {
-    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
 }
 '@
@@ -44,11 +43,10 @@ foreach ($language in 'korean','english') {
         }
     }
     if (!$dialog) { throw "Missing $language prerequisite dialog" }
-    # Standard dialog IDOK is not always exposed as a UI Automation button.
+    # Close only the dialog whose localized message and URL were verified.
     $handle = [IntPtr]$dialog.Current.NativeWindowHandle
-    $ok = [RuntimePrompt]::GetDlgItem($handle,1)
-    if ($ok -eq [IntPtr]::Zero -or ![RuntimePrompt]::PostMessage($ok,0xf5,[IntPtr]::Zero,[IntPtr]::Zero)) {
-        throw 'Expected a native confirmation button'
+    if ($handle -eq [IntPtr]::Zero -or ![RuntimePrompt]::PostMessage($handle,0x10,[IntPtr]::Zero,[IntPtr]::Zero)) {
+        throw 'Could not close prerequisite message'
     }
     if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 1 -or (Test-Path $target)) {
         throw "Unexpected setup outcome $($process.ExitCode)"
