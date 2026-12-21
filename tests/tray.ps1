@@ -40,6 +40,52 @@ public static class ClassicTrayTest {
     [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
     [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref NotifyID icon,out Rect rect);
+    // Independent shell control. Never substitute this icon for the app under test.
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    struct ProbeData {
+        public int size;
+        public IntPtr hwnd;
+        public uint id, flags, message;
+        public IntPtr icon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string tip;
+        public uint state, stateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=256)] public string info;
+        public uint timeout;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=64)] public string title;
+        public uint infoFlags;
+        public Guid guid;
+        public IntPtr balloon;
+    }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern bool Shell_NotifyIcon(uint op,ref ProbeData data);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr LoadIcon(IntPtr module,IntPtr id);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr CreateWindowEx(
+        uint ex,string cls,string title,uint style,int x,int y,int w,int h,IntPtr parent,IntPtr menu,IntPtr instance,IntPtr param);
+    [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr hwnd);
+    public static void Probe(IntPtr tray) {
+        var hwnd=CreateWindowEx(0,"STATIC","ClassicChat QA",0,0,0,1,1,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
+        if(hwnd==IntPtr.Zero) throw new Exception("Control window unavailable");
+        var data=new ProbeData{size=Marshal.SizeOf<ProbeData>(),hwnd=hwnd,id=1,flags=6,
+            icon=LoadIcon(IntPtr.Zero,(IntPtr)32512),tip="ClassicChat QA control"};
+        bool added=false;
+        try {
+            added=data.icon!=IntPtr.Zero && Shell_NotifyIcon(0,ref data);
+            Console.WriteLine("Control icon registered: "+added+" process "+RuntimeInformation.ProcessArchitecture);
+            System.Threading.Thread.Sleep(1500);
+            foreach(var owner in new[]{hwnd,tray}){
+                var codes=new StringBuilder();
+                for(uint i=0;i<(owner==hwnd?2:12);i++){
+                    var query=new NotifyID{size=Marshal.SizeOf<NotifyID>(),hwnd=owner,id=i};
+                    Rect bounds;
+                    int hr=Shell_NotifyIconGetRect(ref query,out bounds);
+                    codes.AppendFormat(" {0}=0x{1:X8}",i,hr);
+                }
+                Console.WriteLine((owner==hwnd?"Control":"ClassicChat")+" GetRect"+codes);
+            }
+        } finally {
+            if(added) Shell_NotifyIcon(2,ref data);
+            DestroyWindow(hwnd);
+        }
+    }
     public static uint TrayId(IntPtr tray) {
         for(uint i=0;i<12;i++){
             var info=new NotifyID{size=Marshal.SizeOf<NotifyID>(),hwnd=tray,id=i};
@@ -133,6 +179,7 @@ if (![ClassicTrayTest]::HasTray()) {
 }
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
+[ClassicTrayTest]::Probe($tray)
 $labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Log Out','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
