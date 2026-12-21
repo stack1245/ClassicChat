@@ -20,6 +20,11 @@ permissions:
   contents: read
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: ${{ fromJSON(inputs.interaction == 'login' && '["Google","Apple"]' || '["none"]') }}
+        window: ${{ fromJSON(inputs.interaction == 'login' && '["main","mini"]' || '["none"]') }}
     runs-on: windows-11-arm
     timeout-minutes: 8
     steps:
@@ -55,6 +60,8 @@ jobs:
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
           INTERACTION: ${{ inputs.interaction }}
+          LOGIN_PROVIDER: ${{ matrix.provider }}
+          LOGIN_WINDOW: ${{ matrix.window }}
         run: |
           $jump = $env:INTERACTION -in 'jump-light','jump-dark'
           $login = $env:INTERACTION -eq 'login'
