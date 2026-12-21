@@ -2,6 +2,20 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 재시도 수정 포함 후보 1a4ce48
+
+dist/candidate-1a4ce48/v1.0.0에 세 파일과 SHA256SUMS.txt를 생성하고 복사본을 재검증했다. Windows는 52117d4에서 빌드했다. 1a4ce48까지의 차이는 macOS 빌드 및 검증 워크플로 두 파일뿐이다.
+
+| 파일 | SHA256 |
+| --- | --- |
+| ClassicChat-1.0.0-x64.exe | 9502fb41a63ccfdaafdf09b6de9f275f4eba53fb517b0775c33a8f4ea69f4521 |
+| ClassicChat-1.0.0-arm64.exe | 8c445c150b6824df257d58fc4993b15655118833d2130be9f0484985e328e042 |
+| ClassicChat_1.0.0_universal.dmg | d5ca8218a6e61f697105c58755ad3a2f3eb3523e79cdd523a9d1ffeaa183d056 |
+
+- Windows x64 [패키지 및 트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50894888979), [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50896328102) 통과. ARM64 [빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50894893459), [재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50896331719) 통과. 두 설치 파일 모두 Authenticode 미서명. [ARM64 상호작용](https://github.com/Stack1245/ClassicChat/actions/runs/50896324379)은 전경 WWAHost, 포커스 시간 초과 및 독립 아이콘 등록 실패로 미통과.
+- [첫 DMG](https://github.com/Stack1245/ClassicChat/actions/runs/50896316916)의 번들 서명 검증이 실패해 [다시 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50896774867)했다. [macOS 15 Intel 및 Apple Silicon 새 설치](https://github.com/Stack1245/ClassicChat/actions/runs/50897941849)에서 빌드 출처, 해시, 두 아키텍처의 codesign --verify --deep --strict --all-architectures, 실행 및 [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50897945862)가 통과했다.
+- 임시 서명(adhoc)이다. 두 환경 모두 앱과 DMG의 stapler validate 종료 코드 65, Gatekeeper 평가 거부(spctl 종료 코드 3)다. 이 두 진단은 기능 시험 성공과 별도로 기록한다. Developer ID 서명과 공증은 완료되지 않았다. 최소 OS 실기 및 실제 로그인 시험도 남아 있다.
+
 ## 연결 실패 후 대화와 로그아웃 경로 재시도 (0846de8)
 
 오류 페이지의 Try again과 앱 새로고침이 일반 대화, GPT 대화 및 로그아웃 경로를 재사용한다. 원래 쿼리와 프래그먼트는 제거한다. 다른 경로는 홈으로 복귀한다. 로컬 Rust 시험 17개, Node 시험 10개와 Clippy가 통과했다. 로그아웃 경로 복원은 Rust 단위 시험으로 확인했다.
