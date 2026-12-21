@@ -19,11 +19,18 @@ function Test-LoginEntry($window, $label) {
                 !$_.Current.IsOffscreen -and $_.Current.IsEnabled
             })
             $names = @($visible | ForEach-Object { $_.Current.Name })
-            $providers = @($names | Where-Object { $_ -match 'Google|Microsoft|Apple' })
+            $providers = @($names | Where-Object { $_ -match '^Continue with (Google|Microsoft|Apple)$' })
             $email = @($visible | Where-Object {
                 $_.Current.ControlType -eq [ControlType]::Edit -and $_.Current.Name -match 'email'
             })
-            if ($clicked -and $email.Count -and $providers.Count) {
+            if ($clicked -and $email.Count -and 'Continue with Google' -in $providers -and 'Continue with Apple' -in $providers) {
+                $bounds = $root.Current.BoundingRectangle
+                foreach ($control in $visible) {
+                    if ($control.Current.Name -in $providers -or $control -in $email) {
+                        $box = $control.Current.BoundingRectangle
+                        if ($box.IsEmpty -or !$bounds.Contains($box)) { throw "Clipped login control in $label" }
+                    }
+                }
                 Write-Host "PASS $label email entry and provider controls $($providers -join ', ')"
                 return
             }
@@ -41,3 +48,15 @@ function Test-LoginEntry($window, $label) {
     throw "No verified login form in $label"
 }
 Test-LoginEntry $Owner.MainWindowHandle 'main'
+$launcher = Start-Process -FilePath $Owner.Path -ArgumentList '--open-companion' -WindowStyle Hidden -PassThru
+if (!$launcher.WaitForExit(10000) -or $launcher.ExitCode -ne 0) { throw 'Companion command failed' }
+$miniWindow = [AndCondition]::new(
+    [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$Owner.Id),
+    [PropertyCondition]::new([AutomationElement]::NameProperty,'Mini Chat'))
+for ($attempt=0;$attempt -lt 40;$attempt++) {
+    $mini = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,$miniWindow)
+    if ($mini -and !$mini.Current.IsOffscreen) { break }
+    Start-Sleep -Milliseconds 250
+}
+if (!$mini -or $mini.Current.IsOffscreen) { throw 'Visible companion not found' }
+Test-LoginEntry ([IntPtr]$mini.Current.NativeWindowHandle) 'mini'

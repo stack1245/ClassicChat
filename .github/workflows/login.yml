@@ -44,5 +44,4 @@ jobs:
       - name: Verify signed-out entry without submitting credentials
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
-          CLASSICCHAT_LOGIN_CHECK: 'true'
-        run: ./tests/installer.ps1 -PackageHash $env:PACKAGE_SHA
+        run: ./tests/installer.ps1 -LoginEntry -PackageHash $env:PACKAGE_SHA
