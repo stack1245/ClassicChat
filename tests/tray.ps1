@@ -59,6 +59,16 @@ public static class ClassicTrayTest {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
     public static IntPtr Taskbar() => FindWindow("Shell_TrayWnd", null);
     public static bool HasTray() => FindWindow("Shell_TrayWnd", null)!=IntPtr.Zero;
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Callback fn, IntPtr state);
+    public static IntPtr[] TaskbarChildren() {
+        var handles = new System.Collections.Generic.List<IntPtr>();
+        var root = Taskbar();
+        if (root != IntPtr.Zero) EnumChildWindows(root,(hwnd,state)=>{
+            if (IsWindowVisible(hwnd)) handles.Add(hwnd);
+            return true;
+        }, IntPtr.Zero);
+        return handles.ToArray();
+    }
     delegate bool Callback(IntPtr hwnd,IntPtr state);
     [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, Callback fn, IntPtr state);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
@@ -128,6 +138,16 @@ function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
     Write-Output "Taskbar elements $($buttons.Count)"
+    # Some Windows 11 taskbars expose their XAML island separately from the shell root.
+    if (!$buttons.Count) {
+        $buttons = @(foreach ($child in [ClassicTrayTest]::TaskbarChildren()) {
+            $element = [Windows.Automation.AutomationElement]::FromHandle($child)
+            $items = $element.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+            Write-Host "Taskbar child $($element.Current.ClassName) descendants $($items.Count)"
+            $element
+            foreach ($item in $items) { $item }
+        })
+    }
     foreach ($button in $buttons) {
         if ($button.Current.Name -match 'hidden icons|overflow' -or $button.Current.AutomationId -match 'Chevron') {
             Write-Output "Expanding notification area $($button.Current.AutomationId)"
