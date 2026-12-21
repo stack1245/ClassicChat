@@ -128,7 +128,9 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     eventually("mini focused before shortcut", || {
         mini.is_focused().unwrap()
     });
-    companion::dispatch(app, companion::shortcut(0x4f, true, true, false).unwrap());
+    if !hosted_keys(mini, &[0x11, 0x10, 0x4f]) {
+        companion::dispatch(app, companion::shortcut(0x4f, true, true, false).unwrap());
+    }
     eventually("new chat at home", || {
         stable_url(mini.url().unwrap()).as_str() == "https://chatgpt.com/"
             && mini.is_visible().unwrap()
@@ -140,7 +142,9 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     });
     show(mini).unwrap();
     eventually("mini focused before handoff", || mini.is_focused().unwrap());
-    companion::dispatch(app, companion::shortcut(0x4d, true, true, false).unwrap());
+    if !hosted_keys(mini, &[0x11, 0x10, 0x4d]) {
+        companion::dispatch(app, companion::shortcut(0x4d, true, true, false).unwrap());
+    }
     eventually("main restored and mini hidden", || {
         main.is_visible().unwrap() && !main.is_minimized().unwrap() && !mini.is_visible().unwrap()
     });
