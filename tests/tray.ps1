@@ -171,6 +171,27 @@ public static class ClassicTrayTest {
     }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
     public static IntPtr Taskbar() => FindWindow("Shell_TrayWnd", null);
+    [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern bool WTSQuerySessionInformation(IntPtr server,int session,int field,out IntPtr value,out int bytes);
+    [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr value);
+    [DllImport("user32.dll", SetLastError=true)] static extern IntPtr OpenInputDesktop(uint flags,bool inherit,uint access);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    public static void ReportDesktop(int session) {
+        // WTSConnectState is 0 for Active and 4 for Disconnected.
+        string state;
+        if(WTSQuerySessionInformation(IntPtr.Zero,session,8,out var data,out var size)) {
+            try { state=size==4 ? Marshal.ReadInt32(data).ToString() : "unknown"; }
+            finally { WTSFreeMemory(data); }
+        } else state="error "+Marshal.GetLastWin32Error();
+        var input=OpenInputDesktop(0,false,1); // DESKTOP_READOBJECTS
+        string access=input==IntPtr.Zero ? "error "+Marshal.GetLastWin32Error() : "readable";
+        if(input!=IntPtr.Zero) CloseDesktop(input);
+        var bar=Taskbar();
+        Console.WriteLine($"Desktop probe session={session} state={state} input={access} foreground={GetForegroundWindow()!=IntPtr.Zero} monitors={GetSystemMetrics(80)} size={GetSystemMetrics(0)}x{GetSystemMetrics(1)} shellPresent={bar!=IntPtr.Zero} shellHung={bar!=IntPtr.Zero && IsHungAppWindow(bar)}");
+    }
     public static bool HasTray() => FindWindow("Shell_TrayWnd", null)!=IntPtr.Zero;
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Callback fn, IntPtr state);
     public static IntPtr[] TaskbarChildren() {
@@ -223,6 +244,7 @@ public static class ClassicTrayTest {
     }
 }
 "@
+[ClassicTrayTest]::ReportDesktop($process.SessionId)
 function Find-ClassicWindow([string]$ClassName) {
     $process.Refresh()
     foreach ($thread in $process.Threads) {
