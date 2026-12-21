@@ -57,7 +57,45 @@ fn storage(window: &Window, write: bool) {
     );
 }
 
+// The WKWebView popup shares its opener's IPC handler. Correlate the real
+// synchronous command result with the test request, independent of JS delivery.
+thread_local! {
+    static PROBE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+static DENIED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+pub fn observe(
+    handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool,
+) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    move |invoke| {
+        let probe = match invoke.message.payload() {
+            tauri::ipc::InvokeBody::Json(data) if invoke.message.command() == "get_settings" => {
+                data.get("qaRequest").and_then(|v| v.as_u64()).unwrap_or(0)
+            }
+            _ => 0,
+        };
+        let previous = PROBE.replace(probe);
+        let handled = handler(invoke);
+        PROBE.set(previous);
+        handled
+    }
+}
+
+pub fn record_denial(label: &str) {
+    let id = PROBE.get();
+    if id != 0 {
+        println!("Native settings denial request={id} receiver={label}");
+        DENIED.store(id, Ordering::SeqCst);
+    }
+}
+
 fn denied(window: &Window, origin: &str) -> bool {
+    let id = SEQUENCE.fetch_add(1, Ordering::SeqCst);
+    println!(
+        "Settings request={id} sender={} origin={origin}",
+        window.label()
+    );
     // A redirect replaces the document and its pending JS callback. Probe once
     // per document, and distinguish missing bindings from a rejected request.
     let script = r#"(()=>{
@@ -66,11 +104,11 @@ fn denied(window: &Window, origin: &str) -> bool {
         const invoke = window.__TAURI__?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke;
         if (!invoke) return 'no-invoke';
         window.__qaProbe='pending';
-        invoke('get_settings').then(
+        invoke('get_settings',{qaRequest:__REQUEST__}).then(
             ()=>window.__qaProbe='allowed',
             e=>window.__qaProbe=/denied|not allowed/i.test(String(e))?'denied':'other-error');
         return 'pending';
-    })()"#.replace("__ORIGIN__", origin);
+    })()"#.replace("__ORIGIN__", origin).replace("__REQUEST__",&id.to_string());
     let mut last = String::new();
     for _ in 0..60 {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -85,10 +123,17 @@ fn denied(window: &Window, origin: &str) -> bool {
             last = value;
         }
         match last.as_str() {
-            "\"denied\"" => return true,
+            "\"denied\"" => return DENIED.load(Ordering::SeqCst) == id,
             "\"allowed\"" | "\"other-error\"" => return false,
             _ => thread::sleep(Duration::from_millis(150)),
         }
+    }
+    if window.label().starts_with("auth-")
+        && last == "\"pending\""
+        && DENIED.load(Ordering::SeqCst) == id
+    {
+        println!("PASS native denial request={id}, popup promise still pending");
+        return true;
     }
     false
 }

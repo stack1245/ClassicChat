@@ -453,12 +453,17 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![
-            prefs::get_settings,
-            prefs::update_settings,
-            prefs::open_startup_settings,
-            capture::finish_capture
-        ])
+        .invoke_handler({
+            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+                prefs::get_settings,
+                prefs::update_settings,
+                prefs::open_startup_settings,
+                capture::finish_capture
+            ];
+            #[cfg(all(target_os = "macos", mac_window_test))]
+            let handler = mac_window_test::observe(handler);
+            handler
+        })
         .setup(|app| {
             let a = app.handle();
             #[cfg(windows)]
