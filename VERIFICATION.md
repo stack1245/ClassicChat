@@ -18,6 +18,10 @@ tests/checksums.ps1로 작성하고 재대조한 dist/v1.0.0/SHA256SUMS.txt
 373a32167493566b1d324870849ad040c93661d78b1091818d90b9f6e92b925b  ClassicChat_1.0.0_universal.dmg
 ```
 
+### Windows 알림 영역 대조 시험 e20bdb5
+
+동일한 시험 코드로 ClassicChat과 독립된 Win32 아이콘을 등록하고 Shell_NotifyIconGetRect 결과를 비교했습니다. [x64](https://github.com/stack1245/ClassicChat/actions/runs/50838064188)는 대조 아이콘 등록과 두 아이콘의 좌표 조회가 모두 성공했고 메뉴와 종료 검사까지 통과했습니다. [ARM64](https://github.com/stack1245/ClassicChat/actions/runs/50838005530)는 같은 설치본 해시를 확인했지만 대조 아이콘 등록이 실패했습니다. 두 아이콘의 좌표 조회는 모두 0x80004005를 반환했습니다. 이 환경에서는 앱과 독립적인 알림 영역 문제도 재현됩니다. 앱 자체의 ARM64 동작은 대조 아이콘이 정상 등록되는 Windows ARM64 데스크톱에서 다시 검증해야 합니다.
+
 ## macOS 캡처 대상 확인 cc16f08 / 597ef86
 
 [macOS 15 Intel 및 Apple Silicon 회귀 시험](https://github.com/stack1245/ClassicChat/actions/runs/50835357362)에서 주소와 입력창 ID가 같더라도 입력창이 교체되거나 문서가 다시 로드되면 자동 첨부하지 않는 것을 확인했습니다. 원래 입력창에는 합성 PNG 한 장만 붙여넣고 초안을 유지했습니다. 로컬 WKWebView에서 검사했으며 아래 DMG는 이 수정 이전 빌드입니다.
