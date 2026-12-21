@@ -2,6 +2,22 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 현재 설치 후보 a31d9c7
+
+Windows fmt, Clippy, check, Rust 12건, JavaScript 9건, native.ps1 5회 통과. 작업 영역 1920×1032에서 메인 창 912×596 (504,218), 미니 창 440×572 (740,448)을 확인했습니다. 로컬 x64 설치·제거, v0.1.0 업그레이드와 프로필 보존, WebView 초안과 재시작 검사도 통과했습니다. [x64 CI](https://github.com/stack1245/ClassicChat/actions/runs/50835723514)에서 트레이 로그아웃 후 창 전환과 종료를 확인했습니다.
+
+[ARM64 빌드 및 설치·제거](https://github.com/stack1245/ClassicChat/actions/runs/50835718869)는 통과했습니다. [동일 해시 설치본 실행](https://github.com/stack1245/ClassicChat/actions/runs/50836796283)에서 기본 미니 창 설정과 숨김까지 확인했습니다. [하위 창 추가 검사](https://github.com/stack1245/ClassicChat/actions/runs/50837486070)에서 TrayNotifyWnd의 접근성 하위 요소가 0개였고 알림 아이콘 좌표 조회가 시간 초과됐습니다. ARM64 트레이 검사는 실패이며 원인은 미확정입니다. Windows 설치 파일은 둘 다 미서명입니다.
+
+[Universal 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50835714321)와 [Intel 및 Apple Silicon macOS 15 검사](https://github.com/stack1245/ClassicChat/actions/runs/50836740882)가 통과했습니다. 두 환경의 DMG 해시와 배포 대상 14.0, 단일 실행, 숨김 시작, 재호출을 확인했습니다. 최소 OS 실기, 실제 로그인·대화, Windows 자동 첨부, macOS 앱 연동과 원본 대조는 남아 있습니다.
+
+tests/checksums.ps1로 작성하고 재대조한 dist/v1.0.0/SHA256SUMS.txt
+
+```text
+9bb4b57942d274fe5103173fb5ab94da692daeaa74cf5b9859339b1f3ea7dcf5  ClassicChat-1.0.0-x64.exe
+13c53d69c5523635361a6d709f59dc447044738bf40ab002138d8952ffbb1221  ClassicChat-1.0.0-arm64.exe
+373a32167493566b1d324870849ad040c93661d78b1091818d90b9f6e92b925b  ClassicChat_1.0.0_universal.dmg
+```
+
 ## macOS 캡처 대상 확인 cc16f08 / 597ef86
 
 [macOS 15 Intel 및 Apple Silicon 회귀 시험](https://github.com/stack1245/ClassicChat/actions/runs/50835357362)에서 주소와 입력창 ID가 같더라도 입력창이 교체되거나 문서가 다시 로드되면 자동 첨부하지 않는 것을 확인했습니다. 원래 입력창에는 합성 PNG 한 장만 붙여넣고 초안을 유지했습니다. 로컬 WKWebView에서 검사했으며 아래 DMG는 이 수정 이전 빌드입니다.
