@@ -63,7 +63,8 @@ function Invoke-JumpTask([int]$Index) {
                     }
                 }
                 $hash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($mask.ToString())))
-                # Shell remembers the selected Reload row on the next opening.
+                # Shell remembers the previously selected row on reopening.
+                if ($row -eq 0 -and $hash -ceq 'JxxeCj0qBz98xKU866HTWlRpUdIXrPjkcX1u9Injb+0=') { continue }
                 if ($row -eq 1 -and $hash -ceq 'uFMOoKvVu+KMbe6AcZJlE+B+LZdCk47Huu/PUWe9cBM=') { continue }
                 if ($hash -cne $expected[$row]) { Write-Host "Mask $row $hash"; $match = $false; break }
             }
