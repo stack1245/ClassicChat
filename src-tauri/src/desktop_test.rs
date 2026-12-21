@@ -455,6 +455,20 @@ fn settings_interaction(local: &Window) {
     send("Emulation.setEmulatedMedia", json!({"features":[]}));
 }
 
+fn storage_probe(window: &Window, write: bool) {
+    let id =
+        std::env::var("CLASSICCHAT_TEST_ID").unwrap_or_else(|_| std::process::id().to_string());
+    assert!(id.bytes().all(|b| b.is_ascii_hexdigit()));
+    let script = include_str!("../../tests/storage-probe.js")
+        .replace("__ID__", &id)
+        .replace("__WRITE__", if write { "true" } else { "false" });
+    let phase = if write { "commit" } else { "read" };
+    eventually(
+        &format!("{} localStorage and IndexedDB {phase}", window.label()),
+        || js(window, &script),
+    );
+}
+
 fn exercise(app: &AppHandle) {
     let recipient = app.get_webview_window("main").unwrap();
     capture_round_trip(app, &recipient);
@@ -570,17 +584,8 @@ fn exercise(app: &AppHandle) {
     local
         .eval("document.getElementById('classicMode').click()")
         .unwrap();
-    eventually("shared webview storage", || {
-        js(
-            &main,
-            "(localStorage.setItem('classicchat-qa-test','shared'),true)",
-        ) && js(
-            &mini,
-            "localStorage.getItem('classicchat-qa-test')==='shared'",
-        )
-    });
-    main.eval("localStorage.removeItem('classicchat-qa-test')")
-        .unwrap();
+    storage_probe(&main, true);
+    storage_probe(&mini, false);
     let styled = "!!window[Symbol.for('io.github.stack1245.classicchat.style')]";
     eventually("classic settings to main, mini and tray", || {
         app.state::<Checks>().classic.is_checked().unwrap()
@@ -784,6 +789,7 @@ fn native_windows() {
                         toggle(&b, "mini").unwrap();
                         for label in ["main", "mini"] {
                             let w = b.get_webview_window(label).unwrap();
+                            storage_probe(&w, false);
                             let saved = &state[label];
                             eventually(&format!("restart placement {label}"), || {
                                 let pos = w.outer_position().unwrap();
