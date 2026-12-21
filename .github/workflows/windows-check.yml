@@ -26,6 +26,24 @@ jobs:
           using System;
           using System.Runtime.InteropServices;
           public static class WindowState {
+              delegate bool Callback(IntPtr window, IntPtr data);
+              [DllImport("user32.dll")] static extern bool EnumWindows(Callback visitor, IntPtr data);
+              [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+              [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int size);
+              public static IntPtr Visible(uint pid, string title) {
+                  IntPtr found = IntPtr.Zero;
+                  EnumWindows((hwnd, unused) => {
+                      uint owner;
+                      GetWindowThreadProcessId(hwnd, out owner);
+                      if (owner != pid || !IsWindowVisible(hwnd)) return true;
+                      var text = new System.Text.StringBuilder(128);
+                      GetWindowText(hwnd, text, text.Capacity);
+                      if (text.ToString() != title) return true;
+                      found = hwnd;
+                      return false;
+                  }, IntPtr.Zero);
+                  return found;
+              }
               [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
               [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr handle);
           }
@@ -49,3 +67,31 @@ jobs:
           if (![WindowState]::IsWindowVisible($handle)) { throw 'Same window not restored' }
           if ([WindowState]::GetForegroundWindow() -ne $handle) { throw 'Focus was not restored' }
           'Same window restored and focused'
+          function Invoke-TaskCommand([string]$Command) {
+              $child = Start-Process $exe -ArgumentList $Command -PassThru -WindowStyle Hidden
+              if (!$child.WaitForExit(15000) -or $child.ExitCode -ne 0) { throw "Command failed $Command" }
+          }
+          function Wait-Companion($Owner) {
+              for ($i=0; $i -lt 80; $i++) {
+                  if ($Owner.HasExited) { throw 'Owner exited' }
+                  $mini = [WindowState]::Visible($Owner.Id,'Mini Chat')
+                  if ($mini -ne [IntPtr]::Zero) { return $mini }
+                  Start-Sleep -Milliseconds 250
+              }
+              throw 'Companion did not open'
+          }
+          Invoke-TaskCommand '--open-companion'
+          $mini = Wait-Companion $first
+          Invoke-TaskCommand '--open-companion'
+          if ((Wait-Companion $first) -ne $mini) { throw 'Companion handle changed' }
+          Invoke-TaskCommand '--reload'
+          if ($first.HasExited -or ![WindowState]::IsWindowVisible($handle)) { throw 'Lost main on reload' }
+          Invoke-TaskCommand '--quit'
+          if (!$first.WaitForExit(15000) -or $first.ExitCode -ne 0) { throw 'Quit failed' }
+          'Existing process accepted companion, reload and quit commands'
+          $cold = Start-Process $exe -ArgumentList '--open-companion' -PassThru -WindowStyle Hidden
+          $null = Wait-Companion $cold
+          if ([WindowState]::Visible($cold.Id,'ClassicChat') -ne [IntPtr]::Zero) { throw 'Main visible on companion launch' }
+          Invoke-TaskCommand '--quit'
+          if (!$cold.WaitForExit(15000) -or $cold.ExitCode -ne 0) { throw 'Cold quit failed' }
+          'Cold launch showed only companion'

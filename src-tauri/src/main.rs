@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod companion;
+#[cfg(windows)]
+mod jumplist;
 mod prefs;
 use prefs::{change, snapshot, Model};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -305,9 +307,42 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
     Ok(())
 }
+#[cfg(windows)]
+fn task(args: &[String]) -> Option<&str> {
+    match args {
+        [_, action]
+            if matches!(
+                action.as_str(),
+                jumplist::MINI | jumplist::RELOAD | jumplist::QUIT
+            ) =>
+        {
+            Some(action)
+        }
+        _ => None,
+    }
+}
 fn main() {
     let result = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
+            #[cfg(windows)]
+            match task(&_args) {
+                Some(jumplist::QUIT) => return quit(app),
+                Some(jumplist::MINI) => {
+                    if let Some(w) = app.get_webview_window("mini") {
+                        let _ = show(&w);
+                    } else {
+                        let _ = toggle(app, "mini");
+                    }
+                    return;
+                }
+                Some(jumplist::RELOAD) => {
+                    if let Some(w) = app.get_webview_window("main") {
+                        let _ = w.reload();
+                    }
+                    return;
+                }
+                _ => {}
+            }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = show(&w);
             }
@@ -341,9 +376,30 @@ fn main() {
         ])
         .setup(|app| {
             let a = app.handle();
+            #[cfg(windows)]
+            let args = std::env::args().collect::<Vec<_>>();
+            #[cfg(windows)]
+            if task(&args) == Some(jumplist::QUIT) {
+                a.exit(0);
+                return Ok(());
+            }
+            #[cfg(windows)]
+            if let Err(error) = jumplist::configure_identity(&a.config().identifier) {
+                eprintln!("App identity: {error}");
+            }
             a.manage(Model::load(a)?);
             tray(a)?;
             let w = chat(a, "main")?;
+            #[cfg(windows)]
+            {
+                if let Err(error) = jumplist::install(&a.config().identifier) {
+                    eprintln!("Jump List: {error}");
+                }
+                if task(&args) == Some(jumplist::MINI) {
+                    toggle(a, "mini")?;
+                    return Ok(());
+                }
+            }
             if !snapshot(a).start_hidden {
                 show(&w)?;
             }

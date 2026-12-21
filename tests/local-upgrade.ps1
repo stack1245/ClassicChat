@@ -39,6 +39,12 @@ try {
     $hash = (Get-FileHash $exe).Hash
     if ($hash -eq $original -or $hash -ne (Get-FileHash "$PSScriptRoot/../src-tauri/target/release/classicchat.exe").Hash) { throw 'Unexpected installed binary' }
     if (!(Test-Path $shortcut) -or (Test-Path $desktop)) { throw 'Unexpected shortcuts' }
+    $shell = New-Object -ComObject Shell.Application
+    $link = $shell.NameSpace((Split-Path $shortcut)).ParseName((Split-Path $shortcut -Leaf))
+    if ($link.ExtendedProperty('System.AppUserModel.ID') -ne 'io.github.stack1245.classicchat') {
+        throw 'Start menu shortcut has the wrong taskbar identity'
+    }
+    Write-Output 'PASS Start menu AppUserModelID'
     Write-Output 'PASS in-place upgrade, registration, shortcuts and installed binary'
 } finally {
     if ((Test-Path $uninstaller) -and (Test-Path $key)) {

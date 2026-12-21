@@ -45,8 +45,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\src-tauri\target\{#TargetDir}\classicchat.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\ClassicChat"; Filename: "{app}\classicchat.exe"; Check: IsNormalInstall
-Name: "{userdesktop}\ClassicChat"; Filename: "{app}\classicchat.exe"; Tasks: desktopicon; Check: IsNormalInstall
+Name: "{userprograms}\ClassicChat"; Filename: "{app}\classicchat.exe"; AppUserModelID: "io.github.stack1245.classicchat"; Check: IsNormalInstall
+Name: "{userdesktop}\ClassicChat"; Filename: "{app}\classicchat.exe"; AppUserModelID: "io.github.stack1245.classicchat"; Tasks: desktopicon; Check: IsNormalInstall
 
 [Run]
 Filename: "{app}\classicchat.exe"; Description: "{cm:LaunchProgram,ClassicChat}"; Flags: nowait postinstall skipifsilent; Check: IsNormalInstall
