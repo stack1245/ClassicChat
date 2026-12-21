@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows x64 중복 실행과 Alt+Space (2225fe2)
+
+[중복 실행 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50861167771)과 [단축키 포함 재시험](https://github.com/Stack1245/ClassicChat/actions/runs/50861502949)은 4959baa 빌드의 실행 파일을 사용했다. 메인창과 미니창을 각각 최소화한 뒤 일반 실행과 --open-companion 실행으로 두 번째 프로세스가 정상 종료되고 기존 창과 동일한 WebView2 자식 창 핸들이 키보드 포커스를 되찾는 것을 확인했다.
+
+GitHub 전용 Windows 환경에서 SendInput으로 Alt+Space를 눌렀다 떼면 미니창이 숨고 메인창의 브라우저가 포커스를 받았다. 다시 입력하면 같은 미니창의 브라우저로 포커스가 돌아왔다. 각각 400ms 후에도 표시 상태가 유지됐다. 다른 앱에서 호출하거나 대화 입력란의 커서 위치가 유지되는지는 이 시험에서 확인하지 않았다.
+
 ## Windows WebView2 저장소와 로그아웃 창 처리 (72d83d9)
 
 [Windows 통합 시험 6회 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50860066264)이 통과했다. 격리된 프로필에서 메인창이 chatgpt.com의 localStorage와 IndexedDB에 시험용 값을 기록했다. 미니창에서 같은 값을 확인했고 프로세스를 다시 시작한 뒤 두 창에서 재확인했다. auth.openai.com 팝업을 chatgpt.com으로 직접 이동한 후 같은 출처에서 두 값을 읽었다. 로그아웃 명령은 숨긴 메인창을 복원하고 미니창과 팝업을 닫았다.
