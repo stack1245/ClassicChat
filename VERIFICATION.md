@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows x64 오류 화면에서 대화 경로 복귀 (7d06876)
+
+[네이티브 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50891242879)에서 기존 6회 실행과 별도 프로필의 초안·전환 시험이 통과했다. 메인 창에 앱의 연결 오류 페이지를 표시하고 미니창에 history.replaceState로 가상 경로 `/g/g-test/c/qa-123/?temporary=1#selection`을 설정했다. Ctrl+Shift+M을 누르자 메인 WebView2의 NavigationStarting에서 `https://chatgpt.com/g/g-test/c/qa-123`을 확인했다. 미니창은 숨고 메인 창이 포커스를 받았다.
+
+시험에서 해당 요청은 전송 전에 취소했다. 실제 네트워크 단절과 재연결, 로그인 계정의 대화 로딩은 확인 범위에 포함되지 않는다. 제품 실행 코드는 8cd2c21과 동일하다.
+
 ## 8cd2c21 Windows 호스트 교차 시험
 
 세 실행 모두 WTS 세션 2가 활성 상태였고 입력 데스크톱 읽기 가능, 전경 창 존재, 1024×768 모니터 1대, 작업 표시줄 존재, IsHungAppWindow=false였다. 시험은 세션 설정이나 전경 프로세스를 변경하지 않았다.
