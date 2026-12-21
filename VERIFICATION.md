@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows x64 점프 목록 Reload 문서 교체 (1e0d5bd)
+
+eb85952 일반 설치본으로 [어두운 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50907118393)와 [밝은 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50907143084)에서 통과했다. Windows 접근성 트리의 ChatGPT 문서에 버튼이 있고 문서 RuntimeId가 1초 간격으로 동일한지 확인했다. 점프 목록에서 Reload를 클릭한 후 같은 메인 창 핸들 아래 다른 RuntimeId의 ChatGPT 문서와 버튼을 확인했다. 이후 미니창 열기와 정상 종료도 통과했다.
+
+초기 시험에서 WebView2 관찰용 연결을 열 수 없어 해당 설정을 제거했다. 최종 시험은 일반 실행 상태에서 문서 교체를 관찰했다. HTTP 응답이나 로그인된 대화의 복원 여부는 측정하지 않았다.
+
 ## Windows x64 점프 목록 밝은 테마와 어두운 테마
 
 동일한 eb85952 설치 파일로 [어두운 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50905661046) 및 [밝은 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50905339710)에서 작업 표시줄 우클릭, 세 작업의 표시 순서와 클릭, 미니창 생성, 정상 종료와 제거가 통과했다. 어두운 테마 시험은 별도 GitHub 호스트에서 시작 전에 설정했다. 링크의 아이콘 경로와 메뉴 배경을 검사하고 실제 화면에서 밝은 선 아이콘 세 개를 확인했다. 실행 중 테마 전환과 Reload 후 웹 콘텐츠 갱신은 별도다.
