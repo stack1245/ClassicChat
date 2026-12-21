@@ -311,7 +311,7 @@ fn check_login(app: &AppHandle) {
         let window = app.get_webview_window(label).unwrap();
         let mut clicked = false;
         let mut verified = false;
-        for _ in 0..100 {
+        for attempt in 0..100 {
             thread::sleep(Duration::from_millis(250));
             if !clicked {
                 clicked = js(
@@ -330,6 +330,42 @@ fn check_login(app: &AppHandle) {
                 if clicked {
                     println!("PASS {label} invoked Log in");
                 }
+            } else if attempt == 45 {
+                let (tx, rx) = std::sync::mpsc::channel();
+                window.eval_with_callback(r#"(() => {
+                    if(location.origin!=='https://chatgpt.com') return 'outside';
+                    return [innerWidth,innerHeight,...[...document.querySelectorAll('button,a,[role=button],input[type=email]')]
+                        .filter(b=>b.type==='email'||/Google|Apple/.test(b.textContent+' '+b.getAttribute('aria-label')))
+                        .map(b=>{
+                            const r=b.getBoundingClientRect();
+                            const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+                            return [b.type==='email'?'email':b.innerText.slice(0,30),r.x,r.y,r.width,r.height,
+                                b.contains(hit),hit?.tagName,b.disabled];
+                        })];
+                })()"#,move |value|{let _=tx.send(value);}).unwrap();
+                println!(
+                    "Login geometry {:?}",
+                    rx.recv_timeout(Duration::from_secs(2))
+                );
+            } else if (50..=52).contains(&attempt) {
+                let target = ["Google", "Apple", "email"][attempt - 50];
+                let script = r#"(() => {
+                    if(location.origin!=='https://chatgpt.com') return false;
+                    const target = '__TARGET__';
+                    const item = [...document.querySelectorAll('button,a,[role=button],input[type=email]')]
+                        .find(b=>b.getClientRects().length && (target==='email' ? b.type==='email' :
+                            (b.innerText+' '+b.getAttribute('aria-label')).includes(target)));
+                    if(!item) return false;
+                    item.scrollIntoView({block:'center',behavior:'instant'});
+                    const r = item.getBoundingClientRect();
+                    return !item.disabled && r.top>=0 && r.bottom<=innerHeight &&
+                        r.left>=0 && r.right<=innerWidth &&
+                        item.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+                })()"#.replace("__TARGET__", target);
+                println!(
+                    "Scroll probe {label} {target} reachable={}",
+                    js(&window, &script)
+                );
             } else if js(
                 &window,
                 r#"(() => {
@@ -340,12 +376,13 @@ fn check_login(app: &AppHandle) {
                         r.left >= 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
                         el.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2));
                 }
-                const buttons = [...document.querySelectorAll('button,a,[role=button]')].filter(visible);
-                const labels = buttons.flatMap(b => [b.innerText,b.getAttribute('aria-label')])
-                    .filter(Boolean).map(s => s.trim().replace(/\s+/g,' '));
-                return [...document.querySelectorAll('input[type=email],input[autocomplete=email]')].some(visible)
-                    && ['Google','Apple'].every(provider => labels.some(text =>
-                        [provider,'Continue with '+provider,'Sign in with '+provider,'Log in with '+provider].includes(text)));
+                const buttons = [...document.querySelectorAll('button,a,[role=button]')];
+                const controls = [[...document.querySelectorAll('input[type=email],input[autocomplete=email]')],
+                    ...['Google','Apple'].map(provider => buttons.filter(b =>
+                        [b.innerText,b.getAttribute('aria-label')].filter(Boolean).some(text =>
+                            [provider,'Continue with '+provider,'Sign in with '+provider,'Log in with '+provider]
+                                .includes(text.trim().replace(/\s+/g,' ')))))];
+                return controls.every(group=>group.some(visible));
             })()"#,
             ) {
                 println!("PASS {label} visible email, Google and Apple login controls");
@@ -361,7 +398,7 @@ fn check_login(app: &AppHandle) {
                 if(location.origin!=='https://chatgpt.com') return 'outside';
                 return [...document.querySelectorAll('button,a,[role=button]')]
                   .map(b=>[b.innerText,b.getAttribute('aria-label')].filter(Boolean).join(' '))
-                  .filter(s=>/Google|Apple|Continue|sign in|log in|more options/i.test(s))
+                  .filter(s=>/Google|Apple|Continue|more options/i.test(s))
                   .map(s=>s.slice(0,60)).slice(0,10);
             })()"#,
                     move |value| {
