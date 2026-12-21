@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 설치본 Option+Space
+
+[Intel과 Apple Silicon 실행 기록](https://github.com/Stack1245/ClassicChat/actions/runs/50925394447)에서 동일한 Universal DMG 설치 직후와 재설치 후 총 네 차례 열기·숨기기를 확인했다. GitHub 호스트의 CGEvent로 Option 플래그가 있는 Space 누름과 뗌을 100ms 간격으로 전달했다. 각 입력 4초 후 창 목록을 조회했다. 첫 입력 후 메인 창과 440×572 미니창이 나타났고 두 번째 입력 후 기존 좌표와 크기의 메인 창만 남았다. 미니창 좌표는 호스트별로 (292, 125)와 (740, 411)이며 재설치 후에도 각각 같았다.
+
+[선행 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50924965588)에서는 누름과 뗌을 연속 전달한 뒤 두 번째 입력 2초 후 한 호스트에서 미니창이 남았다. 입력 간격과 관찰 시점을 함께 변경했으므로 원인은 미확정이다. 실제 키보드의 빠른 입력과 반복 동작은 추가 확인이 필요하다. 다른 프로세스의 Carbon 등록 성공 여부는 대조군에서도 사용 중인 키를 구분하지 못해 판정에 사용하지 않았다.
+
 ## macOS 15 Universal DMG 제거와 재설치
 
 Intel과 Apple Silicon의 GitHub 호스트에서 [후보 DMG](https://github.com/Stack1245/ClassicChat/actions/runs/50896774867)의 해시를 확인하고 임시 폴더에 설치했다. [기본 창 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50923185309)에서 처음 실행한 메인 창은 912×596이었다. [사용자 지정 창 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50923628177)에서는 앱 종료 후 저장 파일에 좌표 (78, 94)와 크기 752×484를 지정했다. 앱 번들만 제거하고 같은 DMG를 다시 마운트해 설치했다. 두 환경 모두 제거 전과 재설치 후 숨김 시작, 재호출 시 단일 창의 지정 좌표와 크기, 종료 후 프로세스 소멸, 최종 번들 제거 및 settings.json 바이트 일치 검사를 통과했다.
