@@ -6,6 +6,8 @@ jobs:
   verify:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,6 +21,16 @@ jobs:
           & $compiler installer/classicchat.iss
           if ($LASTEXITCODE) { throw 'ISCC' }
           ./tests/installer.ps1
+      - id: package
+        shell: pwsh
+        run: |
+          $digest = (Get-FileHash dist/ClassicChat-1.0.0-x64.exe).Hash.ToLowerInvariant()
+          "sha256=$digest" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClassicChat-installer-x64
+          path: dist/ClassicChat-1.0.0-x64.exe
+          if-no-files-found: error
       - name: Verify optional login shortcut on a clean runner
         shell: pwsh
         run: |
@@ -148,3 +160,21 @@ jobs:
           } finally {
               if (!$owner.HasExited) { Stop-Process -InputObject $owner; $owner.WaitForExit() }
           }
+
+  installed:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-installer-x64
+          path: dist
+      - name: Verify installed x64 tray and window behavior
+        shell: pwsh
+        env:
+          PACKAGE_SHA: ${{ needs.verify.outputs.sha256 }}
+        run: ./tests/installer.ps1 -PackageHash $env:PACKAGE_SHA

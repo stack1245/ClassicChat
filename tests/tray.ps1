@@ -36,6 +36,14 @@ public static class ClassicTrayTest {
         popup.Invoke(index+1);
         return true;
     }
+    [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hwnd);
+    public static void CancelPreview(uint pid, IntPtr hwnd) {
+        uint owner;
+        uint thread=GetWindowThreadProcessId(hwnd,out owner);
+        if(hwnd==IntPtr.Zero || owner!=pid || Find(pid,thread,"capture")!=hwnd)
+            throw new Exception("Invalid capture window");
+        if(!PostMessage(hwnd,0x10,IntPtr.Zero,IntPtr.Zero)) throw new Exception("Preview close failed");
+    }
     public static IntPtr Main;
     [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
@@ -129,11 +137,11 @@ public static class ClassicTrayTest {
             if(owner!=pid)return true;
             var name=new StringBuilder(128);
             GetClassName(hwnd,name,128);
-            if(cls=="mini" || cls=="settings"){
+            if(cls=="mini" || cls=="settings" || cls=="capture"){
                 var title=new StringBuilder(80);
                 GetWindowText(hwnd,title,80);
                 string t=title.ToString();
-                if(IsWindowVisible(hwnd) && hwnd!=Main && (cls=="mini" ? t=="Mini Chat" : t=="Settings" || t=="ClassicChat Settings")){
+                if(IsWindowVisible(hwnd) && hwnd!=Main && (cls=="capture" ? t=="Take Screenshot" : cls=="mini" ? t=="Mini Chat" : t=="Settings" || t=="ClassicChat Settings")){
                     result=hwnd;return false;
                 }
                 return true;
@@ -245,10 +253,21 @@ $mini = Find-ClassicWindow 'mini'
 Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::IsWindowVisible($main) }
 [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
+if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
+Write-Output 'PASS companion has no native menu bar'
+# Exercise the command without selecting a source or acquiring pixels.
+Invoke-ClassicMenu 4
+Wait-ClassicCondition 'capture preview opened' { (Find-ClassicWindow 'capture') -ne [IntPtr]::Zero }
+$preview = Find-ClassicWindow 'capture'
+[ClassicTrayTest]::CancelPreview($AppProcessId,$preview)
+Wait-ClassicCondition 'capture cancelled without closing either chat' {
+    (Find-ClassicWindow 'capture') -eq [IntPtr]::Zero -and
+    (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main)
+}
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
-# Item 4 opens the interactive OS selector. Only verify its menu label here.
+
 Invoke-ClassicMenu 5
 Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
 Invoke-ClassicMenu 6
