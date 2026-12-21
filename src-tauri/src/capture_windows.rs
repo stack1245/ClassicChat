@@ -13,6 +13,20 @@ fn system(app: &AppHandle) {
     }
 }
 
+#[cfg(test)]
+fn fixture(w: &Window) -> bool {
+    w.label() == "main" && w.url().is_ok_and(|url| crate::offline::local(&url))
+}
+
+fn attachment_script(_target: &Window, id: &str, png: &str) -> String {
+    let script = PASTE.replace("__ID__", id).replace("__PNG__", png);
+    #[cfg(test)]
+    if fixture(_target) {
+        return script.replace("https://chatgpt.com", "http://tauri.localhost");
+    }
+    script
+}
+
 fn chat(w: &Window) -> bool {
     w.url().is_ok_and(|u| {
         crate::allowed(&u)
@@ -52,6 +66,12 @@ pub fn track(window: &Window) -> tauri::Result<()> {
 }
 
 pub(crate) fn target(app: &AppHandle, opening: bool) -> Option<Window> {
+    // Synthetic crop tests bind both endpoints to a local fixture. Foreground
+    // tracking is exercised separately with the live main and mini windows.
+    #[cfg(test)]
+    if let Some(local) = app.get_webview_window("main").filter(fixture) {
+        return Some(local);
+    }
     let windows = ["mini", "main"]
         .into_iter()
         .filter_map(|label| app.get_webview_window(label));
@@ -88,11 +108,7 @@ pub fn start(app: &AppHandle) {
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     if target
-        .eval(
-            PASTE
-                .replace("__ID__", &id.to_string())
-                .replace("__PNG__", ""),
-        )
+        .eval(attachment_script(&target, &id.to_string(), ""))
         .is_err()
     {
         return system(app);
@@ -142,7 +158,7 @@ pub async fn finish(window: Window, image: String) -> Result<(), String> {
     let target = target(window.app_handle(), false)
         .filter(|w| w.label() == label)
         .ok_or(CHANGED)?;
-    let script = PASTE.replace("__ID__", id).replace("__PNG__", &image);
+    let script = attachment_script(&target, id, &image);
     let (send, recv) = std::sync::mpsc::channel();
     target
         .eval_with_callback(script, move |value| {

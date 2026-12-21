@@ -214,8 +214,107 @@ fn synthetic_capture(app: &AppHandle) {
     });
 }
 
+fn capture_round_trip(app: &AppHandle, main: &Window) {
+    main.navigate("http://tauri.localhost/offline.html".parse().unwrap())
+        .unwrap();
+    eventually("isolated capture destination", || {
+        offline::local(&main.url().unwrap()) && js(main, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete'")
+    });
+    show(main).unwrap();
+    assert!(js(
+        main,
+        r#"(()=>{
+        if(location.href!=='http://tauri.localhost/offline.html')return false;
+        const input=document.createElement('textarea');
+        input.id='prompt-textarea'; input.value='draft';document.body.append(input);
+        window.received=0;
+        input.onpaste=async e=>{
+            e.preventDefault();
+            received++;
+            const files=e.clipboardData.files;
+            if(files.length!==1 || files[0].type!=='image/png')return;
+            const bitmap=await createImageBitmap(files[0]);
+            const c=document.createElement('canvas');
+            c.width=bitmap.width;c.height=bitmap.height;
+            const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();
+            const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+            if(c.width===80 && c.height===40)window.decoded=Array.from(pixels);
+        };
+        return true;
+    })()"#
+    ));
+    capture::start(app);
+    let picker = app
+        .webview_windows()
+        .into_values()
+        .find(|w| w.label().starts_with("selection-main-"))
+        .unwrap();
+    eventually("production picker ready", || {
+        js(&picker, "typeof choose==='function' && !!window.__TAURI__")
+    });
+    assert!(js(
+        &picker,
+        r#"(()=>{
+        const frame=document.createElement('canvas');
+        frame.width=120;frame.height=80;
+        const ctx=frame.getContext('2d');
+        ctx.fillStyle='red';ctx.fillRect(0,0,120,80);
+        ctx.fillStyle='lime';ctx.fillRect(10,20,80,40);
+        const stream=frame.captureStream(5);
+        Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{value:async()=>stream});
+        window.track=stream.getVideoTracks()[0];
+        document.getElementById('choose').click();
+        return true;
+    })()"#
+    ));
+    eventually("capture stream stopped before attach", || {
+        js(&picker, "track.readyState==='ended' && !attach.disabled")
+    });
+    // Video conversion can alter edge colors. Compare every decoded channel
+    // to the captured frame before cropping, not to the pre-video canvas.
+    let (tx, rx) = mpsc::channel();
+    picker
+        .eval_with_callback(
+            "Array.from(source.getContext('2d').getImageData(10,20,80,40).data)",
+            move |s| {
+                let _ = tx.send(s);
+            },
+        )
+        .unwrap();
+    let expected = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    let pixels: Vec<u8> = serde_json::from_str(&expected).unwrap();
+    assert_eq!(pixels.len(), 80 * 40 * 4);
+    assert!(pixels[(20 * 80 + 40) * 4 + 1] > 200);
+    picker
+        .eval(
+            r#"(()=>{
+        const box=canvas.getBoundingClientRect();
+        anchor=[90,60];
+        canvas.onpointerup({isPrimary:true,clientX:box.left+10,clientY:box.top+20});
+        attach.click();
+    })()"#,
+        )
+        .unwrap();
+    eventually(
+        "only selected PNG pixels reached original editor once",
+        || {
+            app.get_webview_window(picker.label()).is_none() &&
+        js(main, "Array.isArray(window.decoded) && received===1 && document.querySelector('textarea').value==='draft'")
+        },
+    );
+    assert!(js(main, &format!("((expected)=>decoded.length===expected.length && decoded.every((v,i)=>v===expected[i]))({expected})")));
+}
+
 fn exercise(app: &AppHandle) {
+    let recipient = app.get_webview_window("main").unwrap();
+    capture_round_trip(app, &recipient);
     synthetic_capture(app);
+    recipient
+        .navigate("https://chatgpt.com/".parse().unwrap())
+        .unwrap();
+    eventually("live chat after isolated attachment", || {
+        recipient.url().unwrap().host_str() == Some("chatgpt.com")
+    });
     network_failure(app);
     strict_csp(app);
     let main = app.get_webview_window("main").unwrap();
