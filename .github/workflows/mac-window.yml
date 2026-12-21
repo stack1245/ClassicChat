@@ -45,6 +45,17 @@ jobs:
           for pass in configure configured; do
             WINDOW_RUN=5 WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
           done
+      - name: Recover a corrupt settings file without overwriting a backup
+        if: "!cancelled() && steps.compile.outcome == 'success'"
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          profile="$HOME/Library/Application Support/io.github.stack1245.classicchat.windowqa6"
+          mkdir "$profile"
+          printf 'older backup' > "$profile/settings.json.bak"
+          printf '{invalid' > "$profile/settings.json"
+          WINDOW_RUN=6 WINDOW_PASS=corrupt src-tauri/target/debug/classicchat
+          test "$(plutil -extract launcherTarget raw "$profile/settings.json")" = mini
       - name: Verify WKWebView persistence, popup return and logout
         if: "!cancelled() && steps.compile.outcome == 'success'"
         timeout-minutes: 3

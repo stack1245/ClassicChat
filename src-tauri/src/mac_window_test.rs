@@ -194,6 +194,33 @@ fn check_settings(app: &AppHandle, restart: bool) {
     });
     let shortcuts = app.global_shortcut();
     if !restart {
+        for (theme, color) in [
+            (tauri::Theme::Light, "rgb(255, 255, 255)"),
+            (tauri::Theme::Dark, "rgb(10, 10, 10)"),
+        ] {
+            app.set_theme(Some(theme));
+            for width in [520, 380] {
+                panel
+                    .set_size(tauri::LogicalSize::new(width as f64, 480.))
+                    .unwrap();
+                wait(&format!("settings {theme:?} {width}"), || {
+                    js(
+                        &panel,
+                        &format!(
+                            r#"
+                    innerWidth==={width} &&
+                    getComputedStyle(document.documentElement).backgroundColor==='{color}' &&
+                    document.documentElement.scrollWidth<=document.documentElement.clientWidth &&
+                    [...document.querySelectorAll('input, select, button')].filter(e=>!e.hidden).every(e=>{{
+                        const r=e.getBoundingClientRect();
+                        return r.width>0 && r.left>=0 && r.right<=innerWidth;
+                    }})"#
+                        ),
+                    )
+                });
+            }
+        }
+        app.set_theme(None);
         assert!(js(
             &panel,
             "document.getElementById('shortcut').value==='Option+Space'"
@@ -274,6 +301,29 @@ fn check_settings(app: &AppHandle, restart: bool) {
 
 fn check(app: &AppHandle) {
     match std::env::var("WINDOW_PASS").unwrap().as_str() {
+        "corrupt" => {
+            let folder = app.path().app_data_dir().unwrap();
+            assert_eq!(
+                std::fs::read(folder.join("settings.json.bak")).unwrap(),
+                b"older backup"
+            );
+            assert_eq!(
+                std::fs::read(folder.join("settings.json.1.bak")).unwrap(),
+                b"{invalid"
+            );
+            assert_eq!(snapshot(app).launcher_target, "mini");
+            assert!(app.global_shortcut().is_registered("Alt+Space"));
+            settings(app).unwrap();
+            let panel = app.get_webview_window("settings").unwrap();
+            wait(
+                "damaged settings preserved alongside earlier backup, defaults loaded",
+                || {
+                    js(&panel,
+                "document.getElementById('controls')?.disabled===false && document.getElementById('launcherTarget').value==='mini' && document.getElementById('status').textContent==='Active shortcut: Option+Space'")
+                },
+            );
+            return;
+        }
         "configure" => return check_settings(app, false),
         "configured" => return check_settings(app, true),
         "seed" => return check_storage(app, true),
