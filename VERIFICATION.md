@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows x64 WebView2 설치 전 검사 (cccf467)
+
+[격리된 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50915294877)에서 2566bdd x64 실행 파일과 설치 스크립트를 사용했다. 시험 사본의 WebView2 등록 조회 경로만 임의의 빈 키로 변경해 컴파일했다. 실제 Edge 및 WebView2 등록은 변경하지 않았다.
+
+- 등록이 없을 때 한국어와 영어의 안내문과 공식 다운로드 URL을 확인했다. 해당 대화 상자를 닫으면 종료 코드 1로 설치가 중단되고 대상 폴더가 생성되지 않았다.
+- 무인 설치에서 빈 버전 및 0.0.0.0을 거부했다. 같은 시험 키에 사용자별 버전 130.0.2849.80을 설정하면 설치가 완료됐고 설치된 앱의 SHA256이 후보와 일치했다. 제거도 통과했다.
+- 등록 상태에 따른 분기 시험이다. WebView2 자체가 없는 Windows 10 빌드 17763 장치에서 배포용 EXE를 실행한 결과는 아니다. 설치 스크립트의 MinVersion은 10.0.17763이고 macOS 번들의 minimumSystemVersion은 14.0이다.
+
 ## Windows 11 ARM64 일반 설치본 점프 목록 (fe86db0)
 
 2566bdd ARM64 설치 파일로 [밝은 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50913769362)와 [어두운 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50913797965) 모두 통과했다. 설치 해시와 등록, 시작 메뉴 ID, 개별 Shell Link와 테마별 아이콘 경로를 확인했다. 실제 작업 표시줄에서 우클릭한 뒤 세 행의 순서와 표시를 확인하고 각 항목을 클릭했다. Reload 후 같은 메인 창에서 ChatGPT 문서의 접근성 식별자가 변경됐고 미니창 생성, 정상 종료, 제거까지 통과했다. 화면은 dist/jump-50913769362.png와 dist/jump-50913797965.png에 보존했다.
