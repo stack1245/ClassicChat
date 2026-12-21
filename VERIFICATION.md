@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 WKWebView의 Google·Apple 계정 입력 화면
+
+[a58023a 실행 기록](https://github.com/Stack1245/ClassicChat/actions/runs/50922007302)에서 Intel과 Apple Silicon 각각 메인 창·미니창과 Google·Apple의 네 조합이 모두 통과했다. 각 조합은 별도 앱 식별자로 실행했다. ChatGPT에서 Log in과 제공자 버튼을 누른 뒤 표시된 앱 웹뷰의 HTTPS 출처와 문서 출처가 해당 제공자의 허용 목록에 있는지 확인했다. 계정 입력란이 편집 가능하고 화면에서 중앙을 클릭할 수 있는 상태인지 검사했다.
+
+GitHub 호스트에서 격리된 테스트용 디버그 빌드를 사용했다. 배포 DMG와 macOS 14에서의 동작은 이 시험 범위에 포함되지 않는다. 계정 정보를 입력하거나 제출하지 않아 인증 완료, 앱 복귀, 로그인 세션 공유 및 재시작 후 유지 여부는 별도로 확인해야 한다.
+
 ## Windows 설치본의 Google·Apple 계정 입력 화면
 
 2566bdd 후보로 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50921117159)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50921359649)에서 아키텍처별 4개 조합이 통과했다. 각각 새 가상 머신에서 설치 후 메인 창 또는 미니창의 Log in을 실행하고 Continue with Google 또는 Continue with Apple을 선택했다. Windows UI Automation으로 ClassicChat 프로세스 소유 창 안에서 제공자 이름이 있는 문서와 표시·활성 상태의 계정 입력란을 확인했다.
