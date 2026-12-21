@@ -62,7 +62,9 @@ function Invoke-JumpTask([int]$Index) {
                 if ($dark) {
                     # Compare the vertical ink count in each column. The selected
                     # background changes antialiasing along a few glyph edges.
-                    $reference = [Convert]::FromBase64String($profiles[$row])
+                    # Fourth profile is the first row highlighted after opening mini.
+                    $profile = if ($row -eq 0 -and $Index -eq 2 -and $image.GetPixel(332,176).G -gt 50) { 3 } else { $row }
+                    $reference = [Convert]::FromBase64String($profiles[$profile])
                     $difference = 0
                     $ink = 0
                     foreach ($u in 135..310) {
