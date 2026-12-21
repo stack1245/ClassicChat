@@ -2,6 +2,18 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 8cd2c21 Windows 호스트 교차 시험
+
+세 실행 모두 WTS 세션 2가 활성 상태였고 입력 데스크톱 읽기 가능, 전경 창 존재, 1024×768 모니터 1대, 작업 표시줄 존재, IsHungAppWindow=false였다. 시험은 세션 설정이나 전경 프로세스를 변경하지 않았다.
+
+| GitHub Actions 호스트 | 시험 대상 | 메인 창 활성화와 자식 포커스 | 독립 아이콘 등록 | 결과 |
+| --- | --- | --- | --- | --- |
+| windows-latest | [x64 실행 파일](https://github.com/Stack1245/ClassicChat/actions/runs/50890270106) | 성공 | 성공 | 통과 |
+| windows-11-arm | [ARM64 설치본](https://github.com/Stack1245/ClassicChat/actions/runs/50890274638) | 실패 | 실패 | 실패 |
+| windows-11-arm | [같은 x64 실행 파일](https://github.com/Stack1245/ClassicChat/actions/runs/50890641485) | 실패 | 실패 | 실패 |
+
+x64 실행 파일은 두 호스트에서 동일한 50887253225 아티팩트를 사용했다. 독립 아이콘은 호스트 기본 아키텍처의 PowerShell에서 생성했다. ARM64 호스트의 x64 시험 시작 시 전경 프로세스는 WWAHost였다. 프로세스 이름만으로 원인을 확정할 수 없다. ARM64 빌드에 국한되지 않는 증상이며, 독립 아이콘 등록이 정상인 ARM64 데스크톱에서 설치본 검증이 필요하다.
+
 ## 8cd2c21 설치 후보
 
 메인 창 오류 복구 수정이 포함된 동일 커밋으로 빌드했다. 아래 이전 후보와 구분한다. 로컬 Node 시험 10개 통과. GitHub Actions ZIP 3개의 SHA256을 아티팩트 digest와 대조하고 tests/checksums.ps1로 dist/candidate-8cd2c21/v1.0.0/SHA256SUMS.txt를 생성해 복사본을 재검증했다. Windows EXE 두 개는 Authenticode 미서명이다.
