@@ -33,3 +33,5 @@ iscc /DArm64 installer/classicchat.iss
 Windows x64에서 실행 중인 ClassicChat이 없을 때 PowerShell 7과 Node.js 24로 `./tests/webview.ps1`을 실행한다. 실행 파일은 먼저 릴리스 모드로 빌드한다. 검사는 임시 WebView2 프로필에서만 루프백 디버깅 포트를 열고, 테스트가 시작한 프로세스를 종료한 다음 임시 프로필을 휴지통으로 옮긴다. 실행 중 로그인하지 않는다.
 
 Windows 네이티브 통합 검사는 PowerShell 7에서 `./tests/native.ps1`로 실행한다. 테스트 전용 Rust 모듈이 별도 식별자로 창과 트레이를 생성한다. 첫 프로세스에서 저장한 위치를 두 번째 프로세스가 확인한다. 세 번째는 화면 밖 위치, 네 번째는 이전 버전의 설정 호환성을 검사한다. 종료 후 해당 프로필만 휴지통으로 옮긴다. 네트워크, WebView2와 사용 가능한 단축키 후보가 필요하다. 테스트 중 개인 계정에 로그인하지 않는다.
+
+Windows x64 실제 업그레이드는 설치 이력과 기존 바로가기가 없는 환경에서 `./tests/local-upgrade.ps1 -CandidateSHA256 <확인한 SHA256>`으로 검사한다. dist에 v0.1.0과 v1.0.0 x64 설치본을 두고 src-tauri/target/release에 후보 빌드의 실행 파일을 둔다. 테스트는 이전 패키지의 고정 AppId를 사용하므로 기존 설치가 있으면 실행을 중단한다. 임시 경로에 구버전을 설치하고 후보를 덮어 설치한 뒤 패키지의 제거 프로그램으로 정리한다.
