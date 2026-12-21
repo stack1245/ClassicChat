@@ -2,6 +2,10 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 캡처 대상 확인 cc16f08 / 597ef86
+
+[macOS 15 Intel 및 Apple Silicon 회귀 시험](https://github.com/stack1245/ClassicChat/actions/runs/50835357362)에서 주소와 입력창 ID가 같더라도 입력창이 교체되거나 문서가 다시 로드되면 자동 첨부하지 않는 것을 확인했습니다. 원래 입력창에는 합성 PNG 한 장만 붙여넣고 초안을 유지했습니다. 로컬 WKWebView에서 검사했으며 아래 DMG는 이 수정 이전 빌드입니다.
+
 ## macOS 선택 영역 첨부 0e00d23
 
 [macOS 15 Intel 및 Apple Silicon 시험](https://github.com/stack1245/ClassicChat/actions/runs/50833367337)에서 로컬 WKWebView에 합성 PNG를 한 번 붙여넣고 초안이 유지되는 것을 확인했습니다. 선택 결과가 없거나 클립보드가 변경되면 쓰지 않고, 대상 URL이 일치하지 않으면 자동 붙여넣기를 건너뜁니다. 시험에서는 실제 화면을 캡처하거나 전송하지 않았습니다. Windows Clippy와 Rust 단위 시험 12건도 통과했습니다.
