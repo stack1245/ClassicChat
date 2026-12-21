@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 미니창에서 작성 중인 초안 유지 (d490514 시험)
+
+[Windows x64 네이티브 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50885714585)에서 새 WebView2 시험 프로필로 chatgpt.com의 비어 있는 미니창 입력란을 확인했다. Windows 키 입력으로 qat를 한 글자씩 넣고 Shift+왼쪽 화살표로 마지막 t만 선택했다. Ctrl+Shift+M을 누르면 메인창으로 포커스가 옮겨가고 미니창이 숨었다. 트레이 호출 함수를 통해 다시 열었을 때 원래 입력 요소, 초안 전체, 마지막 글자 선택과 입력 포커스가 모두 유지됐다.
+
+첫 시험은 전환 전 선택 확인 단계에서 실패했다. 이미 포커스를 가진 창을 매번 다시 활성화하지 않고 글자별 입력 완료를 확인하도록 시험을 수정했다. 실제 계정 로그인, 메시지 전송, 저장된 대화 이동 및 메인창으로의 초안 복사는 시험하지 않았다.
+
 ## macOS 설정 변경과 손상 복구 (72b0b59 시험, 94fdf5b 후보)
 
 [macOS 15 Intel 및 Apple Silicon 네이티브 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50883284900)은 격리된 시험 빌드의 실제 설정 창과 Tauri 명령을 사용했다.
