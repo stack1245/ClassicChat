@@ -11,7 +11,7 @@ try {
     $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
     $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
     $env:WEBVIEW2_USER_DATA_FOLDER = $profiles[1]
-    foreach ($pass in 1,2,3,4,5) {
+    foreach ($pass in 1,2,3,4,5,6) {
         $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
         if ($pass -eq 2) { $env:CLASSICCHAT_TEST_RESTART = '1' }
         if ($pass -in 3,4) {
@@ -43,6 +43,7 @@ try {
             } | ConvertTo-Json | Set-Content -LiteralPath $file
             $before = (Get-FileHash -LiteralPath $file).Hash
         }
+        if ($pass -eq 6) { $env:CLASSICCHAT_TEST_RESTART = 'logout' }
         cargo test --manifest-path "$PSScriptRoot/../src-tauri/Cargo.toml" --features tauri/custom-protocol native_windows -- --ignored --nocapture
         if ($LASTEXITCODE) { throw "Desktop pass $pass failed" }
         if ($pass -eq 5 -and (Get-FileHash -LiteralPath $file).Hash -ne $before) {

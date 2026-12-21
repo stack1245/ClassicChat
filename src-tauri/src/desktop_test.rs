@@ -469,6 +469,47 @@ fn storage_probe(window: &Window, write: bool) {
     );
 }
 
+fn popup_and_logout(app: &AppHandle) {
+    assert!(std::env::var_os("CLASSICCHAT_TEST_ID").is_some());
+    assert!(std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some());
+    let main = app.get_webview_window("main").unwrap();
+    show(&main).unwrap();
+    storage_probe(&main, false);
+    let mini = chat(app, "mini").unwrap();
+    show(&mini).unwrap();
+    storage_probe(&mini, false);
+    main.eval("void window.open('https://auth.openai.com/','_blank')")
+        .unwrap();
+    eventually("sign-out fixture popup", || {
+        app.get_webview_window("auth-1").is_some()
+    });
+    let popup = app.get_webview_window("auth-1").unwrap();
+    eventually("popup at authentication origin", || {
+        js(
+            &popup,
+            "location.origin==='https://auth.openai.com' && document.readyState!=='loading'",
+        )
+    });
+    // Simulate only the return navigation. No account, tokens or IdP login.
+    popup
+        .navigate("https://chatgpt.com/".parse().unwrap())
+        .unwrap();
+    storage_probe(&popup, false);
+    main.hide().unwrap();
+    log_out(app).unwrap();
+    eventually(
+        "logout restores main and closes companion and authentication popup",
+        || {
+            main.is_visible().unwrap()
+                && !main.is_minimized().unwrap()
+                && !app
+                    .webview_windows()
+                    .keys()
+                    .any(|label| label == "mini" || label.starts_with("auth-"))
+        },
+    );
+}
+
 fn exercise(app: &AppHandle) {
     let recipient = app.get_webview_window("main").unwrap();
     capture_round_trip(app, &recipient);
@@ -747,6 +788,8 @@ fn native_windows() {
                 let ok = thread::spawn(move || {
                     if std::env::var_os("CLASSICCHAT_CHECK_BROWSER").is_some() {
                         external_link(&b);
+                    } else if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref()==Ok("logout"){
+                        popup_and_logout(&b);
                     } else if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref()==Ok("legacy"){
                         settings(&b).unwrap();
                         let local=b.get_webview_window("settings").unwrap();
