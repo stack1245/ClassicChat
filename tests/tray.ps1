@@ -11,6 +11,26 @@ using System.Text;
 using System.Runtime.InteropServices;
 public static class ClassicTrayTest {
     public static IntPtr Main;
+    [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
+    [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
+    [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref NotifyID icon,out Rect rect);
+    public static uint TrayId(IntPtr tray) {
+        for(uint i=0;i<12;i++){
+            var info=new NotifyID{size=Marshal.SizeOf<NotifyID>(),hwnd=tray,id=i};
+            Rect r;
+            if(Shell_NotifyIconGetRect(ref info,out r)==0){
+                Console.WriteLine("Tray icon "+i+" bounds "+r.left+","+r.top+","+r.right+","+r.bottom);
+                return i;
+            }
+        }
+        Console.WriteLine("No rectangle for this application's notification icon");
+        return 0;
+    }
+    public static IntPtr Menu(uint pid){
+        IntPtr menu=FindWindow("#32768",null);
+        uint owner;GetWindowThreadProcessId(menu,out owner);
+        return owner==pid ? menu : IntPtr.Zero;
+    }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
     public static IntPtr Taskbar() => FindWindow("Shell_TrayWnd", null);
     public static bool HasTray() => FindWindow("Shell_TrayWnd", null)!=IntPtr.Zero;
@@ -49,7 +69,7 @@ public static class ClassicTrayTest {
         uint thread=GetWindowThreadProcessId(tray,out owner);
         if(owner!=pid || tray==IntPtr.Zero || Find(pid,thread,"tray_icon_app")!=tray) throw new Exception("Invalid tray owner");
         // tray-icon 0.27.0 notification callback and right-button release
-        if(!PostMessage(tray,6002,IntPtr.Zero,(IntPtr)0x205)) throw new Exception("Tray did not accept menu request");
+        if(!PostMessage(tray,6002,(IntPtr)TrayId(tray),(IntPtr)0x205)) throw new Exception("Tray did not accept menu request");
     }
 }
 "@
@@ -81,6 +101,7 @@ $labels = @('Show / Hide ClassicChat','Mini Chat','Always on Top','Classic Mode'
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+    Write-Output "Taskbar elements $($buttons.Count)"
     foreach ($button in $buttons) {
         if ($button.Current.Name -match 'hidden icons|overflow' -or $button.Current.AutomationId -match 'Chevron') {
             Write-Output "Expanding notification area $($button.Current.AutomationId)"
@@ -93,8 +114,8 @@ function Invoke-ClassicMenu([int]$Index) {
         }
     }
     [ClassicTrayTest]::OpenMenu($AppProcessId,$tray)
-    Wait-ClassicCondition 'native menu opened' { (Find-ClassicWindow '#32768') -ne [IntPtr]::Zero }
-    $menu = [Windows.Automation.AutomationElement]::FromHandle((Find-ClassicWindow '#32768'))
+    Wait-ClassicCondition 'native menu opened' { ([ClassicTrayTest]::Menu($AppProcessId)) -ne [IntPtr]::Zero }
+    $menu = [Windows.Automation.AutomationElement]::FromHandle(([ClassicTrayTest]::Menu($AppProcessId)))
     $items = $menu.FindAll([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition)
     if ($items.Count -ne 6) { throw "Menu item count $($items.Count)" }
     for ($i=0;$i -lt 6;$i++) {
