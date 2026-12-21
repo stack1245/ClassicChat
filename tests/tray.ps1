@@ -1,0 +1,99 @@
+param([Parameter(Mandatory)][int]$AppProcessId)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
+$process = Get-Process -Id $AppProcessId
+if ($process.ProcessName -ne 'classicchat' -or $process.MainWindowTitle -ne 'ClassicChat') { throw 'Unexpected test app' }
+$main = $process.MainWindowHandle
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class ClassicTrayTest {
+    public static IntPtr Main;
+    delegate bool Callback(IntPtr hwnd,IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, Callback fn, IntPtr state);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder text,int count);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int count);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    public static IntPtr Find(uint pid,uint thread,string cls) {
+        IntPtr result=IntPtr.Zero;
+        EnumThreadWindows(thread,(hwnd,state)=>{
+            uint owner; GetWindowThreadProcessId(hwnd,out owner);
+            if(owner!=pid)return true;
+            var name=new StringBuilder(128);
+            GetClassName(hwnd,name,128);
+            if(cls=="mini" || cls=="settings"){
+                var title=new StringBuilder(80);
+                GetWindowText(hwnd,title,80);
+                string t=title.ToString();
+                if(IsWindowVisible(hwnd) && hwnd!=Main && (cls=="mini" ? t=="ClassicChat" : t=="Settings" || t=="ClassicChat Settings")){
+                    result=hwnd;return false;
+                }
+                return true;
+            }
+            if(name.ToString()==cls && (cls=="tray_icon_app" || IsWindowVisible(hwnd))) {
+                result=hwnd; return false;
+            }
+            return true;
+        },IntPtr.Zero);
+        return result;
+    }
+    public static void OpenMenu(uint pid,IntPtr tray) {
+        uint owner;
+        uint thread=GetWindowThreadProcessId(tray,out owner);
+        if(owner!=pid || tray==IntPtr.Zero || Find(pid,thread,"tray_icon_app")!=tray) throw new Exception("Invalid tray owner");
+        // tray-icon 0.27.0 notification callback and right-button release
+        if(!PostMessage(tray,6002,IntPtr.Zero,(IntPtr)0x205)) throw new Exception("Tray did not accept menu request");
+    }
+}
+"@
+function Find-ClassicWindow([string]$ClassName) {
+    $process.Refresh()
+    foreach ($thread in $process.Threads) {
+        $handle = [ClassicTrayTest]::Find($AppProcessId,$thread.Id,$ClassName)
+        if ($handle -ne [IntPtr]::Zero) { return $handle }
+    }
+    return [IntPtr]::Zero
+}
+function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
+    for ($i=0;$i -lt 60;$i++) {
+        if (& $Condition) { Write-Output "PASS $Label"; return }
+        Start-Sleep -Milliseconds 200
+    }
+    throw "Timeout waiting for $Label"
+}
+$config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
+[ClassicTrayTest]::Main=$main
+$tray = Find-ClassicWindow 'tray_icon_app'
+$labels = @('Show / Hide ClassicChat','Mini Chat','Always on Top','Classic Mode','Settings…','Quit ClassicChat')
+function Invoke-ClassicMenu([int]$Index) {
+    [ClassicTrayTest]::OpenMenu($AppProcessId,$tray)
+    Wait-ClassicCondition 'native menu opened' { (Find-ClassicWindow '#32768') -ne [IntPtr]::Zero }
+    $menu = [Windows.Automation.AutomationElement]::FromHandle((Find-ClassicWindow '#32768'))
+    $items = $menu.FindAll([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition)
+    if ($items.Count -ne 6) { throw "Menu item count $($items.Count)" }
+    for ($i=0;$i -lt 6;$i++) {
+        if ($items[$i].Current.Name -ne $labels[$i]) { throw "Wrong menu item at $i - $($items[$i].Current.Name)" }
+    }
+    $items[$Index].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 600
+    Write-Output "Invoked $($labels[$Index])"
+}
+if (!$process.CloseMainWindow()) { throw 'Initial close failed' }
+Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
+Invoke-ClassicMenu 0
+Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
+Invoke-ClassicMenu 1
+Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+Invoke-ClassicMenu 2
+Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
+Invoke-ClassicMenu 3
+Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
+Invoke-ClassicMenu 4
+Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Invoke-ClassicMenu 5
+if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Quit failed' }
+Write-Output 'PASS tray quit'
