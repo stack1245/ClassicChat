@@ -41,3 +41,5 @@ Windows 네이티브 통합 검사는 Node.js 24가 설치된 PowerShell 7에서
 Windows x64 실제 업그레이드는 설치 이력과 기존 바로가기가 없는 환경에서 `./tests/local-upgrade.ps1 -CandidateSHA256 <확인한 SHA256>`으로 검사한다. dist에 v0.1.0과 v1.0.0 x64 설치본을 두고 src-tauri/target/release에 후보 빌드의 실행 파일을 둔다. 테스트는 이전 패키지의 고정 AppId를 사용하므로 기존 설치가 있으면 실행을 중단한다. 임시 경로에 구버전을 설치하고 후보를 덮어 설치한 뒤 패키지의 제거 프로그램으로 정리한다.
 
 GitHub Actions의 Windows upgrade and reinstall 시험에는 성공한 main 빌드 실행 ID와 설치 파일 SHA-256을 입력한다. 기본 x64 시험은 v0.1.0에서 업그레이드한다. arm64_reinstall을 켜면 ARM64 후보를 재설치한다. 두 시험 모두 빈 프로필의 GitHub 호스트에서만 시험용 설정을 생성하고 실제 창의 위치·크기·항상 위 속성을 확인한다.
+
+macOS in-place upgrade 시험에는 main의 Universal macOS 빌드 ID와 후보 DMG SHA-256을 입력한다. 공개된 v0.1.0을 실행하고 사용자 지정 창 상태와 설정을 적용해 다시 실행한 뒤 같은 경로에서 후보를 실행한다. 두 프로세스의 창 좌표와 크기 및 종료 후 설정 파일이 일치해야 한다.

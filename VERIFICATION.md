@@ -2,6 +2,15 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS Universal 업그레이드 (a912780 후보)
+
+공개 v0.1.0 DMG와 후보 DMG의 SHA-256을 확인하고 macOS 15의 Intel 및 Apple Silicon 호스트에서 같은 경로의 앱 번들을 교체했다. Core Graphics로 각 프로세스의 화면에 표시된 메인창 위치와 크기를 포인트 단위로 측정했다.
+
+- [기본 설정 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50872339258)은 교체 전후 Apple Silicon (112, 46), Intel (560, 118)에서 모두 800×600이었다.
+- [사용자 지정 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50872711648)은 시험 프로필의 저장된 좌표와 크기를 변경하고 v0.1.0을 다시 실행했다. 두 환경 모두 v0.1.0과 후보에서 (52, 82), 704×426으로 측정됐다. 단축키 Ctrl+Alt+F10, 단축키 비활성화, 항상 위 설정을 넣은 구버전 설정 파일이 바이트 단위로 유지됐고 기존 호출 대상 main이 보존됐다.
+
+실기 macOS 14, 실제 계정 세션과 미니창 복원은 이 시험에 포함되지 않는다.
+
 ## Windows 업그레이드와 재설치 (a912780 후보, 278a3ca 시험)
 
 - [Windows x64](https://github.com/Stack1245/ClassicChat/actions/runs/50871860631)는 공개된 v0.1.0 설치 파일의 고정 SHA-256을 확인하고 설치한 뒤 같은 경로에 v1.0.0 후보를 덮어 설치했다. 설치된 실행 파일은 같은 빌드의 원본과 일치했다.
