@@ -44,18 +44,39 @@ function Invoke-SetupClick($x,$y) {
     [HostedWindow]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
     Start-Sleep -Milliseconds 500
 }
+function Disable-OptionalChoices {
+    for ($attempt=0; $attempt -lt 5; $attempt++) {
+        [void][HostedWindow]::SetCursorPos(400,400)
+        Start-Sleep -Milliseconds 300
+        Read-SetupScreen
+        $enabled = @(foreach ($y in 262..608) {
+            $color = $bitmap.GetPixel(558,$y)
+            if ($color.B -gt 170 -and $color.R -lt 40 -and $color.G -gt 70) { $y }
+        })
+        if (!$enabled.Count) { return }
+        $row = $enabled[0]+9
+        if ($row -gt 608 -or $bitmap.GetPixel(570,$row).R -gt 40) { break }
+        Invoke-SetupClick 570 $row
+    }
+    throw 'Unexpected privacy toggle layout'
+}
 try {
     Read-SetupScreen
     if ((Get-SetupMask 545 106 900 162) -cne 'RB0VlE6Gxj6CXq+/lclZnOSiv1dgAJ/H87ZdpKBUDLU=' -or
         (Get-SetupMask 803 636 930 675) -cne '5Lj7ydflLhFeQTxDE7aJWimTjIjo+GBsDN1SXna4XXM=') { return }
     Write-Host 'Recognized Windows privacy choices on disposable desktop'
-    foreach ($y in 375,478,598) {
-        if ($bitmap.GetPixel(558,$y).B -gt 170 -and $bitmap.GetPixel(558,$y).R -lt 40) {
-            Invoke-SetupClick 570 $y
-        }
-    }
+    Disable-OptionalChoices
     Invoke-SetupClick 866 656
     Start-Sleep 2
     Read-SetupScreen
-    $bitmap.Save((Join-Path $env:RUNNER_TEMP 'host.png'),[Drawing.Imaging.ImageFormat]::Png)
+    if ((Get-SetupMask 545 106 900 162) -cne 'RB0VlE6Gxj6CXq+/lclZnOSiv1dgAJ/H87ZdpKBUDLU=' -or
+        (Get-SetupMask 803 636 930 675) -cne 'srV+qpr8s/JeL9K4Y4w6hCJ0l4K4ECVe4d1nppLQ+l4=') { throw 'Unknown final setup screen' }
+    Disable-OptionalChoices
+    Write-Host 'Optional choices disabled on the disposable desktop'
+    Invoke-SetupClick 866 656
+    Start-Sleep 10
+    if ([HostedWindow]::GetForegroundWindow() -eq $hwnd) {
+        Read-SetupScreen
+        $bitmap.Save((Join-Path $env:RUNNER_TEMP 'host.png'),[Drawing.Imaging.ImageFormat]::Png)
+    }
 } finally { $graphics.Dispose(); $bitmap.Dispose() }
