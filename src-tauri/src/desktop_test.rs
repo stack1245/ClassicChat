@@ -26,6 +26,62 @@ fn js(window: &Window, script: &str) -> bool {
         .is_ok_and(|v| v == "true")
 }
 
+fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
+    let items = mini.menu().unwrap().items().unwrap();
+    assert_eq!(items.len(), 2);
+    for id in ["companion-new", "companion-main"] {
+        assert!(items.iter().any(|item| item.id().as_ref() == id));
+    }
+    assert!(main.menu().is_none());
+    println!("PASS mini native menu");
+
+    // Fragment changes distinguish the two windows without extra page loads.
+    let hwnd = mini.hwnd().unwrap();
+    // The site may append mweb_fallback during initialization.
+    let stable_url = |mut url: Url| {
+        if url.query() == Some("mweb_fallback=1") {
+            url.set_query(None);
+        }
+        url
+    };
+    let mut original = main.url().unwrap();
+    original.set_fragment(Some("qa-main"));
+    main.navigate(original.clone()).unwrap();
+    let mut marked = mini.url().unwrap();
+    marked.set_fragment(Some("qa-mini"));
+    mini.navigate(marked.clone()).unwrap();
+    eventually("distinct window URLs", || {
+        stable_url(main.url().unwrap()) == stable_url(original.clone())
+            && stable_url(mini.url().unwrap()) == stable_url(marked.clone())
+    });
+    companion::new_chat(app).unwrap();
+    eventually("new chat at home", || {
+        stable_url(mini.url().unwrap()).as_str() == "https://chatgpt.com/"
+            && mini.is_visible().unwrap()
+            && js(mini, "document.readyState==='complete'")
+    });
+    main.minimize().unwrap();
+    eventually("main minimized before handoff", || {
+        main.is_minimized().unwrap()
+    });
+    companion::open_main(app).unwrap();
+    eventually("main restored and mini hidden", || {
+        main.is_visible().unwrap() && !main.is_minimized().unwrap() && !mini.is_visible().unwrap()
+    });
+    assert_eq!(
+        stable_url(main.url().unwrap()),
+        stable_url(original.clone())
+    );
+    toggle(app, "mini").unwrap();
+    let reused = app.get_webview_window("mini").unwrap();
+    assert_eq!(reused.hwnd().unwrap(), hwnd);
+    eventually("same mini visible again", || reused.is_visible().unwrap());
+    assert_eq!(
+        stable_url(main.url().unwrap()),
+        stable_url(original.clone())
+    );
+}
+
 fn exercise(app: &AppHandle) {
     strict_csp(app);
     let main = app.get_webview_window("main").unwrap();
@@ -45,7 +101,10 @@ fn exercise(app: &AppHandle) {
         .inner_size()
         .unwrap()
         .to_logical::<f64>(mini.scale_factor().unwrap());
-    assert!((size.width - 420.).abs() < 2. && (size.height - 640.).abs() < 2.);
+    assert!(
+        (size.width - 420.).abs() < 2. && (size.height - 640.).abs() < 2.,
+        "{size:?}"
+    );
     settings(app).unwrap();
     let local = app.get_webview_window("settings").unwrap();
     settings(app).unwrap();
@@ -154,6 +213,7 @@ fn exercise(app: &AppHandle) {
     eventually("settings event and style cleanup", || {
         js(&local,"!document.getElementById('classicMode').checked && !document.getElementById('alwaysOnTop').checked") && js(&main,&format!("!({styled})")) && js(&mini,&format!("!({styled})")) && !mini.is_always_on_top().unwrap() && !main.is_always_on_top().unwrap()
     });
+    companion_menu(app, &main, &mini);
     let mut position = mini.outer_position().unwrap();
     position.x += 35;
     position.y -= 45;
@@ -346,13 +406,36 @@ fn strict_csp(app: &AppHandle) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
     let fixture = thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let mut request = [0u8; 2048];
-        let n = stream.read(&mut request).unwrap();
-        assert!(request[..n].starts_with(b"GET / "));
+        let mut stream = loop {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            // WebView2 may close a speculative connection without sending a request.
+            let mut prefix = [0; 6];
+            match stream.read_exact(&mut prefix) {
+                Ok(()) => {
+                    assert_eq!(&prefix, b"GET / ");
+                    let mut headers = Vec::new();
+                    while !headers.ends_with(b"\r\n\r\n") {
+                        assert!(headers.len() < 32768);
+                        let mut byte = [0];
+                        stream.read_exact(&mut byte).unwrap();
+                        headers.push(byte[0]);
+                    }
+                    break stream;
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::ConnectionReset
+                    ) =>
+                {
+                    continue
+                }
+                Err(e) => panic!("fixture request failed: {e}"),
+            }
+        };
         let page = include_str!("../../tests/strict.html");
         write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",page.len(),page).unwrap();
     });

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod companion;
 mod prefs;
 use prefs::{change, snapshot, Model};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -96,6 +97,7 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     let settings = snapshot(app);
     let url = format!("https://{}/", HOSTS[0]).parse().unwrap();
     let mut b = remote(app, label, url)
+        .disable_drag_drop_handler()
         .visible(false)
         .always_on_top(settings.always_on_top)
         .initialization_script(style(settings.classic_mode))
@@ -109,6 +111,10 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
             .inner_size(420., 640.)
             .min_inner_size(320., 400.)
             .skip_taskbar(true);
+        #[cfg(windows)]
+        {
+            b = b.title(MINI);
+        }
         if let Some(m) = app.primary_monitor()? {
             let area = m.work_area();
             let scale = m.scale_factor();
@@ -128,6 +134,12 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
             .center();
     }
     let w = b.build()?;
+    #[cfg(windows)]
+    if label == "mini" {
+        let client = w.inner_size()?;
+        w.set_menu(companion::menu(app)?)?;
+        w.set_size(client)?;
+    }
     {
         let pos = w.outer_position()?;
         let size = w.outer_size()?;
@@ -193,6 +205,7 @@ struct Checks {
     classic: CheckMenuItem<tauri::Wry>,
 }
 fn tray(app: &AppHandle) -> tauri::Result<()> {
+    companion::install(app)?;
     let p = snapshot(app);
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let top = CheckMenuItem::with_id(app, "top", TOP, true, p.always_on_top, None::<&str>)?;

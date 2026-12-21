@@ -52,7 +52,7 @@ public static class ClassicTrayTest {
                 var title=new StringBuilder(80);
                 GetWindowText(hwnd,title,80);
                 string t=title.ToString();
-                if(IsWindowVisible(hwnd) && hwnd!=Main && (cls=="mini" ? t=="ClassicChat" : t=="Settings" || t=="ClassicChat Settings")){
+                if(IsWindowVisible(hwnd) && hwnd!=Main && (cls=="mini" ? t=="Mini Chat" : t=="Settings" || t=="ClassicChat Settings")){
                     result=hwnd;return false;
                 }
                 return true;
