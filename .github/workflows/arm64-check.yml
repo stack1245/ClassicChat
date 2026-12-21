@@ -1,5 +1,15 @@
 name: ARM64 candidate package
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Windows ARM64 build run on main
+        required: true
+        type: string
+      sha256:
+        description: SHA256 of the ARM64 installer
+        required: true
+        type: string
 permissions:
   actions: read
   contents: read
@@ -11,10 +21,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify build provenance
+        shell: pwsh
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          PACKAGE_SHA: ${{ inputs.sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:RUN_ID -notmatch '^[0-9]+$' -or $env:PACKAGE_SHA -notmatch '^[0-9a-f]{64}$') { throw 'Invalid build inputs' }
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID"
+          $run = Invoke-RestMethod $url -Headers @{Authorization="Bearer $env:GH_TOKEN"}
+          if ($run.path -ne '.github/workflows/arm64.yml' -or $run.event -ne 'workflow_dispatch' -or
+              $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
+              $run.conclusion -ne 'success') { throw 'Expected successful ARM64 build from main' }
+          Write-Output "Testing build $($run.id) at $($run.head_sha)"
       - uses: actions/download-artifact@v4
         with:
           name: ClassicChat-arm64
           path: dist
-          run-id: 50659658700
+          run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
-      - run: ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -PackageHash 93a004b41706cee285a49bb4c07783fe94bbe82ecb5b6df7bd0c15111f65d76b
+      - name: Install and exercise candidate
+        env:
+          PACKAGE_SHA: ${{ inputs.sha256 }}
+        run: ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -PackageHash $env:PACKAGE_SHA

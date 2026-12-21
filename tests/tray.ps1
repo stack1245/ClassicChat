@@ -23,8 +23,7 @@ public static class ClassicTrayTest {
                 return i;
             }
         }
-        Console.WriteLine("No rectangle for this application's notification icon");
-        return 0;
+        return uint.MaxValue;
     }
     public static IntPtr Menu(uint pid){
         IntPtr menu=FindWindow("#32768",null);
@@ -69,7 +68,9 @@ public static class ClassicTrayTest {
         uint thread=GetWindowThreadProcessId(tray,out owner);
         if(owner!=pid || tray==IntPtr.Zero || Find(pid,thread,"tray_icon_app")!=tray) throw new Exception("Invalid tray owner");
         // tray-icon 0.27.0 notification callback and right-button release
-        if(!PostMessage(tray,6002,(IntPtr)TrayId(tray),(IntPtr)0x205)) throw new Exception("Tray did not accept menu request");
+        uint id = TrayId(tray);
+        if (id == uint.MaxValue) throw new Exception("No notification area bounds for ClassicChat");
+        if(!PostMessage(tray,6002,(IntPtr)id,(IntPtr)0x205)) throw new Exception("Tray did not accept menu request");
     }
 }
 "@
@@ -113,6 +114,7 @@ function Invoke-ClassicMenu([int]$Index) {
             }
         }
     }
+    Wait-ClassicCondition 'notification icon available' { [ClassicTrayTest]::TrayId($tray) -ne [uint32]::MaxValue }
     [ClassicTrayTest]::OpenMenu($AppProcessId,$tray)
     Wait-ClassicCondition 'native menu opened' { ([ClassicTrayTest]::Menu($AppProcessId)) -ne [IntPtr]::Zero }
     $menu = [Windows.Automation.AutomationElement]::FromHandle(([ClassicTrayTest]::Menu($AppProcessId)))
