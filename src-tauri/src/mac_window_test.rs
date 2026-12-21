@@ -57,59 +57,43 @@ fn storage(window: &Window, write: bool) {
     );
 }
 
-// The WKWebView popup shares its opener's IPC handler. Correlate the real
-// synchronous command result with the test request, independent of JS delivery.
-thread_local! {
-    static PROBE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-static DENIED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-
-pub fn observe(
-    handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool,
-) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
-    move |invoke| {
-        let probe = match invoke.message.payload() {
-            tauri::ipc::InvokeBody::Json(data) if invoke.message.command() == "get_settings" => {
-                data.get("qaRequest").and_then(|v| v.as_u64()).unwrap_or(0)
-            }
-            _ => 0,
-        };
-        let previous = PROBE.replace(probe);
-        let handled = handler(invoke);
-        PROBE.set(previous);
-        handled
+// WKWebView uses the opener's content controller. If a popup promise remains
+// pending, match only Tauri's missing-callback diagnostic for this probe.
+// Never treat silence or a success callback as an access denial.
+fn denied(window: &Window, origin: &str, opener: Option<&Window>) -> bool {
+    if let Some(parent) = opener {
+        assert!(js(
+            parent,
+            r#"(()=>{
+            const warn=console.warn;
+            const ids=new Set();
+            window.__qaMissed=ids;
+            window.__qaRestore=()=>{console.warn=warn; delete window.__qaMissed; delete window.__qaRestore;};
+            console.warn=function(...args){
+                const match=typeof args[0]==='string' && /^\[TAURI\] Couldn't find callback id (\d+)\./.exec(args[0]);
+                if(match) ids.add(Number(match[1]));
+                return warn.apply(this,args);
+            };
+            return true;
+        })()"#
+        ));
     }
-}
-
-pub fn record_denial(label: &str) {
-    let id = PROBE.get();
-    if id != 0 {
-        println!("Native settings denial request={id} receiver={label}");
-        DENIED.store(id, Ordering::SeqCst);
-    }
-}
-
-fn denied(window: &Window, origin: &str) -> bool {
-    let id = SEQUENCE.fetch_add(1, Ordering::SeqCst);
-    println!(
-        "Settings request={id} sender={} origin={origin}",
-        window.label()
-    );
-    // A redirect replaces the document and its pending JS callback. Probe once
-    // per document, and distinguish missing bindings from a rejected request.
     let script = r#"(()=>{
         if (location.origin !== '__ORIGIN__' || document.readyState !== 'complete') return 'loading';
         if (window.__qaProbe) return window.__qaProbe;
-        const invoke = window.__TAURI__?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke;
-        if (!invoke) return 'no-invoke';
+        const api=window.__TAURI_INTERNALS__;
+        if(!api?.invoke) return 'no-invoke';
+        const before=new Set(api.callbacks.keys());
         window.__qaProbe='pending';
-        invoke('get_settings',{qaRequest:__REQUEST__}).then(
+        api.invoke('get_settings').then(
             ()=>window.__qaProbe='allowed',
             e=>window.__qaProbe=/denied|not allowed/i.test(String(e))?'denied':'other-error');
-        return 'pending';
-    })()"#.replace("__ORIGIN__", origin).replace("__REQUEST__",&id.to_string());
-    let mut last = String::new();
+        // Tauri 2.13.1 scripts/core.js registers success first and error second.
+        const pair=[...api.callbacks.keys()].filter(id=>!before.has(id));
+        if(pair.length===2) window.__qaProbe=pair;
+        return window.__qaProbe;
+    })()"#.replace("__ORIGIN__", origin);
+    let mut rejected = false;
     for _ in 0..60 {
         let (tx, rx) = std::sync::mpsc::channel();
         window
@@ -118,34 +102,49 @@ fn denied(window: &Window, origin: &str) -> bool {
             })
             .unwrap();
         let value = rx.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
-        if value != last {
-            println!("{} settings probe {value}", window.label());
-            last = value;
+        match value.as_str() {
+            "\"denied\"" => {
+                rejected = true;
+                break;
+            }
+            "\"allowed\"" | "\"other-error\"" => break,
+            _ => {}
         }
-        match last.as_str() {
-            "\"denied\"" => return DENIED.load(Ordering::SeqCst) == id,
-            "\"allowed\"" | "\"other-error\"" => return false,
-            _ => thread::sleep(Duration::from_millis(150)),
+        if let (Some(parent), Ok([success, error])) =
+            (opener, serde_json::from_str::<[u32; 2]>(&value))
+        {
+            if success != error
+                && js(
+                    parent,
+                    &format!(
+                        "window.__qaMissed?.has({error}) && !window.__qaMissed.has({success})"
+                    ),
+                )
+            {
+                println!(
+                    "PASS popup error callback reached opener for {origin}, popup promise pending"
+                );
+                rejected = true;
+                break;
+            }
         }
+        thread::sleep(Duration::from_millis(150));
     }
-    if window.label().starts_with("auth-")
-        && last == "\"pending\""
-        && DENIED.load(Ordering::SeqCst) == id
-    {
-        println!("PASS native denial request={id}, popup promise still pending");
-        return true;
+    if let Some(parent) = opener {
+        parent.eval("window.__qaRestore?.()").unwrap();
     }
-    false
+    println!("{} {origin} rejection confirmed={rejected}", window.label());
+    rejected
 }
 
 fn check_storage(app: &AppHandle, write: bool) {
     let main = app.get_webview_window("main").unwrap();
     storage(&main, write);
-    assert!(denied(&main, "https://chatgpt.com"));
+    assert!(denied(&main, "https://chatgpt.com", None));
     tray_click(app).unwrap();
     let mini = app.get_webview_window("mini").unwrap();
     storage(&mini, false);
-    assert!(denied(&mini, "https://chatgpt.com"));
+    assert!(denied(&mini, "https://chatgpt.com", None));
     if write {
         return;
     }
@@ -162,13 +161,13 @@ fn check_storage(app: &AppHandle, write: bool) {
             "location.origin==='https://auth.openai.com' && document.readyState!=='loading'",
         )
     });
-    let auth_denied = denied(&popup, "https://auth.openai.com");
+    let auth_denied = denied(&popup, "https://auth.openai.com", Some(&main));
     // Only reproduce the return navigation; this does not perform authentication.
     popup
         .navigate("https://chatgpt.com/".parse().unwrap())
         .unwrap();
     storage(&popup, false);
-    let return_denied = denied(&popup, "https://chatgpt.com");
+    let return_denied = denied(&popup, "https://chatgpt.com", Some(&main));
     main.hide().unwrap();
     log_out(app).unwrap();
     wait(

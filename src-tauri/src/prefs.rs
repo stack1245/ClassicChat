@@ -267,12 +267,8 @@ pub fn open_startup_settings(window: Window) -> Result<(), String> {
 }
 #[tauri::command]
 pub fn get_settings(window: Window) -> Result<State, String> {
-    let result = local(&window).map(|()| current(window.app_handle()));
-    #[cfg(all(target_os = "macos", mac_window_test))]
-    if matches!(&result, Err(reason) if reason == "Access denied.") {
-        super::mac_window_test::record_denial(window.label());
-    }
-    result
+    local(&window)?;
+    Ok(current(window.app_handle()))
 }
 #[tauri::command]
 pub fn update_settings(window: Window, patch: Value) -> Result<State, String> {
