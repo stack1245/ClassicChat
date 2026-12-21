@@ -85,25 +85,7 @@ try {
         $exe = Join-Path $dir 'classicchat.exe'
         $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
         if (Test-Path $config) { throw 'Expected a clean runner' }
-        if ($JumpList) {
-            $profileDir = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
-            $loopback = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
-            $loopback.Start()
-            $probePort = $loopback.LocalEndpoint.Port
-            $loopback.Stop()
-            $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
-            $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
-            try {
-                $env:WEBVIEW2_USER_DATA_FOLDER = $profileDir
-                $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$probePort --remote-debugging-address=127.0.0.1"
-                $app = Start-Process $exe -WindowStyle Hidden -PassThru
-            } finally {
-                $env:WEBVIEW2_USER_DATA_FOLDER = $oldData
-                $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $oldArgs
-            }
-        } else {
-            $app = Start-Process $exe -WindowStyle Hidden -PassThru
-        }
+        $app = Start-Process $exe -WindowStyle Hidden -PassThru
         try {
             for ($attempt=0; $attempt -lt 60; $attempt++) {
                 Start-Sleep -Milliseconds 500

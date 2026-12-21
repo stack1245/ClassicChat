@@ -194,15 +194,28 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
     }
 }
 if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
-if (!(Test-Path $profileDir) -or !$probePort) { throw 'Missing isolated profile' }
-$port = $probePort
-$before = node "$PSScriptRoot/webview.js" $port jump-reload
-if ($LASTEXITCODE -or !$before) { throw 'Cannot observe main document before Reload' }
+$root = [AutomationElement]::FromHandle($main)
+$documentType = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Document)
+function Get-ChatDocumentId {
+    try {
+        $doc = $root.FindFirst([TreeScope]::Descendants,$documentType)
+        if ($doc -and $doc.Current.Name -match 'ChatGPT' -and
+            $doc.FindFirst([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button))) {
+            return ($doc.GetRuntimeId() -join '.')
+        }
+    } catch [ElementNotAvailableException] { return $null }
+}
+Wait-ClassicCondition 'accessible ChatGPT document before Reload' { !!(Get-ChatDocumentId) }
+$before = Get-ChatDocumentId
+Start-Sleep 1
+if (!$before -or (Get-ChatDocumentId) -ne $before) { throw 'Unstable document before Reload' }
 Invoke-JumpTask 1
 $Owner.Refresh()
 if ($Owner.HasExited -or !$Owner.Responding) { throw 'Main process lost after Reload' }
-node "$PSScriptRoot/webview.js" $port jump-reload $before
-if ($LASTEXITCODE) { throw 'Reload did not refresh the main document' }
+Wait-ClassicCondition 'Reload replaces ChatGPT document in same main window' {
+    $after = Get-ChatDocumentId
+    $after -and $after -ne $before -and $Owner.MainWindowHandle -eq $main
+}
 Invoke-JumpTask 0
 Wait-ClassicCondition 'jump list opens companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 Invoke-JumpTask 2
