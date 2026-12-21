@@ -26,10 +26,15 @@ function Invoke-JumpTask([int]$Index) {
     $bar = [AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $children = $bar.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition)
     $buttons = @($children | Where-Object {
-        $_.Current.Name -match '^ClassicChat' -and
+        $_.Current.Name -match '^ClassicChat' -and $_.Current.ClassName -notmatch 'Tray|Notify' -and
             ($_.Current.ClassName -match 'TaskListButton' -or
-             ($_.Current.ControlType -eq [ControlType]::Button -and $_.Current.ClassName -notmatch 'Tray|Notify'))
+             [TreeWalker]::ControlViewWalker.GetParent($_).Current.ClassName -eq 'MSTaskListWClass')
     })
+    if ($buttons.Count -ne 1) {
+        foreach ($child in $children) {
+            Write-Host "Bar item $($child.Current.ClassName) $($child.Current.ControlType.ProgrammaticName) $($child.Current.Name)"
+        }
+    }
     foreach ($button in $buttons) { Write-Host "Candidate $($button.Current.Name) $($button.Current.ClassName)" }
     if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
     Invoke-JumpClick $buttons[0] -Right
