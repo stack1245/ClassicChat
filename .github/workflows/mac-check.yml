@@ -92,7 +92,7 @@ jobs:
                   let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Space), keyDown: down)!
                   event.flags = .maskAlternate
                   event.post(tap: .cghidEventTap)
-                  usleep(100_000)
+                  if down { usleep(UInt32(CommandLine.arguments[3])! * 1000) }
               }
               exit(0)
           }
@@ -128,13 +128,24 @@ jobs:
           echo "Launch and single instance verified"
           "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/initial.frame"
           check_toggle() {
-            "$probe" "$pid" press
-            sleep 4
-            "$probe" "$pid" companion
-            "$probe" "$pid" press
-            sleep 4
-            "$probe" "$pid" visible | diff -u "$1" -
-            echo "PASS Option+Space opens and hides the companion"
+            local hold expected sample result=0
+            for hold in 100 25 0; do
+              for expected in companion visible; do
+                "$probe" "$pid" press "$hold"
+                for sample in 2 4; do
+                  sleep 2
+                  echo "Option probe hold=$hold expected=$expected sample=$sample"
+                  if ! "$probe" "$pid" "$expected" | tee "$RUNNER_TEMP/observed.frame"; then
+                    echo "::error::Unexpected frame count hold=$hold expected=$expected sample=$sample"
+                    result=1
+                  elif [[ "$expected" == visible ]]; then
+                    diff -u "$1" "$RUNNER_TEMP/observed.frame"
+                  fi
+                done
+                if [[ "$result" != 0 ]]; then return 1; fi
+              done
+              echo "PASS Option+Space hold=$hold"
+            done
           }
           check_toggle "$RUNNER_TEMP/initial.frame"
           stop_app() {
