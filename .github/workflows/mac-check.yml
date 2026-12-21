@@ -87,13 +87,16 @@ jobs:
               exit(app.terminate() ? 0 : 1)
           }
           let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as! [[String:Any]]
-          let visible = rows.contains { row in
+          let frames = rows.compactMap { row -> [Double]? in
               guard row[kCGWindowOwnerPID as String] as? Int32 == pid,
-                    let rect = row[kCGWindowBounds as String] as? [String:Double] else { return false }
-              return rect["Width",default:0] >= 320 && rect["Height",default:0] >= 320
+                    let rect = row[kCGWindowBounds as String] as? [String:Double],
+                    let x = rect["X"], let y = rect["Y"],
+                    let w = rect["Width"], let h = rect["Height"],
+                    w >= 320 && h >= 320 else { return nil }
+              return [x,y,w,h]
           }
-          print("Visible application window: \(visible)")
-          exit(visible == (CommandLine.arguments[2] == "visible") ? 0 : 1)
+          print(frames)
+          exit(frames.count == (CommandLine.arguments[2] == "visible" ? 1 : 0) ? 0 : 1)
           SWIFT
           swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
           open "$app"
@@ -106,13 +109,16 @@ jobs:
           config="$HOME/Library/Application Support/io.github.stack1245.classicchat/settings.json"
           test "$(plutil -extract launcherTarget raw "$config")" = mini
           echo "Launch and single instance verified"
-          "$RUNNER_TEMP/window" "$pid" visible
-          "$RUNNER_TEMP/window" "$pid" terminate
-          for attempt in {1..30}; do
-            if ! kill -0 "$pid" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          ! kill -0 "$pid" 2>/dev/null || exit 1
+          "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/initial.frame"
+          stop_app() {
+            "$RUNNER_TEMP/window" "$pid" terminate
+            for attempt in {1..30}; do
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            ! pgrep -f "^$bin( |$)" || exit 1
+          }
+          stop_app
           node -e 'const fs=require("node:fs"), f=process.argv[1], settings=JSON.parse(fs.readFileSync(f));settings.startHidden=true;fs.writeFileSync(f,JSON.stringify(settings))' "$config"
           open "$app"
           sleep 8
@@ -122,4 +128,31 @@ jobs:
           sleep 3
           "$RUNNER_TEMP/window" "$pid" visible
           echo "Hidden start and macOS reopen verified"
-          "$RUNNER_TEMP/window" "$pid" terminate
+          stop_app
+          uninstall() {
+            test "$RUNNER_ENVIRONMENT" = github-hosted
+            test -n "$RUNNER_TEMP"
+            test "$app" = "$RUNNER_TEMP/ClassicChat.app"
+            test ! -L "$app"
+            test "$(plutil -extract CFBundleIdentifier raw "$plist")" = io.github.stack1245.classicchat
+            rm -r -- "$app"
+            test ! -e "$app"
+            cmp "$config" "$RUNNER_TEMP/before-uninstall.json"
+          }
+          cp "$config" "$RUNNER_TEMP/before-uninstall.json"
+          uninstall
+          hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$dmg"
+          ditto "$mountpoint/ClassicChat.app" "$app"
+          hdiutil detach "$mountpoint"
+          codesign --verify --deep --strict --all-architectures "$app"
+          open "$app"
+          sleep 8
+          pid=$(pgrep -f "^$bin( |$)")
+          "$RUNNER_TEMP/window" "$pid" hidden
+          open "$app"
+          sleep 3
+          "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/reinstalled.frame"
+          diff -u "$RUNNER_TEMP/initial.frame" "$RUNNER_TEMP/reinstalled.frame"
+          stop_app
+          uninstall
+          echo "PASS bundle removal, reinstall, hidden launch, exact main frame and settings retention"
