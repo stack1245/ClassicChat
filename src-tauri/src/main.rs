@@ -5,6 +5,8 @@ mod capture;
 mod companion;
 #[cfg(windows)]
 mod jumplist;
+#[cfg(all(target_os = "macos", mac_window_test))]
+mod mac_window_test;
 #[cfg(windows)]
 mod offline;
 #[cfg(target_os = "macos")]
@@ -489,6 +491,8 @@ fn main() {
             if !snapshot(a).start_hidden {
                 show(&w)?;
             }
+            #[cfg(all(target_os = "macos", mac_window_test))]
+            mac_window_test::start(a.clone());
             Ok(())
         })
         .on_window_event(|w, e| {
@@ -503,7 +507,12 @@ fn main() {
                 }
             }
         })
-        .build(tauri::generate_context!());
+        .build({
+            let context = tauri::generate_context!();
+            #[cfg(all(target_os = "macos", mac_window_test))]
+            let context = mac_window_test::isolated(context);
+            context
+        });
     let app = match result {
         Ok(app) => app,
         Err(e) => {

@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(mac_window_test)");
     #[cfg(target_os = "macos")]
     {
         println!("cargo:rerun-if-changed=src/offline_mac.m");

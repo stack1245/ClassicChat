@@ -1,0 +1,25 @@
+name: macOS companion interaction
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile isolated native window test
+        run: cargo rustc --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --bin classicchat -- --cfg mac_window_test
+      - name: Test first launch and restart
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          for pass in first restart; do
+            WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
+          done
