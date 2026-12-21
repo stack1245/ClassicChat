@@ -44,6 +44,13 @@ if ($PSCmdlet.ParameterSetName -eq 'Package') {
 $id = [guid]::NewGuid().ToString('N').Substring(0,10)
 $dir = Join-Path ([IO.Path]::GetTempPath()) "ClassicChat Test $id"
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.stack1245.classicchat.test.${id}_is1"
+if ($JumpList) {
+    if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
+    $dir = Join-Path $env:LOCALAPPDATA 'Programs/ClassicChat'
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.stack1245.classicchat_is1'
+    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ClassicChat.lnk'
+    if (Test-Path -LiteralPath $shortcut) { throw 'Start shortcut already exists' }
+}
 if ((Test-Path -LiteralPath $dir) -or (Test-Path -LiteralPath $key)) {
     throw 'Test location already exists.'
 }
@@ -55,7 +62,16 @@ function Invoke-ClassicChatSetup([string]$File, [string]$Options) {
 $uninstall = Join-Path $dir 'unins000.exe'
 Write-Output "Testing $dir"
 try {
-    Invoke-ClassicChatSetup $setup.FullName "/ClassicChatTestId=$id /NOCLOSEAPPLICATIONS /DIR=`"$dir`""
+    if ($JumpList) {
+        Invoke-ClassicChatSetup $setup.FullName '/NOCLOSEAPPLICATIONS'
+        $folder = (New-Object -ComObject Shell.Application).Namespace((Split-Path $shortcut))
+        $link = $folder.ParseName('ClassicChat.lnk')
+        if ($link.ExtendedProperty('System.AppUserModel.ID') -ne 'io.github.stack1245.classicchat' -or
+            $link.GetLink.Path -ne (Join-Path $dir 'classicchat.exe')) { throw 'Incorrect Start shortcut identity or target' }
+        Write-Output 'PASS normal Start shortcut identity and target'
+    } else {
+        Invoke-ClassicChatSetup $setup.FullName "/ClassicChatTestId=$id /NOCLOSEAPPLICATIONS /DIR=`"$dir`""
+    }
     Confirm-DesktopBinary (Join-Path $dir 'classicchat.exe')
     foreach ($icon in 'companion.ico','reload.ico','quit.ico') {
         $asset = Join-Path $PSScriptRoot "../src-tauri/icons/tasks/$icon"
@@ -103,4 +119,5 @@ for ($i = 0; $i -lt 50 -and (Test-Path -LiteralPath $dir); $i++) {
 if ((Test-Path -LiteralPath $dir) -or (Test-Path -LiteralPath $key)) {
     throw 'Uninstall left files or registry data behind.'
 }
+if ($JumpList -and (Test-Path -LiteralPath $shortcut)) { throw 'Uninstall left Start shortcut behind' }
 Write-Output 'ClassicChat 1.0.0 install, hash, registration and uninstall checks passed.'
