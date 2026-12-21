@@ -2,7 +2,23 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## 현재 후보 c7fe4fb
+## 현재 후보 531f649
+
+Windows 메인·미니 창에 연결 오류 안내와 Try again을 추가했습니다. WebView2가 같은 이동 번호에 대해 오류 페이지를 표시하고 실패를 보고한 경우에만 처리합니다. 인증서 오류 및 취소 상태는 복구 대상에서 제외합니다. 테스트용 로컬 포트의 연결 거부를 재현하고, 번들 화면에서 재시도한 뒤 chatgpt.com으로 이동하는 것을 확인했습니다. 실제 설치본의 DNS 장애 시작 시험과 macOS의 동일한 복구 화면은 아직 확인하지 않았습니다. 재시도는 홈으로 이동합니다.
+
+Windows x64에서 fmt, Clippy, check, Rust 11건, JavaScript 9건과 native.ps1 4회를 통과했습니다. 로컬 설치·제거, v0.1.0 업그레이드, WebView 재시작 검사와 [Windows x64의 시작 작업·창 복원·트레이 검사](https://github.com/stack1245/ClassicChat/actions/runs/50823822343)도 통과했습니다. 트레이 좌클릭은 콜백 이벤트로 확인했고 캡처는 명칭만 확인했습니다.
+
+[Windows ARM64](https://github.com/stack1245/ClassicChat/actions/runs/50823822497) 설치와 제거, [Universal DMG](https://github.com/stack1245/ClassicChat/actions/runs/50823822248) 빌드 및 [macOS 15 Intel과 Apple Silicon](https://github.com/stack1245/ClassicChat/actions/runs/50825043612) 실행을 검증했습니다. 두 Mac에서 동일 DMG와 배포 대상 14.0, 단일 실행, 숨김 시작과 재호출을 확인했습니다. 최소 OS 실기, 실제 계정 로그인·대화, 자동 캡처 첨부와 원본 동작 비교가 남아 있습니다.
+
+tests/checksums.ps1로 dist/v1.0.0/SHA256SUMS.txt를 생성하고 복사본을 다시 읽어 대조했습니다.
+
+```text
+1dc3b89dd87be73fe8abe936777ee81b593543bc889bb68d9a8f04ccff8e5ab7  ClassicChat-1.0.0-x64.exe
+d0f3bb1cc7204f9fb9083414560579d22cc532973f8b98a131c67c740df16159  ClassicChat-1.0.0-arm64.exe
+09df91ebf52b8789b58f2ea8a2ab2da9fe8a2ae8fc4339a699c3bc201d71f7e5  ClassicChat_1.0.0_universal.dmg
+```
+
+## 이전 후보 c7fe4fb
 
 원본 Windows 앱에서 트레이 좌클릭과 전역 단축키가 보조창 표시 상태를 전환하는 것을 확인했습니다. 트레이는 미니 창에 연결하고, 포커스가 없는 미니 창도 한 번에 숨기도록 수정했습니다. 앱 정보 복사에는 앱 이름·버전, OS 이름·버전, 아키텍처만 포함합니다. 원본의 기기 식별자와 로캘은 제외했습니다.
 
