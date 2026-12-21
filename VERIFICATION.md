@@ -25,8 +25,9 @@
 | macOS 숨김 시작과 재호출 | [Intel과 Apple Silicon 검증](https://github.com/stack1245/ClassicChat/actions/runs/50794720594)에서 후보 DMG 해시를 대조했습니다. 두 Mach-O 슬라이스 모두 배포 대상이 14.0입니다. 각 실행기에서 정상 실행 시 창 표시, startHidden 저장 후 재시작 시 숨김, macOS open 재호출 시 같은 PID로 창 표시를 Core Graphics로 확인했습니다. |
 | Windows 실행 파일 | 설치된 x64 바이너리의 PE32+·0x8664·GUI 서브시스템과 OS 및 서브시스템 버전 필드 6.0을 검사했습니다. 설치 프로그램의 최소 버전은 10.0.17763입니다. [Windows 11 ARM64 후보 재검사](https://github.com/stack1245/ClassicChat/actions/runs/50795142662)에서 원래 설치본의 SHA256을 대조하고 PE32+·0xaa64·GUI, OS 및 서브시스템 버전 필드 6.2를 확인했습니다. 설치된 앱의 창 응답, 기본 대상 mini, 제거 및 등록 정리도 통과했습니다. 헤더 값만으로 OS의 API 및 런타임 호환성을 보장하지 않습니다. |
 | 최소 OS 제약 | 현재 Windows 11 빌드 26300, macOS 15.8.3에서 시험했습니다. 저장소 자체 실행기는 0개입니다. [GitHub의 macOS 14 실행기 종료 공지](https://github.com/actions/runner-images/issues/13518)에 따라 macOS 14 실기는 별도 환경이 필요합니다. Windows 10 빌드 17763도 실기 확인이 필요합니다. |
+| 외부 링크 전달 | [Windows 별도 시험](https://github.com/stack1245/ClassicChat/actions/runs/50800111136)에서 메인 웹뷰의 외부 HTTP 이동 요청이 Rust 내비게이션 처리기를 거쳐 임시 루프백 서버에 도착했습니다. 메인 문서의 출처·탐색 시작 시각 및 앱 웹뷰 1개 유지도 확인했습니다. ARM64 실행기에서 같은 검사를 시도했을 때 디버깅 포트를 열지 못해 x64 네이티브 시험으로 분리했습니다. |
 | SHA256 | 아래 세 파일을 tests/checksums.ps1로 dist/v1.0.0에 모아 SHA256SUMS.txt를 생성하고 각 복사본을 재검증했습니다. |
-| 출시 전 실기 | 로그인 후 세션과 IdP 인증 완료, 외부 브라우저, 로그인 후 DOM, CSP 차단 시 대체 스타일, WKWebView 동작, 단축키 입력·트레이 전체 메뉴, 다중 모니터, 최소 OS와 Mac 상호작용 등은 미검증입니다. 코드 서명과 공증은 적용하지 않았습니다. |
+| 출시 전 실기 | 로그인 후 세션과 IdP 인증 완료, 로그인 후 DOM, CSP 차단 시 대체 스타일, WKWebView 동작, 단축키 입력·트레이 전체 메뉴, 다중 모니터, 최소 OS와 Mac 상호작용 등은 미검증입니다. 코드 서명과 공증은 적용하지 않았습니다. |
 
 ~~~text
 29bd3119dbdeaa2306bd2116012e61bcdbe7136dca8c4f8cd875480dc31c79c9  ClassicChat-1.0.0-x64.exe
