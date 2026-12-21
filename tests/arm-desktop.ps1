@@ -41,6 +41,22 @@ function Get-SetupMask($left,$top,$right,$bottom) {
     }
     [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($mask.ToString())))
 }
+function Test-SetupHeading {
+    # Compare visible text with the confirmed English 1024x768 setup screen.
+    $reference = [Convert]::FromBase64String((Get-Content "$PSScriptRoot/arm-setup-heading.txt" -Raw))
+    $difference = 0
+    $ink = 0
+    foreach ($x in 545..900) {
+        $count = 0
+        foreach ($y in 106..162) {
+            if ($bitmap.GetPixel($x,$y).G -lt 160) { $count++ }
+        }
+        $difference += [Math]::Abs($count - $reference[$x-545])
+        $ink += $reference[$x-545]
+    }
+    Write-Host "Heading deviation $difference/$ink"
+    return $ink -gt 0 -and $difference -le 0.03*$ink
+}
 function Invoke-SetupClick($x,$y) {
     if ([HostedWindow]::GetForegroundWindow() -ne $hwnd -or ![HostedWindow]::SetCursorPos($x,$y)) { throw 'Host unavailable' }
     Start-Sleep -Milliseconds 150
@@ -68,18 +84,17 @@ try {
     for ($attempt=0;$attempt -lt 15;$attempt++) {
         Start-Sleep 1
         Read-SetupScreen
-        $title = Get-SetupMask 545 106 900 162
         $next = Get-SetupMask 803 636 930 675
-        if ($title -ceq 'RB0VlE6Gxj6CXq+/lclZnOSiv1dgAJ/H87ZdpKBUDLU=' -and
+        if ((Test-SetupHeading) -and
             $next -ceq '5Lj7ydflLhFeQTxDE7aJWimTjIjo+GBsDN1SXna4XXM=') { break }
     }
-    if ($attempt -eq 15) { Write-Host "Unknown host screen $title $next"; return }
+    if ($attempt -eq 15) { throw "Unrecognized setup screen, no choices made" }
     Write-Host 'Recognized Windows privacy choices on disposable desktop'
     Disable-OptionalChoices
     Invoke-SetupClick 866 656
     Start-Sleep 2
     Read-SetupScreen
-    if ((Get-SetupMask 545 106 900 162) -cne 'RB0VlE6Gxj6CXq+/lclZnOSiv1dgAJ/H87ZdpKBUDLU=' -or
+    if (!(Test-SetupHeading) -or
         (Get-SetupMask 803 636 930 675) -cne 'srV+qpr8s/JeL9K4Y4w6hCJ0l4K4ECVe4d1nppLQ+l4=') { throw 'Unknown final setup screen' }
     Disable-OptionalChoices
     Write-Host 'Optional choices disabled on the disposable desktop'
