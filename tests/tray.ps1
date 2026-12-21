@@ -123,7 +123,7 @@ if (![ClassicTrayTest]::HasTray()) {
 }
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
-$labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Quit ClassicChat')
+$labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Log Out','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
@@ -189,5 +189,7 @@ Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | Con
 Invoke-ClassicMenu 7
 Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
 Invoke-ClassicMenu 8
+Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }
+Invoke-ClassicMenu 9
 if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
 Write-Output 'PASS tray quit'

@@ -239,6 +239,20 @@ fn settings(app: &AppHandle) -> tauri::Result<()> {
         .build()?;
     Ok(())
 }
+fn log_out(app: &AppHandle) -> tauri::Result<()> {
+    let Some(main) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    // Use the service's sign-out flow. Never inspect cookies or erase the profile.
+    show(&main)?;
+    main.navigate("https://chatgpt.com/auth/logout".parse().unwrap())?;
+    for (label, window) in app.webview_windows() {
+        if label == "mini" || label.starts_with("auth-") {
+            window.close()?;
+        }
+    }
+    Ok(())
+}
 fn quit(app: &AppHandle) {
     let _ = app.save_window_state(flags());
     app.exit(0);
@@ -275,6 +289,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             &top,
             &classic,
             &item("settings", SETTINGS)?,
+            &item("logout", "Log Out")?,
             &item("quit", QUIT)?,
         ],
     )?;
@@ -329,6 +344,11 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                 }
                 "settings" => {
                     let _ = settings(app);
+                }
+                "logout" => {
+                    if let Err(error) = log_out(app) {
+                        eprintln!("Log Out: {error}");
+                    }
                 }
                 "quit" => quit(app),
                 _ => (),
