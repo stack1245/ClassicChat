@@ -136,6 +136,7 @@ fn check_storage(app: &AppHandle, write: bool) {
                     .any(|k| k == "mini" || k.starts_with("auth-"))
         },
     );
+    assert!(auth_denied && return_denied, "Missing popup denial");
 }
 
 fn check(app: &AppHandle) {
@@ -214,7 +215,6 @@ fn check(app: &AppHandle) {
     wait("mini hidden independently", || {
         !w.is_visible().unwrap() && main.is_visible().unwrap()
     });
-    assert!(auth_denied && return_denied, "Missing popup denial");
     tray_click(app).unwrap();
     wait("same mini frame recalled", || {
         w.is_visible().unwrap() && frame() == (custom, resized)
