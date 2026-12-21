@@ -1,0 +1,49 @@
+name: macOS in-place upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Universal macOS build run ID
+        required: true
+        type: string
+      sha256:
+        description: Candidate DMG SHA256
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check provenance and fetch published baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -er --arg repo "$GITHUB_REPOSITORY" 'select(.path == ".github/workflows/macos.yml" and
+              .event == "workflow_dispatch" and .head_branch == "main" and
+              .head_repository.full_name == $repo and .conclusion == "success") | .head_sha'
+          gh release download v0.1.0 --pattern ClassicChat_0.1.0_universal.dmg --dir dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-macOS
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Compare legacy and candidate main windows
+        env:
+          PACKAGE_SHA: ${{ inputs.sha256 }}
+        run: bash tests/mac-upgrade.sh
