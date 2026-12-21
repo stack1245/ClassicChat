@@ -1,6 +1,10 @@
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Build')]
 param(
     [string]$Installer = "$PSScriptRoot\..\dist\ClassicChat-1.0.0-x64.exe",
+    [Parameter(Mandatory,ParameterSetName='Package')]
+    [ValidatePattern('^[a-fA-F0-9]{64}$')]
+    [string]$PackageHash,
+    [Parameter(ParameterSetName='Build')]
     [string]$Binary = "$PSScriptRoot\..\src-tauri\target\release\classicchat.exe"
 )
 $ErrorActionPreference = 'Stop'
@@ -29,7 +33,12 @@ function Confirm-DesktopBinary([string]$Path) {
         Write-Output "PE optional header +$offset version $major.$minor"
     }
 }
-$expected = (Get-FileHash -LiteralPath $Binary).Hash
+if ($PSCmdlet.ParameterSetName -eq 'Package') {
+    if ((Get-FileHash $setup.FullName).Hash -ne $PackageHash) { throw 'Wrong package digest' }
+    Write-Output "Verified package SHA256 $PackageHash"
+} else {
+    $expected = (Get-FileHash -LiteralPath $Binary).Hash
+}
 $id = [guid]::NewGuid().ToString('N').Substring(0,10)
 $dir = Join-Path ([IO.Path]::GetTempPath()) "ClassicChat Test $id"
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.stack1245.classicchat.test.${id}_is1"
@@ -46,11 +55,30 @@ Write-Output "Testing $dir"
 try {
     Invoke-ClassicChatSetup $setup.FullName "/ClassicChatTestId=$id /NOCLOSEAPPLICATIONS /DIR=`"$dir`""
     Confirm-DesktopBinary (Join-Path $dir 'classicchat.exe')
+    if ($PSCmdlet.ParameterSetName -eq 'Package' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        $exe = Join-Path $dir 'classicchat.exe'
+        $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
+        if (Test-Path $config) { throw 'Expected a clean runner' }
+        $app = Start-Process $exe -WindowStyle Hidden -PassThru
+        try {
+            for ($attempt=0; $attempt -lt 60; $attempt++) {
+                Start-Sleep -Milliseconds 500
+                $app.Refresh()
+                if ($app.HasExited) { throw 'Application exited early' }
+                if ($app.MainWindowTitle -eq 'ClassicChat') { break }
+            }
+            if ($app.MainWindowTitle -ne 'ClassicChat' -or !$app.Responding) { throw 'No responsive window' }
+            if ((Get-Content $config -Raw | ConvertFrom-Json).launcherTarget -ne 'mini') { throw 'Wrong target' }
+            Write-Output 'Installed application launched and initialized mini as the default target'
+        } finally {
+            if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
+        }
+    }
     $registration = Get-ItemProperty -LiteralPath $key
     if ($registration.DisplayVersion -ne '1.0.0' -or $registration.InstallLocation.TrimEnd('\') -ne $dir) {
         throw 'Incorrect uninstall registration.'
     }
-    if ((Get-FileHash -LiteralPath (Join-Path $dir 'classicchat.exe')).Hash -ne $expected) {
+    if ($PSCmdlet.ParameterSetName -eq 'Build' -and (Get-FileHash -LiteralPath (Join-Path $dir 'classicchat.exe')).Hash -ne $expected) {
         throw 'Installed executable differs from the release build.'
     }
 } finally {

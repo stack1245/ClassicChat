@@ -1,0 +1,20 @@
+name: ARM64 candidate package
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  check:
+    runs-on: windows-11-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-arm64
+          path: dist
+          run-id: 50659658700
+          github-token: ${{ github.token }}
+      - run: ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -PackageHash 93a004b41706cee285a49bb4c07783fe94bbe82ecb5b6df7bd0c15111f65d76b
