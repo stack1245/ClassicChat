@@ -27,6 +27,7 @@ fn js(window: &Window, script: &str) -> bool {
 }
 
 fn exercise(app: &AppHandle) {
+    strict_csp(app);
     let main = app.get_webview_window("main").unwrap();
     show(&main).unwrap();
     main.minimize().unwrap();
@@ -316,4 +317,48 @@ fn external_link(app: &AppHandle) {
     ));
     assert_eq!(app.webview_windows().len(), 1);
     println!("PASS loopback URL reached outside the unchanged main WebView");
+}
+
+fn strict_csp(app: &AppHandle) {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let fixture = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut request = [0u8; 2048];
+        let n = stream.read(&mut request).unwrap();
+        assert!(request[..n].starts_with(b"GET / "));
+        let page = include_str!("../../tests/strict.html");
+        write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",page.len(),page).unwrap();
+    });
+    let view = Builder::new(
+        app,
+        "offline-test",
+        WebviewUrl::External(origin.parse().unwrap()),
+    )
+    .visible(false)
+    .build()
+    .unwrap();
+    eventually("strict CSP fixture", || {
+        js(
+            &view,
+            "document.title==='Classic Mode restriction test' && document.readyState==='complete'",
+        )
+    });
+    fixture.join().unwrap();
+    for enabled in [false, true, true, false, true, false] {
+        let source = style(enabled).replace(&format!("https://{}", HOSTS[0]), &origin);
+        let check = include_str!("../../tests/strict-check.js")
+            .replace("__EXPECTED__", &enabled.to_string());
+        assert!(
+            js(&view, &format!("{source}\n{check}")),
+            "strict CSP state {enabled}"
+        );
+    }
+    view.close().unwrap();
+    println!("PASS WebView2 strict CSP fallback, protected content and cleanup");
 }

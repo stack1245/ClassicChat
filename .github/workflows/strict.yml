@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: swift tests/strict.swift
+      - run: swiftc -parse-as-library tests/strict.swift -o "$RUNNER_TEMP/strict" && "$RUNNER_TEMP/strict"

@@ -39,8 +39,14 @@ final class Check: NSObject, WKNavigationDelegate {
         }
     }
 }
-let app = NSApplication.shared
-let check = Check()
-try check.start()
-DispatchQueue.main.asyncAfter(deadline: .now() + 40) { exit(2) }
-app.run()
+@main
+struct Probe {
+    @MainActor
+    static func main() throws {
+        let app = NSApplication.shared
+        let probe = Check()
+        try probe.start()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 40) { exit(2) }
+        withExtendedLifetime(probe) { app.run() }
+    }
+}
