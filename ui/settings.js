@@ -8,7 +8,7 @@ const labels = {
   main: "Main window",
   mini: "Mini Chat",
   classicModeLabel: "Classic Mode",
-  alwaysOnTopLabel: "Always on Top",
+  alwaysOnTopLabel: "Main window always on top",
   closeToTrayLabel: "Close to tray",
   startHiddenLabel: "Start hidden",
   about: "About",

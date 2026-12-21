@@ -17,10 +17,10 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const NAME: &str = "ClassicChat";
 const SETTINGS: &str = "Settings…";
-const TOP: &str = "Always on Top";
+const TOP: &str = "Main Window Always on Top";
 const CLASSIC: &str = "Classic Mode";
 const MINI: &str = "Mini Chat";
-const SHOW: &str = "Show / Hide ClassicChat";
+const SHOW: &str = "Open ClassicChat window";
 const QUIT: &str = "Quit ClassicChat";
 // TODO(verify): confirm OAuth redirects, popup origins and IdP embedded-browser support.
 const HOSTS: &[&str] = &[
@@ -84,14 +84,61 @@ fn style(enabled: bool) -> String {
 }
 fn companion_origin(left: i32, top: i32, width: u32, height: u32, scale: f64) -> (f64, f64) {
     (
-        left as f64 / scale + ((width as f64 / scale - 420.) / 2.).max(0.),
-        top as f64 / scale + (height as f64 / scale - 640. - 24.).max(0.),
+        left as f64 / scale + ((width as f64 / scale - 440.) / 2.).max(0.),
+        top as f64 / scale + (height as f64 / scale - 572. - 12.).max(0.),
     )
 }
 #[test]
 fn companion_placement() {
-    assert_eq!(companion_origin(0, 0, 1920, 1040, 1.), (750., 376.));
-    assert_eq!(companion_origin(-1920, 0, 1920, 1080, 2.), (-690., 0.));
+    assert_eq!(companion_origin(0, 0, 1920, 1040, 1.), (740., 456.));
+    assert_eq!(companion_origin(-1920, 0, 1920, 1080, 2.), (-700., 0.));
+}
+struct MainCreated;
+struct MiniCreated;
+
+fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
+    let mini = w.label() == "mini";
+    let first = if mini {
+        app.manage(MiniCreated)
+    } else {
+        app.manage(MainCreated)
+    };
+    let scale = w.scale_factor()?;
+    let outer = w.outer_size()?;
+    let inner = w.inner_size()?;
+    // Classic specifies outer bounds. Account for platform chrome and the native menu.
+    let client = |width: f64, height: f64| {
+        let mut size = tauri::LogicalSize::new(width, height).to_physical::<u32>(scale);
+        size.width = size
+            .width
+            .saturating_sub(outer.width.saturating_sub(inner.width));
+        size.height = size
+            .height
+            .saturating_sub(outer.height.saturating_sub(inner.height));
+        size
+    };
+    w.set_min_size(Some(client(360., if mini { 280. } else { 340. })))?;
+    if first {
+        let saved = std::fs::read(
+            app.path()
+                .app_config_dir()?
+                .join(tauri_plugin_window_state::DEFAULT_FILENAME),
+        )
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .is_some_and(|state| state[w.label()]["width"].as_u64().unwrap_or(0) > 0);
+        if !saved {
+            w.set_size(if mini {
+                client(440., 572.)
+            } else {
+                client(912., 596.)
+            })?;
+            if !mini {
+                w.center()?;
+            }
+        }
+    }
+    Ok(())
 }
 fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     let settings = snapshot(app);
@@ -99,7 +146,7 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     let mut b = remote(app, label, url)
         .disable_drag_drop_handler()
         .visible(false)
-        .always_on_top(settings.always_on_top)
+        .always_on_top(label == "mini" || settings.always_on_top)
         .initialization_script(style(settings.classic_mode))
         .on_page_load(|w, p| {
             if p.event() == PageLoadEvent::Finished && p.url().host_str() == Some(HOSTS[0]) {
@@ -108,8 +155,8 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
         });
     if label == "mini" {
         b = b
-            .inner_size(420., 640.)
-            .min_inner_size(320., 400.)
+            .inner_size(440., 572.)
+            .maximizable(false)
             .skip_taskbar(true);
         #[cfg(windows)]
         {
@@ -128,18 +175,16 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
             b = b.position(x, y);
         }
     } else {
-        b = b
-            .inner_size(1040., 760.)
-            .min_inner_size(480., 400.)
-            .center();
+        b = b.inner_size(912., 596.).center();
     }
     let w = b.build()?;
     #[cfg(windows)]
     if label == "mini" {
-        let client = w.inner_size()?;
+        let restored = w.inner_size()?;
         w.set_menu(companion::menu(app)?)?;
-        w.set_size(client)?;
+        w.set_size(restored)?;
     }
+    configure_bounds(app, &w)?;
     {
         let pos = w.outer_position()?;
         let size = w.outer_size()?;
@@ -215,7 +260,8 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &item("show", SHOW)?,
-            &item("mini", MINI)?,
+            &item("mini", "Open companion window")?,
+            &item("reload", "Reload")?,
             &top,
             &classic,
             &item("settings", SETTINGS)?,
@@ -244,10 +290,21 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             let p = snapshot(app);
             match e.id.as_ref() {
                 "show" => {
-                    let _ = toggle(app, "main");
+                    if let Some(w) = app.get_webview_window("main") {
+                        let _ = show(&w);
+                    }
                 }
                 "mini" => {
-                    let _ = toggle(app, "mini");
+                    if let Some(w) = app.get_webview_window("mini") {
+                        let _ = show(&w);
+                    } else {
+                        let _ = toggle(app, "mini");
+                    }
+                }
+                "reload" => {
+                    if let Some(w) = app.get_webview_window("main") {
+                        let _ = w.reload();
+                    }
                 }
                 "top" => {
                     let _ = change(app, serde_json::json!({"alwaysOnTop":!p.always_on_top}));

@@ -97,12 +97,22 @@ fn exercise(app: &AppHandle) {
     toggle(app, "mini").unwrap();
     let mini = app.get_webview_window("mini").unwrap();
     eventually("mini visible", || mini.is_visible().unwrap());
+    let main_size = main
+        .outer_size()
+        .unwrap()
+        .to_logical::<f64>(main.scale_factor().unwrap());
+    assert!(
+        (main_size.width - 912.).abs() < 2. && (main_size.height - 596.).abs() < 2.,
+        "{main_size:?}"
+    );
+    assert!(!mini.is_maximizable().unwrap());
+    assert!(mini.is_always_on_top().unwrap());
     let size = mini
-        .inner_size()
+        .outer_size()
         .unwrap()
         .to_logical::<f64>(mini.scale_factor().unwrap());
     assert!(
-        (size.width - 420.).abs() < 2. && (size.height - 640.).abs() < 2.,
+        (size.width - 440.).abs() < 2. && (size.height - 572.).abs() < 2.,
         "{size:?}"
     );
     settings(app).unwrap();
@@ -211,7 +221,7 @@ fn exercise(app: &AppHandle) {
     println!("PASS occupied shortcut preserves active binding");
     change(app, json!({"classicMode":false,"alwaysOnTop":false})).unwrap();
     eventually("settings event and style cleanup", || {
-        js(&local,"!document.getElementById('classicMode').checked && !document.getElementById('alwaysOnTop').checked") && js(&main,&format!("!({styled})")) && js(&mini,&format!("!({styled})")) && !mini.is_always_on_top().unwrap() && !main.is_always_on_top().unwrap()
+        js(&local,"!document.getElementById('classicMode').checked && !document.getElementById('alwaysOnTop').checked") && js(&main,&format!("!({styled})")) && js(&mini,&format!("!({styled})")) && mini.is_always_on_top().unwrap() && !main.is_always_on_top().unwrap()
     });
     companion_menu(app, &main, &mini);
     let mut position = mini.outer_position().unwrap();

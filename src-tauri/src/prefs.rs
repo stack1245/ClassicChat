@@ -145,7 +145,7 @@ fn apply(app: &AppHandle, p: &Prefs) -> tauri::Result<()> {
     checks.classic.set_checked(p.classic_mode)?;
     for label in ["main", "mini"] {
         if let Some(w) = app.get_webview_window(label) {
-            w.set_always_on_top(p.always_on_top)?;
+            w.set_always_on_top(label == "mini" || p.always_on_top)?;
             w.eval(style(p.classic_mode))?;
         }
     }

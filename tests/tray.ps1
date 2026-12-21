@@ -98,7 +98,7 @@ if (![ClassicTrayTest]::HasTray()) {
 }
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
-$labels = @('Show / Hide ClassicChat','Mini Chat','Always on Top','Classic Mode','Settings…','Quit ClassicChat')
+$labels = @('Open ClassicChat window','Open companion window','Reload','Main Window Always on Top','Classic Mode','Settings…','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
@@ -119,8 +119,8 @@ function Invoke-ClassicMenu([int]$Index) {
     Wait-ClassicCondition 'native menu opened' { ([ClassicTrayTest]::Menu($AppProcessId)) -ne [IntPtr]::Zero }
     $menu = [Windows.Automation.AutomationElement]::FromHandle(([ClassicTrayTest]::Menu($AppProcessId)))
     $items = $menu.FindAll([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition)
-    if ($items.Count -ne 6) { throw "Menu item count $($items.Count)" }
-    for ($i=0;$i -lt 6;$i++) {
+    if ($items.Count -ne $labels.Count) { throw "Menu item count $($items.Count)" }
+    for ($i=0;$i -lt $labels.Count;$i++) {
         if ($items[$i].Current.Name -ne $labels[$i]) { throw "Wrong menu item at $i - $($items[$i].Current.Name)" }
     }
     $items[$Index].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -134,11 +134,12 @@ Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main
 Invoke-ClassicMenu 1
 Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 Invoke-ClassicMenu 2
-Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
 Invoke-ClassicMenu 3
-Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
+Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
 Invoke-ClassicMenu 4
-Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
 Invoke-ClassicMenu 5
+Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Invoke-ClassicMenu 6
 if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Quit failed' }
 Write-Output 'PASS tray quit'

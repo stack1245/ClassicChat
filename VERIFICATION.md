@@ -2,6 +2,28 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 원본 대조
+
+로컬 OpenAI.ChatGPT-Desktop 1.2026.190.0 x64의 표시 이름은 ChatGPT Classic입니다. 패키지 매니페스트와 배포 리소스의 창 구성 상수를 읽어 확인했습니다. 메인창 외곽 기본 크기는 912×596, 최소 360×340입니다. 보조창은 기능 설정에 따라 440×540 또는 440×572이며 최소 360×280입니다. 두 구성 모두 하단 중앙 여백 12, 항상 위, 최대화 비활성입니다. ClassicChat은 제목 표시줄이 있는 572 구성을 선택했습니다. 원본 실행 환경의 기능 설정값과 실제 화면 일치 여부는 확인하지 못했습니다.
+
+원본에서 확인한 작업 표시줄 점프 목록, 시작 작업, Copilot 키 등록, 캡처 및 앱 연동, 트레이의 로그아웃과 앱 정보 복사, 로딩 실패 화면은 별도 동작 비교가 필요합니다. 기존 사용자 설정과 저장한 창 크기는 유지합니다.
+
+창 조정 후 Windows x64에서 fmt, Clippy, check, Rust 8건, JavaScript 8건, native.ps1의 4회 실행을 통과했습니다. 두 창의 초기 외곽 크기, 미니창 최대화 제한과 항상 위, 재시작 복원, 화면 밖 위치 회복과 구버전 설정 호환을 검사했습니다. 새 트레이 메뉴의 실제 클릭과 최신 설치본은 아직 검사하지 않았습니다.
+
+## 2e5bc56 빌드 증거
+
+아래 설치본은 위 창 구성 조정 전 빌드입니다. Windows x64에서 설치·제거, v0.1.0 업그레이드와 프로필 보존, WebView2 임시 저장값 재시작 검사를 통과했습니다. [Windows ARM64 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50805468200)와 설치·제거도 통과했습니다. [ARM64 추가 검사](https://github.com/stack1245/ClassicChat/actions/runs/50806380216)는 설치본 해시, 앱 실행, 기본 대상과 창 숨김을 확인했으나 작업 표시줄 요소가 0개였고 아이콘 위치를 얻지 못해 실패했습니다.
+
+[Universal DMG 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50805468362)와 [macOS 15 Intel 및 Apple Silicon 실행](https://github.com/stack1245/ClassicChat/actions/runs/50806568891)이 통과했습니다. 두 실행기의 DMG 해시가 같고 두 슬라이스의 배포 대상은 14.0입니다. 단일 인스턴스와 숨김 시작, 재호출을 확인했습니다. tests/checksums.ps1로 세 파일을 복사하고 SHA256SUMS.txt를 생성한 뒤 다시 대조했습니다.
+
+```text
+94d4376a620d874a94fdde9198bca26fa65f43962e5ea8069c20ce9c2473ce79  ClassicChat-1.0.0-x64.exe
+b0b8ab4faad5374f5ea855534c02568d30064d913ecd07385637d9dea8d3d9df  ClassicChat-1.0.0-arm64.exe
+d09a5e9b3ae2ff1d1dc53aeff8d979779880c5af27aa3315d7b0bbd71d393244  ClassicChat_1.0.0_universal.dmg
+```
+
+## 이전 빌드 이력
+
 | 검증 범위 | 결과와 증거 |
 | --- | --- |
 | 코드 기준 | 1af873e. 7312a47과 579eac3은 워크플로, 출시 기준, 테스트 변경입니다. |
