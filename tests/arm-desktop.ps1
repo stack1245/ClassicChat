@@ -75,8 +75,15 @@ try {
     Write-Host 'Optional choices disabled on the disposable desktop'
     Invoke-SetupClick 866 656
     Start-Sleep 10
-    if ([HostedWindow]::GetForegroundWindow() -eq $hwnd) {
-        Read-SetupScreen
-        $bitmap.Save((Join-Path $env:RUNNER_TEMP 'host.png'),[Drawing.Imaging.ImageFormat]::Png)
+    for ($i=0; $i -lt 3; $i++) {
+        $front = [HostedWindow]::GetForegroundWindow()
+        [void][HostedWindow]::GetWindowThreadProcessId($front,[ref]$owner)
+        if (!$owner) { break }
+        $name = (Get-Process -Id $owner).ProcessName
+        Write-Host "Post-setup foreground $name"
+        if ($name -notin 'SearchHost','StartMenuExperienceHost') { break }
+        $keys = New-Object -ComObject WScript.Shell
+        if ([HostedWindow]::GetForegroundWindow() -eq $front) { $keys.SendKeys('{ESC}') }
+        Start-Sleep 2
     }
 } finally { $graphics.Dispose(); $bitmap.Dispose() }
