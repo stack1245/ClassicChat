@@ -42,6 +42,29 @@ jobs:
           test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = 14.0
           bin="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")"
           lipo "$bin" -verify_arch arm64 x86_64
+          for cpu in arm64 x86_64; do
+            min=$(xcrun vtool -arch "$cpu" -show-build "$bin" | awk '$1=="minos" {print $2}')
+            echo "$cpu deployment target $min"
+            test -n "$min"
+            node -e 'const [major,minor,patch=0]=process.argv[1].split(".").map(Number);if(!(major<14 || (major===14 && minor===0 && patch===0)))process.exit(1)' "$min"
+          done
+          cat > "$RUNNER_TEMP/window.swift" <<'SWIFT'
+          import Cocoa
+          let pid = Int32(CommandLine.arguments[1])!
+          let app = NSRunningApplication(processIdentifier: pid)!
+          if CommandLine.arguments[2] == "terminate" {
+              exit(app.terminate() ? 0 : 1)
+          }
+          let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as! [[String:Any]]
+          let visible = rows.contains { row in
+              guard row[kCGWindowOwnerPID as String] as? Int32 == pid,
+                    let rect = row[kCGWindowBounds as String] as? [String:Double] else { return false }
+              return rect["Width",default:0] >= 320 && rect["Height",default:0] >= 320
+          }
+          print("Visible application window: \(visible)")
+          exit(visible == (CommandLine.arguments[2] == "visible") ? 0 : 1)
+          SWIFT
+          swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
           open "$app"
           sleep 10
           pid=$(pgrep -fx "$bin" || pgrep -f "^$bin ")
@@ -52,3 +75,20 @@ jobs:
           config="$HOME/Library/Application Support/io.github.stack1245.classicchat/settings.json"
           test "$(plutil -extract launcherTarget raw "$config")" = mini
           echo "Launch and single instance verified"
+          "$RUNNER_TEMP/window" "$pid" visible
+          "$RUNNER_TEMP/window" "$pid" terminate
+          for attempt in {1..30}; do
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          ! kill -0 "$pid" 2>/dev/null || exit 1
+          node -e 'const fs=require("node:fs"), f=process.argv[1], settings=JSON.parse(fs.readFileSync(f));settings.startHidden=true;fs.writeFileSync(f,JSON.stringify(settings))' "$config"
+          open "$app"
+          sleep 8
+          pid=$(pgrep -f "^$bin( |$)")
+          "$RUNNER_TEMP/window" "$pid" hidden
+          open "$app"
+          sleep 3
+          "$RUNNER_TEMP/window" "$pid" visible
+          echo "Hidden start and macOS reopen verified"
+          "$RUNNER_TEMP/window" "$pid" terminate
