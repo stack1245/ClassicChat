@@ -11,6 +11,8 @@ using System.Text;
 using System.Runtime.InteropServices;
 public static class ClassicTrayTest {
     public static IntPtr Main;
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
+    public static bool HasTray() => FindWindow("Shell_TrayWnd", null)!=IntPtr.Zero;
     delegate bool Callback(IntPtr hwnd,IntPtr state);
     [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, Callback fn, IntPtr state);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
@@ -67,6 +69,12 @@ function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
 }
 $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
 [ClassicTrayTest]::Main=$main
+Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($process.SessionId)"
+if (![ClassicTrayTest]::HasTray()) {
+    Write-Output '::warning::Tray interaction not run. This runner has no taskbar.'
+    return
+}
+Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
 $labels = @('Show / Hide ClassicChat','Mini Chat','Always on Top','Classic Mode','Settings…','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
