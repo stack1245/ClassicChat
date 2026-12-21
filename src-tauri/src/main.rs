@@ -171,7 +171,9 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     #[cfg(windows)]
     if label == "mini" {
         let restored = w.inner_size()?;
+        // Keep the accelerator table, but detach the menu bar before showing the window.
         w.set_menu(companion::menu(app)?)?;
+        w.hide_menu()?;
         w.set_size(restored)?;
     }
     configure_bounds(app, &w)?;

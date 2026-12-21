@@ -29,15 +29,12 @@ fn js(window: &Window, script: &str) -> bool {
 fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     let items = mini.menu().unwrap().items().unwrap();
     assert_eq!(items.len(), 2);
-    let mut items = items;
-    let more = items.pop().unwrap();
-    items.extend(more.as_submenu().unwrap().items().unwrap());
-    assert_eq!(items.len(), 3);
-    for id in ["companion-new", "companion-main", capture::ID] {
+    assert!(!mini.is_menu_visible().unwrap());
+    for id in ["companion-new", "companion-main"] {
         assert!(items.iter().any(|item| item.id().as_ref() == id));
     }
     assert!(main.menu().is_none());
-    println!("PASS mini native menu");
+    println!("PASS mini menu bar hidden and both shortcut actions registered");
     let scale = mini.scale_factor().unwrap();
     let inner = mini.inner_size().unwrap();
     let outer = mini.outer_size().unwrap();
@@ -402,6 +399,7 @@ fn exercise(app: &AppHandle) {
     eventually("mini placement restored", || {
         reopened.outer_position().unwrap() == position
     });
+    assert!(!reopened.is_menu_visible().unwrap());
     reopened.close().unwrap();
     local.close().unwrap();
     eventually("independent close", || {

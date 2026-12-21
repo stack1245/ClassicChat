@@ -93,14 +93,7 @@ fn actions(app: &AppHandle) -> tauri::Result<(MenuItem<tauri::Wry>, MenuItem<tau
 #[cfg(windows)]
 pub(super) fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let (new, open) = actions(app)?;
-    // Keep accelerators in a submenu so the menu bar fits at 360 DIP.
-    let actions = tauri::menu::Submenu::with_items(
-        app,
-        "More",
-        true,
-        &[&open, &super::capture::menu_item(app)?],
-    )?;
-    Menu::with_items(app, &[&new, &actions])
+    Menu::with_items(app, &[&new, &open])
 }
 
 pub(super) fn install(app: &AppHandle) -> tauri::Result<()> {
