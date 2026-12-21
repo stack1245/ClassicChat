@@ -1,8 +1,12 @@
-use super::{chat, show, AppHandle, Manager, Menu, MenuItem, Url, HOSTS};
+use super::{chat, show, AppHandle, Manager, Url, HOSTS};
 
 const NEW: &str = "companion-new";
 const OPEN: &str = "companion-main";
+#[cfg(target_os = "macos")]
+use super::{Menu, MenuItem};
+#[cfg(target_os = "macos")]
 const NEW_LABEL: &str = "New Chat";
+#[cfg(target_os = "macos")]
 const OPEN_LABEL: &str = "Open in Main Window";
 
 fn home() -> Url {
@@ -82,7 +86,7 @@ pub(super) fn open_main(app: &AppHandle) -> tauri::Result<()> {
     mini.hide()
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(target_os = "macos")]
 fn actions(app: &AppHandle) -> tauri::Result<(MenuItem<tauri::Wry>, MenuItem<tauri::Wry>)> {
     Ok((
         MenuItem::with_id(app, NEW, NEW_LABEL, true, Some("CmdOrCtrl+Shift+O"))?,
@@ -90,10 +94,111 @@ fn actions(app: &AppHandle) -> tauri::Result<(MenuItem<tauri::Wry>, MenuItem<tau
     ))
 }
 
+#[cfg(all(test, windows))]
+pub(super) static BINDINGS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 #[cfg(windows)]
-pub(super) fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let (new, open) = actions(app)?;
-    Menu::with_items(app, &[&new, &open])
+pub(super) fn dispatch(app: &AppHandle, action: &'static str) {
+    // Browser calls must run outside WebView2's synchronous key callback.
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(mini) = app.get_webview_window("mini") else {
+            return;
+        };
+        if !mini.is_focused().unwrap_or(false) {
+            return;
+        }
+        let result = match action {
+            NEW => new_chat(&app),
+            OPEN => open_main(&app),
+            _ => return,
+        };
+        if let Err(error) = result {
+            eprintln!("Mini Chat: {error}");
+        }
+    });
+}
+
+#[cfg(windows)]
+pub(super) fn shortcut(key: u32, ctrl: bool, shift: bool, extra: bool) -> Option<&'static str> {
+    if !ctrl || !shift || extra {
+        return None;
+    }
+    match key {
+        0x4f => Some(NEW),
+        0x4d => Some(OPEN),
+        _ => None,
+    }
+}
+
+#[cfg(windows)]
+pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
+    use webview2_com::{AcceleratorKeyPressedEventHandler, Microsoft::Web::WebView2::Win32::*};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    };
+    let app = window.app_handle().clone();
+    window.with_webview(move |platform| {
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut key = 0;
+            let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            unsafe {
+                args.KeyEventKind(&mut kind)?;
+                if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+                    return Ok(());
+                }
+                args.VirtualKey(&mut key)?;
+                args.PhysicalKeyStatus(&mut status)?;
+            }
+            let held = |vk: VIRTUAL_KEY| unsafe { GetKeyState(vk.0 as i32) < 0 };
+            let Some(action) = shortcut(
+                key,
+                held(VK_CONTROL),
+                held(VK_SHIFT),
+                held(VK_MENU) || held(VK_LWIN) || held(VK_RWIN),
+            ) else {
+                return Ok(());
+            };
+            unsafe {
+                args.SetHandled(true)?;
+            }
+            if !status.WasKeyDown.as_bool() {
+                dispatch(&app, action);
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        if let Err(error) = unsafe {
+            platform
+                .controller()
+                .add_AcceleratorKeyPressed(&handler, &mut token)
+        } {
+            eprintln!("Mini Chat shortcut registration: {error}");
+        } else {
+            #[cfg(test)]
+            BINDINGS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    })
+}
+
+#[cfg(windows)]
+#[test]
+fn exact_shortcuts() {
+    for key in 0..=255 {
+        for mask in 0..8 {
+            let expected = match (key, mask) {
+                (0x4f, 3) => Some(NEW),
+                (0x4d, 3) => Some(OPEN),
+                _ => None,
+            };
+            assert_eq!(
+                shortcut(key, mask & 1 != 0, mask & 2 != 0, mask & 4 != 0),
+                expected
+            );
+        }
+    }
 }
 
 pub(super) fn install(app: &AppHandle) -> tauri::Result<()> {

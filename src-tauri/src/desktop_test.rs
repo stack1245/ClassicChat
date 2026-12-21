@@ -27,14 +27,8 @@ fn js(window: &Window, script: &str) -> bool {
 }
 
 fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
-    let items = mini.menu().unwrap().items().unwrap();
-    assert_eq!(items.len(), 2);
-    assert!(!mini.is_menu_visible().unwrap());
-    for id in ["companion-new", "companion-main"] {
-        assert!(items.iter().any(|item| item.id().as_ref() == id));
-    }
-    assert!(main.menu().is_none());
-    println!("PASS mini menu bar hidden and both shortcut actions registered");
+    assert!(mini.menu().is_none() && main.menu().is_none());
+    println!("PASS no menu attached to mini or main");
     let scale = mini.scale_factor().unwrap();
     let inner = mini.inner_size().unwrap();
     let outer = mini.outer_size().unwrap();
@@ -58,6 +52,18 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     let hwnd = mini.hwnd().unwrap();
     // The site may append mweb_fallback during initialization.
     let stable_url = |mut url: Url| {
+        // A signed-out session can redirect during handoff. Only recognize
+        // the exact local test marker preserved in the service's next URL.
+        if url.origin().ascii_serialization() == "https://chatgpt.com"
+            && url.path() == "/auth/login"
+            && url.fragment().is_none()
+            && matches!(
+                url.query(),
+                Some("next=%2F%3Fmweb_fallback%3D1%23qa-main" | "next=%2F%23qa-main")
+            )
+        {
+            return Url::parse("https://chatgpt.com/#qa-main").unwrap();
+        }
         if url.query() == Some("mweb_fallback=1") {
             url.set_query(None);
         }
@@ -73,7 +79,13 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
         stable_url(main.url().unwrap()) == stable_url(original.clone())
             && stable_url(mini.url().unwrap()) == stable_url(marked.clone())
     });
-    companion::new_chat(app).unwrap();
+    let bindings = companion::BINDINGS.load(Ordering::SeqCst);
+    assert!(bindings > 0);
+    show(mini).unwrap();
+    eventually("mini focused before shortcut", || {
+        mini.is_focused().unwrap()
+    });
+    companion::dispatch(app, companion::shortcut(0x4f, true, true, false).unwrap());
     eventually("new chat at home", || {
         stable_url(mini.url().unwrap()).as_str() == "https://chatgpt.com/"
             && mini.is_visible().unwrap()
@@ -83,7 +95,9 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     eventually("main minimized before handoff", || {
         main.is_minimized().unwrap()
     });
-    companion::open_main(app).unwrap();
+    show(mini).unwrap();
+    eventually("mini focused before handoff", || mini.is_focused().unwrap());
+    companion::dispatch(app, companion::shortcut(0x4d, true, true, false).unwrap());
     eventually("main restored and mini hidden", || {
         main.is_visible().unwrap() && !main.is_minimized().unwrap() && !mini.is_visible().unwrap()
     });
@@ -399,7 +413,8 @@ fn exercise(app: &AppHandle) {
     eventually("mini placement restored", || {
         reopened.outer_position().unwrap() == position
     });
-    assert!(!reopened.is_menu_visible().unwrap());
+    assert!(reopened.menu().is_none());
+    assert!(companion::BINDINGS.load(Ordering::SeqCst) >= 2);
     reopened.close().unwrap();
     local.close().unwrap();
     eventually("independent close", || {

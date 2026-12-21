@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 미니 창 WebView2 단축키
+
+Windows에서는 메뉴를 연결하지 않고 미니 창의 AcceleratorKeyPressed 처리기로 Ctrl+Shift+O와 Ctrl+Shift+M을 구분합니다. 키를 누르고 있을 때 반복 호출은 무시합니다. Clippy, Rust 15건(키 조합 2,048개 포함), native.ps1 5회가 통과했습니다. 창 재생성 후 처리기 등록, 두 창의 메뉴 부재, 새 대화 및 메인 창 복원 명령을 검사했습니다. 첫 시험에서 로그인 리디렉션이 발생해 지정된 메인 창 시험 주소를 그대로 보존한 경우만 주소 비교에 반영했습니다. 실제 물리 키 입력은 미확인입니다.
+
+x64 릴리스 빌드와 설치·등록·제거, WebView 초안 및 재시작 검사를 통과했습니다. dist/windows-webview-shortcuts/ClassicChat-1.0.0-x64.exe SHA-256은 `a215399e955fb1f4863c5ddfddc7a7e236be1868aa9899b3776cb1d3f74da2f9`입니다.
+
 ## Windows 미니 창 메뉴 막대 제거 및 캡처 미리보기
 
 미니 창의 New Chat / More 줄을 제거했습니다. Windows native.ps1 5회 통과. 최초 표시와 다시 열기에서 메뉴 막대가 숨겨졌고 두 단축키 명령의 등록 및 창 크기 복원을 확인했습니다. 실제 키 입력은 별도 검증 대상입니다. Clippy와 x64 릴리스 빌드, 설치, 해시 대조, 등록, 제거가 통과했습니다.
