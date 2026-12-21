@@ -44,6 +44,23 @@ public static class ClassicTrayTest {
             throw new Exception("Invalid capture window");
         if(!PostMessage(hwnd,0x10,IntPtr.Zero,IntPtr.Zero)) throw new Exception("Preview close failed");
     }
+    [StructLayout(LayoutKind.Sequential)] struct GuiInfo {
+        public int size,flags;
+        public IntPtr active,focus,capture,menu,move,caret;
+        public Rect rect;
+    }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref GuiInfo info);
+    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent,IntPtr child);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+    public static IntPtr FocusedBrowser(IntPtr window) {
+        GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
+        if(!GetGUIThreadInfo(0,ref info) || info.active!=window || IsIconic(window)
+           || !IsWindowVisible(window) || !IsChild(window,info.focus)) return IntPtr.Zero;
+        var name=new StringBuilder(128);
+        GetClassName(info.focus,name,128);
+        return name.ToString().StartsWith("Chrome_") ? info.focus : IntPtr.Zero;
+    }
     public static IntPtr Main;
     [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
@@ -242,10 +259,27 @@ function Invoke-ClassicMenu([int]$Index) {
     Start-Sleep -Milliseconds 600
     Write-Output "Invoked $($labels[$Index])"
 }
+function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
+    Wait-ClassicCondition "$Label browser focused before minimize" {
+        [ClassicTrayTest]::FocusedBrowser($Window) -ne [IntPtr]::Zero
+    }
+    $browser = [ClassicTrayTest]::FocusedBrowser($Window)
+    if (!$browser.ToInt64()) { throw 'Browser lost focus' }
+    $null = [ClassicTrayTest]::ShowWindowAsync($Window,6)
+    Wait-ClassicCondition "$Label minimized" { [ClassicTrayTest]::IsIconic($Window) }
+    $start = @{FilePath=$Owner.Path;PassThru=$true;WindowStyle='Hidden'}
+    if ($Label -eq 'mini') { $start.ArgumentList='--open-companion' }
+    $second=Start-Process @start
+    if (!$second.WaitForExit(15000) -or $second.ExitCode -ne 0) { throw 'Duplicate process failed to exit cleanly' }
+    Wait-ClassicCondition "$Label duplicate restored original window and browser focus" {
+        !$Owner.HasExited -and [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
+    }
+}
 if (!$process.CloseMainWindow()) { throw 'Initial close failed' }
 Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
 Invoke-ClassicMenu 2
 Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
+Test-ClassicRecall $main 'main'
 Invoke-ClassicMenu 3
 Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 $mini = Find-ClassicWindow 'mini'
@@ -254,6 +288,7 @@ Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::
 [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
+Test-ClassicRecall $mini 'mini'
 Write-Output 'PASS companion has no native menu bar'
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
