@@ -1,13 +1,17 @@
-name: Windows x64 upgrade
+name: Windows upgrade and reinstall
 on:
   workflow_dispatch:
     inputs:
+      arm64_reinstall:
+        description: Reinstall ARM64 instead of upgrading x64 from 0.1.0
+        type: boolean
+        default: false
       run_id:
-        description: Successful Windows x64 build run on main
+        description: Successful Windows build run on main
         required: true
         type: string
       sha256:
-        description: SHA256 of the x64 installer
+        description: SHA256 of the candidate installer
         required: true
         type: string
 permissions:
@@ -15,7 +19,7 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.arm64_reinstall && 'windows-11-arm' || 'windows-latest' }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -27,32 +31,36 @@ jobs:
           RUN_ID: ${{ inputs.run_id }}
           PACKAGE_SHA: ${{ inputs.sha256 }}
           GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ inputs.arm64_reinstall && 'arm64.yml' || 'windows-check.yml' }}
         run: |
           if ($env:RUN_ID -notmatch '^[0-9]+$' -or $env:PACKAGE_SHA -notmatch '^[0-9a-f]{64}$') { throw 'Invalid build inputs' }
           $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID"
           $run = Invoke-RestMethod $url -Headers @{Authorization="Bearer $env:GH_TOKEN"}
-          if ($run.path -ne '.github/workflows/windows-check.yml' -or $run.event -ne 'workflow_dispatch' -or
+          if ($run.path -ne ".github/workflows/$env:EXPECTED" -or $run.event -ne 'workflow_dispatch' -or
               $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
-              $run.conclusion -ne 'success') { throw 'Expected successful x64 build from main' }
+              $run.conclusion -ne 'success') { throw 'Expected successful matching build from main' }
           Write-Output "Testing build $($run.id) at $($run.head_sha)"
       - uses: actions/download-artifact@v4
         with:
-          name: ClassicChat-installer-x64
+          name: ${{ inputs.arm64_reinstall && 'ClassicChat-arm64' || 'ClassicChat-installer-x64' }}
           path: dist
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.arm64_reinstall }}
         with:
           name: ClassicChat-tray-x64
           path: src-tauri/target/release
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - name: Fetch the published x64 baseline
+        if: ${{ !inputs.arm64_reinstall }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v0.1.0 --pattern ClassicChat-0.1.0-x64.exe --dir dist
-      - name: Upgrade with saved settings and bounds
+      - name: Verify saved settings and bounds
         shell: pwsh
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
-        run: ./tests/local-upgrade.ps1 -CandidateSHA256 $env:PACKAGE_SHA -TestProfile
+          REINSTALL: ${{ inputs.arm64_reinstall }}
+        run: ./tests/local-upgrade.ps1 -CandidateSHA256 $env:PACKAGE_SHA -TestProfile -Arm64Reinstall:($env:REINSTALL -eq 'true')

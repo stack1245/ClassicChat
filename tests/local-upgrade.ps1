@@ -1,11 +1,20 @@
-# Test local x64 packages only. The original 0.1.0 installer has a fixed AppId.
+# The original 0.1.0 installer has a fixed AppId and only shipped for x64 on Windows.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$CandidateSHA256,[switch]$TestProfile)
+param([Parameter(Mandatory)][string]$CandidateSHA256,[switch]$TestProfile,[switch]$Arm64Reinstall)
 $ErrorActionPreference = 'Stop'
-$old = Get-Item "$PSScriptRoot/../dist/ClassicChat-0.1.0-x64.exe"
-$new = Get-Item "$PSScriptRoot/../dist/ClassicChat-1.0.0-x64.exe"
-if ((Get-FileHash $old).Hash -ne '02785D1719F5A660492637A53155DC225E88BDFD5F36162F5C0E95DE1D00E633' -or
-    (Get-FileHash $new).Hash -ne $CandidateSHA256) { throw 'Unexpected installer digest' }
+if ($Arm64Reinstall) {
+    if (!$TestProfile -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Expected ARM64 test host' }
+    $new = Get-Item "$PSScriptRoot/../dist/ClassicChat-1.0.0-arm64.exe"
+    $old = $new
+    $baseline = '1.0.0'
+} else {
+    $old = Get-Item "$PSScriptRoot/../dist/ClassicChat-0.1.0-x64.exe"
+    $new = Get-Item "$PSScriptRoot/../dist/ClassicChat-1.0.0-x64.exe"
+    $baseline = '0.1.0'
+    if ((Get-FileHash $old).Hash -ne '02785D1719F5A660492637A53155DC225E88BDFD5F36162F5C0E95DE1D00E633') { throw 'Unexpected baseline' }
+}
+if ((Get-FileHash $new).Hash -ne $CandidateSHA256) { throw 'Unexpected installer digest' }
+Write-Output "Testing $baseline to 1.0.0 candidate $CandidateSHA256"
 $dir = Join-Path ([IO.Path]::GetTempPath()) ('ClassicChatUpgrade-' + [guid]::NewGuid().ToString('N'))
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.stack1245.classicchat_is1'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ClassicChat.lnk'
@@ -38,7 +47,7 @@ $exe = Join-Path $dir 'classicchat.exe'
 $uninstaller = Join-Path $dir 'unins000.exe'
 try {
     Invoke-TestPackage $old.FullName "/DIR=`"$dir`""
-    if ((Confirm-UpgradePath) -ne '0.1.0' -or !(Test-Path $shortcut)) { throw 'Original install failed' }
+    if ((Confirm-UpgradePath) -ne $baseline -or !(Test-Path $shortcut)) { throw 'Original install failed' }
     $original = (Get-FileHash $exe).Hash
     Write-Output 'PASS original package and Start menu shortcut'
     if ($TestProfile) {
@@ -57,7 +66,9 @@ try {
     Invoke-TestPackage $new.FullName '/TASKS="!desktopicon"'
     if ((Confirm-UpgradePath) -ne '1.0.0') { throw 'Upgrade registration failed' }
     $hash = (Get-FileHash $exe).Hash
-    if ($hash -eq $original -or $hash -ne (Get-FileHash "$PSScriptRoot/../src-tauri/target/release/classicchat.exe").Hash) { throw 'Unexpected installed binary' }
+    if ($Arm64Reinstall) {
+        if ($hash -ne $original) { throw 'Reinstall changed the ARM64 binary' }
+    } elseif ($hash -eq $original -or $hash -ne (Get-FileHash "$PSScriptRoot/../src-tauri/target/release/classicchat.exe").Hash) { throw 'Unexpected installed binary' }
     if (!(Test-Path $shortcut) -or (Test-Path $desktop) -or (Test-Path $startup)) { throw 'Unexpected shortcuts' }
     $shell = New-Object -ComObject Shell.Application
     $link = $shell.NameSpace((Split-Path $shortcut)).ParseName((Split-Path $shortcut -Leaf))
@@ -65,7 +76,7 @@ try {
         throw 'Start menu shortcut has the wrong taskbar identity'
     }
     Write-Output 'PASS Start menu AppUserModelID'
-    Write-Output 'PASS in-place upgrade, registration, shortcuts and installed binary'
+    Write-Output "PASS $baseline to 1.0.0 registration, shortcuts and installed binary"
     if ($TestProfile) {
         if ((Get-FileHash $bounds).Hash -ne $oldBounds -or (Get-FileHash $settings).Hash -ne $before) {
             throw 'Installation changed the legacy profile'
@@ -95,7 +106,7 @@ public static class UpgradeWindow {
                 if ([UpgradeWindow]::Restored($app.MainWindowHandle)) { break }
             }
             if ($i -eq 80) { throw 'Upgraded app did not restore location, size and always-on-top' }
-            Write-Output 'PASS upgraded app restored main position, client size and always-on-top'
+            Write-Output 'PASS candidate restored main position, client size and always-on-top'
             $quit = Start-Process $exe -ArgumentList '--quit' -WindowStyle Hidden -PassThru
             if (!$quit.WaitForExit(15000) -or $quit.ExitCode -or !$app.WaitForExit(15000) -or $app.ExitCode) {
                 throw 'Upgraded app did not exit cleanly'
