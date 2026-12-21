@@ -6,6 +6,49 @@ use std::{
     time::{Duration, Instant},
 };
 
+// Use OS input only on the dedicated hosted runner with our own foreground WebView.
+fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
+    use windows::Win32::UI::{
+        Input::KeyboardAndMouse::*, WindowsAndMessaging::GetForegroundWindow,
+    };
+    if std::env::var("RUNNER_ENVIRONMENT").as_deref() != Ok("github-hosted")
+        || std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true")
+        || std::env::var_os("CLASSICCHAT_TEST_ID").is_none()
+    {
+        return false;
+    }
+    show(window).unwrap();
+    eventually("shortcut target has keyboard focus", || {
+        window.is_focused().unwrap() && js(window, "document.hasFocus()")
+    });
+    let input: Vec<_> = keys
+        .iter()
+        .chain(keys.iter().rev())
+        .enumerate()
+        .map(|(i, &key)| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(key),
+                    dwFlags: if i < keys.len() {
+                        KEYBD_EVENT_FLAGS(0)
+                    } else {
+                        KEYEVENTF_KEYUP
+                    },
+                    ..Default::default()
+                },
+            },
+        })
+        .collect();
+    assert_eq!(unsafe { GetForegroundWindow() }.0, window.hwnd().unwrap().0);
+    assert_eq!(
+        unsafe { SendInput(&input, std::mem::size_of::<INPUT>() as i32) },
+        input.len() as u32
+    );
+    println!("Sent Windows keys {keys:x?} to {}", window.label());
+    true
+}
+
 fn eventually(name: &str, mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(20);
     while !condition() {
@@ -243,7 +286,15 @@ fn capture_round_trip(app: &AppHandle, main: &Window) {
         return true;
     })()"#
     ));
-    capture::start(app);
+    if hosted_keys(main, &[0x11, 0x10, 0x53]) {
+        eventually("Ctrl+Shift+S opens main picker", || {
+            app.webview_windows()
+                .keys()
+                .any(|k| k.starts_with("selection-main-"))
+        });
+    } else {
+        capture::start(app);
+    }
     let picker = app
         .webview_windows()
         .into_values()
@@ -575,7 +626,9 @@ fn exercise(app: &AppHandle) {
                 && !chat.is_minimized().unwrap()
                 && capture::target(app, true).is_some_and(|w| w.label() == chat.label())
         });
-        show(&local).unwrap();
+        if !hosted_keys(chat, &[0x11, 0xbc]) {
+            show(&local).unwrap();
+        }
         eventually("selection retained after losing focus", || {
             local.is_focused().unwrap()
                 && capture::target(app, true).is_some_and(|w| w.label() == chat.label())
