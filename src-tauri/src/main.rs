@@ -378,6 +378,18 @@ fn task(args: &[String]) -> Option<&str> {
     }
 }
 fn main() {
+    // WebView2 creation can pump messages. Return from WM_HOTKEY before
+    // building a companion, and serialize presses even during a cold start.
+    #[cfg(windows)]
+    let (launch, requests) = std::sync::mpsc::channel::<AppHandle>();
+    #[cfg(windows)]
+    std::thread::spawn(move || {
+        for app in requests {
+            if let Err(error) = toggle(&app, &snapshot(&app).launcher_target) {
+                eprintln!("Launcher: {error}");
+            }
+        }
+    });
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
             #[cfg(windows)]
@@ -418,7 +430,7 @@ fn main() {
         )
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _, event| {
+                .with_handler(move |app, _, event| {
                     // Windows registers MOD_NOREPEAT. Its polled release can arrive
                     // after another distinct press, so never gate WM_HOTKEY on it.
                     #[cfg(windows)]
@@ -431,6 +443,9 @@ fn main() {
                         !DOWN.swap(true, Ordering::Relaxed)
                     };
                     if trigger {
+                        #[cfg(windows)]
+                        let _ = launch.send(app.clone());
+                        #[cfg(not(windows))]
                         let _ = toggle(app, &snapshot(app).launcher_target);
                     }
                 })

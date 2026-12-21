@@ -376,6 +376,9 @@ try {
 } catch {
     $keyboardFailure = $_
     [ClassicTrayTest]::ReportFocus($main)
+    $process.Refresh()
+    $prefs = Get-Content -LiteralPath $config -Raw | ConvertFrom-Json
+    Write-Output "Launcher target=$($prefs.launcherTarget) enabled=$($prefs.shortcutEnabled) responding=$($process.Responding)"
     Write-Warning "Keyboard check failed: $_"
 }
 Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($process.SessionId)"
