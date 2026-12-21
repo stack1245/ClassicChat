@@ -12,7 +12,9 @@ mod offline;
 mod offline;
 mod prefs;
 use prefs::{change, snapshot, Model};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+#[cfg(any(not(windows), test))]
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -46,6 +48,7 @@ const HOSTS: &[&str] = &[
     "login.microsoft.com",
 ];
 static NEXT: AtomicUsize = AtomicUsize::new(1);
+#[cfg(not(windows))]
 static DOWN: AtomicBool = AtomicBool::new(false);
 fn flags() -> StateFlags {
     StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
@@ -416,9 +419,18 @@ fn main() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, event| {
-                    if event.state == ShortcutState::Released {
+                    // Windows registers MOD_NOREPEAT. Its polled release can arrive
+                    // after another distinct press, so never gate WM_HOTKEY on it.
+                    #[cfg(windows)]
+                    let trigger = event.state == ShortcutState::Pressed;
+                    #[cfg(not(windows))]
+                    let trigger = if event.state == ShortcutState::Released {
                         DOWN.store(false, Ordering::Relaxed);
-                    } else if !DOWN.swap(true, Ordering::Relaxed) {
+                        false
+                    } else {
+                        !DOWN.swap(true, Ordering::Relaxed)
+                    };
+                    if trigger {
                         let _ = toggle(app, &snapshot(app).launcher_target);
                     }
                 })

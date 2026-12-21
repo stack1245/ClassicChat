@@ -196,6 +196,7 @@ pub fn change(app: &AppHandle, patch: Value) -> Result<State, String> {
         |p| write_settings(&path, p).map_err(|e| e.to_string()),
     )?;
     if desired != previous {
+        #[cfg(not(windows))]
         DOWN.store(false, Ordering::Relaxed);
     }
     *app.state::<Model>().0.lock().unwrap() = next.clone();
