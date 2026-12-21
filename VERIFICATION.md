@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows WebView2 저장소와 로그아웃 창 처리 (72d83d9)
+
+[Windows 통합 시험 6회 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50860066264)이 통과했다. 격리된 프로필에서 메인창이 chatgpt.com의 localStorage와 IndexedDB에 시험용 값을 기록했다. 미니창에서 같은 값을 확인했고 프로세스를 다시 시작한 뒤 두 창에서 재확인했다. auth.openai.com 팝업을 chatgpt.com으로 직접 이동한 후 같은 출처에서 두 값을 읽었다. 로그아웃 명령은 숨긴 메인창을 복원하고 미니창과 팝업을 닫았다.
+
+쿠키나 토큰을 읽지 않았다. 실제 계정 로그인, 인증 공급자의 리디렉션, 로그인 상태 유지와 서버 세션 종료는 별도 확인 대상이다.
+
 ## Windows 단축키 입력 (890107b)
 
 [Windows 네이티브 통합 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50857604535)에서 전용 GitHub 호스트의 시험 창과 WebView 포커스를 확인한 뒤 Windows SendInput으로 다섯 번 입력했다. 메인창의 Ctrl+Shift+S로 캡처 선택창이 열렸다. 메인창과 미니창의 Ctrl+,로 기존 설정 창이 포커스를 받고 캡처 대상이 유지됐다. 미니창의 Ctrl+Shift+O로 홈 화면을 열었고 Ctrl+Shift+M으로 최소화된 메인창을 복원하고 미니창을 숨겼다. 로컬에서는 직접 함수 호출을 유지한다. 물리 키보드, 실제 계정의 대화 전환과 원본 앱의 키 배치 비교는 이 시험에 포함되지 않는다.
