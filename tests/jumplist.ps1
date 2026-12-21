@@ -56,13 +56,31 @@ function Invoke-JumpTask([int]$Index) {
             # masks from the 100% hosted desktop before clicking any row.
             $expected = @('FUPIf8t7MG+Z6fs7f2mKhO2xE46iWTIwstmaOFtyJlE=','EL2DKZW4T3aPpI5r/i8tGZ4g99F8Lwfsnbjo2ayWHzs=','Esni1ssDvBpFQ05Jeq7vqJiW5TTrC3gF/nnMLkIPwqY=')
             $match = $true
+            if ($dark) { $profiles = Get-Content "$PSScriptRoot/jumplist-dark-columns.txt" }
             for ($row=0;$row -lt 3;$row++) {
                 $y = 176+32*$row
+                if ($dark) {
+                    # Compare the vertical ink count in each column. The selected
+                    # background changes antialiasing along a few glyph edges.
+                    $reference = [Convert]::FromBase64String($profiles[$row])
+                    $difference = 0
+                    $ink = 0
+                    foreach ($u in 135..310) {
+                        $count = 0
+                        foreach ($v in ($y-9)..($y+9)) {
+                            if ($image.GetPixel($u,$v).G -gt 135) { $count++ }
+                        }
+                        $difference += [Math]::Abs($count - $reference[$u-135])
+                        $ink += $reference[$u-135]
+                    }
+                    Write-Host "Dark row $row deviation $difference/$ink"
+                    if (!$ink -or $difference -gt 0.10*$ink) { $match = $false }
+                    continue
+                }
                 $mask = [Text.StringBuilder]::new()
                 foreach ($v in ($y-9)..($y+9)) {
                     foreach ($u in 135..310) {
-                        $green = $image.GetPixel($u,$v).G
-                        [void]$mask.Append([int]$(if ($dark) { $green -gt 135 } else { $green -lt 155 }))
+                        [void]$mask.Append([int]($image.GetPixel($u,$v).G -lt 155))
                     }
                 }
                 $hash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($mask.ToString())))
