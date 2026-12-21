@@ -234,13 +234,6 @@ function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
 }
 $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
 [ClassicTrayTest]::Main=$main
-Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($process.SessionId)"
-if (![ClassicTrayTest]::HasTray()) {
-    throw 'Tray interaction unavailable on a runner without a taskbar.'
-}
-Start-Sleep 3
-$tray = Find-ClassicWindow 'tray_icon_app'
-[ClassicTrayTest]::Probe($tray)
 $labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Log out','Quit')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
@@ -311,18 +304,12 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
         !$Owner.HasExited -and [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
     }
 }
-if (!$process.CloseMainWindow()) { throw 'Initial close failed' }
-Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
-Invoke-ClassicMenu 2
-Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
+# Verify keyboard and window behavior independently of Explorer's notification area.
+Start-Sleep 3
 Test-ClassicRecall $main 'main'
-Invoke-ClassicMenu 3
-Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+[ClassicTrayTest]::Launcher($main)
+Wait-ClassicCondition 'Alt+Space creates companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 $mini = Find-ClassicWindow 'mini'
-[ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
-Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::IsWindowVisible($main) }
-[ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
-Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
 Test-ClassicRecall $mini 'mini'
 [ClassicTrayTest]::Launcher($mini)
@@ -375,6 +362,26 @@ try {
 } finally {
     $form.Dispose()
 }
+Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($process.SessionId)"
+if (![ClassicTrayTest]::HasTray()) {
+    throw 'Tray interaction unavailable on a runner without a taskbar.'
+}
+Start-Sleep 3
+$tray = Find-ClassicWindow 'tray_icon_app'
+[ClassicTrayTest]::Probe($tray)
+if (!$process.CloseMainWindow()) { throw 'Initial close failed' }
+Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
+Invoke-ClassicMenu 2
+Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
+Test-ClassicRecall $main 'main'
+Invoke-ClassicMenu 3
+Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+$mini = Find-ClassicWindow 'mini'
+[ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
+Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::IsWindowVisible($main) }
+[ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
+Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
+Test-ClassicRecall $mini 'mini'
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
