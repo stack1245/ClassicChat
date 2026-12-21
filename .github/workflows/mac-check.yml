@@ -119,6 +119,17 @@ jobs:
             ! pgrep -f "^$bin( |$)" || exit 1
           }
           stop_app
+          state="$(dirname "$config")/.window-state.json"
+          node - "$state" "$RUNNER_TEMP/initial.frame" <<'JS'
+          const fs = require('node:fs');
+          const [file, frame] = process.argv.slice(2);
+          const state = JSON.parse(fs.readFileSync(file));
+          const [[,,width]] = JSON.parse(fs.readFileSync(frame));
+          const scale = state.main.width / width;
+          if (![1,2].includes(scale)) throw Error("Unexpected scale");
+          Object.assign(state.main, {x: 78*scale, y: 94*scale, width: 752*scale, height: 484*scale});
+          fs.writeFileSync(file, JSON.stringify(state));
+          JS
           node -e 'const fs=require("node:fs"), f=process.argv[1], settings=JSON.parse(fs.readFileSync(f));settings.startHidden=true;fs.writeFileSync(f,JSON.stringify(settings))' "$config"
           open "$app"
           sleep 8
@@ -126,7 +137,8 @@ jobs:
           "$RUNNER_TEMP/window" "$pid" hidden
           open "$app"
           sleep 3
-          "$RUNNER_TEMP/window" "$pid" visible
+          "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/custom.frame"
+          node -e 'const [[x,y,w,h]]=JSON.parse(process.argv[1]); if(x!==78||y!==94||w!==752||h!==484) throw Error("Custom frame was not restored")' "$(cat "$RUNNER_TEMP/custom.frame")"
           echo "Hidden start and macOS reopen verified"
           stop_app
           uninstall() {
@@ -152,7 +164,7 @@ jobs:
           open "$app"
           sleep 3
           "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/reinstalled.frame"
-          diff -u "$RUNNER_TEMP/initial.frame" "$RUNNER_TEMP/reinstalled.frame"
+          diff -u "$RUNNER_TEMP/custom.frame" "$RUNNER_TEMP/reinstalled.frame"
           stop_app
           uninstall
           echo "PASS bundle removal, reinstall, hidden launch, exact main frame and settings retention"
