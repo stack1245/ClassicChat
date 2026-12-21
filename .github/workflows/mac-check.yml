@@ -135,14 +135,34 @@ jobs:
           if CommandLine.arguments[2] == "terminate" {
               exit(app.terminate() ? 0 : 1)
           }
-          let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as! [[String:Any]]
-          let frames = rows.compactMap { row -> [Double]? in
+          func snapshot() -> [[Double]] {
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as! [[String:Any]]
+            return rows.compactMap { row -> [Double]? in
               guard row[kCGWindowOwnerPID as String] as? Int32 == pid,
                     let rect = row[kCGWindowBounds as String] as? [String:Double],
                     let x = rect["X"], let y = rect["Y"],
                     let w = rect["Width"], let h = rect["Height"],
                     w >= 320 && h >= 320 else { return nil }
               return [x,y,w,h]
+            }
+          }
+          let frames = snapshot()
+          if CommandLine.arguments[2] == "repeat" {
+              guard app.bundleIdentifier == "io.github.stack1245.classicchat", frames.count == 1 else { exit(1) }
+              for index in 1...10 {
+                  press(0)
+                  usleep(350_000)
+                  let observed = snapshot()
+                  print("Rapid toggle \(index) \(observed)")
+                  guard observed.contains(frames[0]), observed.count == 1 + index % 2 else { exit(1) }
+                  if index % 2 == 1 {
+                      guard observed.contains(where: { $0[2] == 440 && $0[3] == 572 }) else { exit(1) }
+                  }
+              }
+              usleep(400_000)
+              guard snapshot() == frames else { exit(1) }
+              print("PASS ten rapid toggles")
+              exit(0)
           }
           print(frames)
           if CommandLine.arguments[2] == "companion" {
@@ -183,6 +203,7 @@ jobs:
               done
               echo "PASS Option+Space hold=$hold"
             done
+            "$probe" "$pid" repeat
           }
           check_toggle "$RUNNER_TEMP/initial.frame"
           stop_app() {
