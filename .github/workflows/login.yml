@@ -15,6 +15,11 @@ permissions:
   contents: read
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [Google, Apple]
+        window: [main, mini]
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
@@ -43,5 +48,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify signed-out entry without submitting credentials
         env:
+          LOGIN_PROVIDER: ${{ matrix.provider }}
+          LOGIN_WINDOW: ${{ matrix.window }}
           PACKAGE_SHA: ${{ inputs.sha256 }}
         run: ./tests/installer.ps1 -LoginEntry -PackageHash $env:PACKAGE_SHA

@@ -5,6 +5,34 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
     throw 'Requires a fresh hosted Windows desktop'
 }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+function Test-ProviderEntry($button, [string]$provider) {
+    $windowFilter = [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$Owner.Id)
+    $documents = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Document)
+    $edits = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
+    $button.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    Write-Host "Invoked provider $provider"
+    $seen = $false
+    for ($step=0;$step -lt 45;$step++) {
+        Start-Sleep -Milliseconds 600
+        try {
+            foreach ($hostWindow in [AutomationElement]::RootElement.FindAll([TreeScope]::Children,$windowFilter)) {
+                if ($hostWindow.Current.IsOffscreen) { continue }
+                foreach ($doc in $hostWindow.FindAll([TreeScope]::Descendants,$documents)) {
+                    if ($doc.Current.IsOffscreen -or $doc.Current.Name -notmatch $provider) { continue }
+                    $seen = $true
+                    foreach ($box in $doc.FindAll([TreeScope]::Descendants,$edits)) {
+                        if (!$box.Current.IsOffscreen -and $box.Current.IsEnabled -and
+                            $box.Current.Name -match 'email|phone|Apple ID|Apple Account') {
+                            Write-Host "PASS $provider sign-in document and visible account input in ClassicChat"
+                            return
+                        }
+                    }
+                }
+            }
+        } catch [ElementNotAvailableException] { continue }
+    }
+    throw "Provider $provider document seen=$seen, account input unconfirmed"
+}
 function Test-LoginEntry($window, $label) {
     $root = [AutomationElement]::FromHandle($window)
     $controls = [OrCondition]::new(
@@ -32,6 +60,12 @@ function Test-LoginEntry($window, $label) {
                     }
                 }
                 Write-Host "PASS $label email entry and provider controls $($providers -join ', ')"
+                if ($env:LOGIN_WINDOW -eq $label) {
+                    if ($env:LOGIN_PROVIDER -notin 'Google','Apple') { throw 'Unknown provider' }
+                    $choice = @($visible | Where-Object { $_.Current.Name -eq "Continue with $env:LOGIN_PROVIDER" })
+                    if ($choice.Count -ne 1) { throw 'Expected one provider button' }
+                    Test-ProviderEntry $choice[0] $env:LOGIN_PROVIDER
+                }
                 return
             }
             if (!$clicked) {
@@ -48,6 +82,7 @@ function Test-LoginEntry($window, $label) {
     throw "No verified login form in $label"
 }
 Test-LoginEntry $Owner.MainWindowHandle 'main'
+if ($env:LOGIN_WINDOW -eq 'main') { return }
 $launcher = Start-Process -FilePath $Owner.Path -ArgumentList '--open-companion' -WindowStyle Hidden -PassThru
 if (!$launcher.WaitForExit(10000) -or $launcher.ExitCode -ne 0) { throw 'Companion command failed' }
 $miniWindow = [AndCondition]::new(
