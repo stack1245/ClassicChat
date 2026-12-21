@@ -29,10 +29,20 @@ function Invoke-JumpTask([int]$Index) {
     foreach ($button in $buttons) { Write-Host "Candidate $($button.Current.Name) $($button.Current.ClassName)" }
     if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
     Invoke-JumpClick $buttons[0] -Right
-    Start-Sleep -Milliseconds 900
+    Start-Sleep -Seconds 3
     $condition = [PropertyCondition]::new([AutomationElement]::NameProperty,$tasks[0])
     $first = [AutomationElement]::RootElement.FindFirst([TreeScope]::Descendants,$condition)
-    if (!$first) { throw 'No companion task in shell menu' }
+    if (!$first) {
+        foreach ($window in [AutomationElement]::RootElement.FindAll([TreeScope]::Children,[Condition]::TrueCondition)) {
+            Write-Host "Shell root $($window.Current.ClassName) $($window.Current.Name)"
+            if ($window.Current.ClassName -match 'CoreWindow|Xaml|Jump|Popup|#32768' -or $window.Current.Name -match 'Jump|ClassicChat') {
+                foreach ($node in $window.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition) | Select-Object -First 30) {
+                    Write-Host "Shell node $($node.Current.ClassName) $($node.Current.Name)"
+                }
+            }
+        }
+        throw 'No companion task in shell menu'
+    }
     $parent = $first
     for ($i=0;$i -lt 6;$i++) {
         $parent = [TreeWalker]::ControlViewWalker.GetParent($parent)
