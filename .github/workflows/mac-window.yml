@@ -15,6 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Compile isolated native window test
+        id: compile
         run: cargo rustc --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --bin classicchat -- --cfg mac_window_test
       - name: Test first launch and restart
         timeout-minutes: 3
@@ -36,8 +37,16 @@ jobs:
           fs.writeFileSync(file, JSON.stringify(data));
           JS
           WINDOW_PASS=offscreen src-tauri/target/debug/classicchat
+      - name: Verify settings IPC and shortcut changes across restart
+        if: "!cancelled() && steps.compile.outcome == 'success'"
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          for pass in configure configured; do
+            WINDOW_RUN=5 WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
+          done
       - name: Verify WKWebView persistence, popup return and logout
-        if: success() || failure()
+        if: "!cancelled() && steps.compile.outcome == 'success'"
         timeout-minutes: 3
         run: |
           set -euo pipefail

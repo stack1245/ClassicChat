@@ -183,8 +183,99 @@ fn check_storage(app: &AppHandle, write: bool) {
     assert!(auth_denied && return_denied, "Missing popup denial");
 }
 
+fn check_settings(app: &AppHandle, restart: bool) {
+    let main = app.get_webview_window("main").unwrap();
+    assert_eq!(main.is_visible().unwrap(), !restart);
+    settings(app).unwrap();
+    let panel = app.get_webview_window("settings").unwrap();
+    wait("local settings loaded", || {
+        js(&panel,
+        "document.getElementById('controls')?.disabled===false && document.getElementById('startupApps').hidden")
+    });
+    let shortcuts = app.global_shortcut();
+    if !restart {
+        assert!(js(
+            &panel,
+            "document.getElementById('shortcut').value==='Option+Space'"
+        ));
+        let occupied = "Ctrl+Alt+Shift+F10";
+        shortcuts.register(occupied).unwrap();
+        let before =
+            std::fs::read(app.path().app_data_dir().unwrap().join("settings.json")).unwrap();
+        assert!(js(
+            &panel,
+            r#"(()=>{
+            const input=document.getElementById('shortcut');
+            input.value='Control+Option+Shift+F10';
+            input.dispatchEvent(new Event('input'));
+            document.getElementById('apply').click();
+            return true;
+        })()"#
+        ));
+        wait("shortcut conflict preserves active Option+Space", || {
+            js(&panel,
+            "document.getElementById('shortcut').getAttribute('aria-invalid')==='true' && document.getElementById('status').textContent==='Active shortcut: Option+Space'")
+        });
+        assert!(shortcuts.is_registered("Alt+Space"));
+        assert_eq!(
+            before,
+            std::fs::read(app.path().app_data_dir().unwrap().join("settings.json")).unwrap()
+        );
+        shortcuts.unregister(occupied).unwrap();
+        assert!(js(
+            &panel,
+            r#"(()=>{
+            const id=s=>document.getElementById(s);
+            id('record').click();
+            id('record').dispatchEvent(new KeyboardEvent('keydown',{
+                code:'KeyJ',key:'j',altKey:true,metaKey:true,cancelable:true,bubbles:true
+            }));
+            if(id('shortcut').value!=='Option+Command+J') return false;
+            id('apply').click();
+            id('launcherTarget').value='main';
+            id('launcherTarget').dispatchEvent(new Event('change'));
+            for(const name of ['classicMode','alwaysOnTop','startHidden']) id(name).click();
+            return true;
+        })()"#
+        ));
+    }
+    wait(
+        "saved shortcut, target and switches agree with native state",
+        || {
+            let p = snapshot(app);
+            p.start_hidden
+                && p.always_on_top
+                && p.classic_mode
+                && p.launcher_target == "main"
+                && main.is_always_on_top().unwrap()
+                && app.state::<Checks>().top.is_checked().unwrap()
+                && app.state::<Checks>().classic.is_checked().unwrap()
+                && shortcuts.is_registered("Alt+Super+J")
+                && !shortcuts.is_registered("Alt+Space")
+                && js(
+                    &panel,
+                    r#"(()=>{
+                const id=s=>document.getElementById(s);
+                return id('status').textContent==='Active shortcut: Option+Command+J'
+                    && id('shortcut').value==='Option+Command+J' && id('launcherTarget').value==='main'
+                    && ['classicMode','alwaysOnTop','startHidden'].every(name=>id(name).checked)
+                    && !id('error').textContent;
+            })()"#,
+                )
+        },
+    );
+    if restart {
+        toggle(app, &snapshot(app).launcher_target).unwrap();
+        wait("saved target restores main only", || {
+            main.is_visible().unwrap() && app.get_webview_window("mini").is_none()
+        });
+    }
+}
+
 fn check(app: &AppHandle) {
     match std::env::var("WINDOW_PASS").unwrap().as_str() {
+        "configure" => return check_settings(app, false),
+        "configured" => return check_settings(app, true),
         "seed" => return check_storage(app, true),
         "read" => return check_storage(app, false),
         _ => {}
