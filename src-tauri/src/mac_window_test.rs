@@ -7,6 +7,8 @@ pub fn isolated(mut context: tauri::Context<tauri::Wry>) -> tauri::Context<tauri
         Ok("github-hosted")
     );
     context.config_mut().identifier.push_str(".windowqa");
+    let run = std::env::var("WINDOW_RUN").unwrap().parse::<u32>().unwrap();
+    context.config_mut().identifier.push_str(&run.to_string());
     context
 }
 

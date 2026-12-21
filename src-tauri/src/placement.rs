@@ -96,6 +96,16 @@ pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
     if initial || moved || plan.size != requested {
         w.set_size(client(plan.size))?;
     }
+    // AppKit may constrain the origin while applying frame size limits.
+    // Re-anchor only on first placement or a display change, never on recall.
+    #[cfg(target_os = "macos")]
+    if initial || moved {
+        let area = m.work_area();
+        let target = position(area.position, area.size, &plan, scale);
+        if w.outer_position()? != target {
+            w.set_position(target)?;
+        }
+    }
     Ok(())
 }
 

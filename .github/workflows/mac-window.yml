@@ -20,10 +20,13 @@ jobs:
         timeout-minutes: 3
         run: |
           set -euo pipefail
-          for pass in first restart; do
-            WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
+          for run in 1 2 3; do
+            export WINDOW_RUN="$run"
+            for pass in first restart; do
+              WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
+            done
           done
-          state="$HOME/Library/Application Support/io.github.stack1245.classicchat.windowqa/.window-state.json"
+          state="$HOME/Library/Application Support/io.github.stack1245.classicchat.windowqa$WINDOW_RUN/.window-state.json"
           node - "$state" <<'JS'
           const fs = require('node:fs'), file = process.argv[2];
           const data = JSON.parse(fs.readFileSync(file, 'utf8'));
