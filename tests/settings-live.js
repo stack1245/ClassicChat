@@ -10,7 +10,17 @@ async function run() {
   assert.match(id, /^[0-9a-f]{32}$/);
   const folder = path.join(process.env.LOCALAPPDATA, "io.github.stack1245.classicchat.qa"+id);
   assert.equal(process.env.WEBVIEW2_USER_DATA_FOLDER, folder);
-  const port = Number(fs.readFileSync(path.join(folder,"EBWebView","DevToolsActivePort"),"utf8").split("\n")[0]);
+  const marker = path.join(folder,"EBWebView","DevToolsActivePort");
+  let port;
+  for (let n=0; n<50; n++) {
+    try {
+      port = Number(fs.readFileSync(marker,"utf8").split("\n")[0]);
+      if (port > 0) break;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await delay(200);
+  }
   assert(Number.isInteger(port) && port>0 && port<=65535);
   const pages = await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
   const local = pages.filter(page=>/^https?:\/\/tauri\.localhost\/settings\.html$/.test(page.url));
