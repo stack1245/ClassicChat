@@ -313,6 +313,29 @@ fn network_failure(app: &AppHandle) {
     eventually("retry leaves local recovery screen", || {
         view.url().unwrap().host_str() == Some(HOSTS[0])
     });
+    let failed = "https://chatgpt.com/c/qa-123/?temporary=1#pos"
+        .parse()
+        .unwrap();
+    view.navigate(retry::page(&failed).parse().unwrap())
+        .unwrap();
+    eventually("retry link retains only the saved chat route", || {
+        offline::local(&view.url().unwrap())
+            && js(
+                &view,
+                "document.querySelector('a')?.href==='https://chatgpt.com/c/qa-123'",
+            )
+    });
+    let requests = observe_navigation(&view, true);
+    assert!(js(&view, "document.querySelector('a').click(); true"));
+    assert_eq!(
+        requests.recv_timeout(Duration::from_secs(5)).unwrap(),
+        "https://chatgpt.com/c/qa-123"
+    );
+    reload(&view).unwrap();
+    assert_eq!(
+        requests.recv_timeout(Duration::from_secs(5)).unwrap(),
+        "https://chatgpt.com/c/qa-123"
+    );
     view.destroy().unwrap();
 }
 fn synthetic_capture(app: &AppHandle) {

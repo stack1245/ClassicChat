@@ -5,10 +5,10 @@ use webview2_com::{
 };
 use windows::core::{HSTRING, PWSTR};
 
-const PAGE: &str = "http://tauri.localhost/offline.html";
+pub(super) const PAGE: &str = "http://tauri.localhost/offline.html";
 
 pub fn local(url: &Url) -> bool {
-    url.as_str() == PAGE
+    super::retry::target(url).is_some()
 }
 
 fn connection_error(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> bool {
@@ -81,7 +81,7 @@ pub fn install(window: &Window) -> tauri::Result<()> {
                 #[cfg(test)]
                 let site = site || (fixture && url.host_str() == Some("127.0.0.1"));
                 if site {
-                    view.Navigate(&HSTRING::from(PAGE))?;
+                    view.Navigate(&HSTRING::from(super::retry::page(&url).as_str()))?;
                 }
             }
             Ok(())

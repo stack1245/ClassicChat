@@ -30,7 +30,7 @@ fn valid_segment(segment: &str) -> bool {
 }
 
 // Only forward saved conversation routes. Never copy query strings, fragments or auth redirects.
-fn conversation(url: &Url) -> Option<Url> {
+pub(super) fn conversation(url: &Url) -> Option<Url> {
     if !on_site(url) {
         return None;
     }

@@ -4,8 +4,10 @@ extern "C" {
     fn classicchat_install_recovery(view: *mut std::ffi::c_void);
 }
 
+pub(super) const PAGE: &str = "tauri://localhost/offline.html";
+
 pub fn local(url: &Url) -> bool {
-    url.as_str() == "tauri://localhost/offline.html"
+    super::retry::target(url).is_some()
 }
 
 pub fn install(window: &Window) -> tauri::Result<()> {

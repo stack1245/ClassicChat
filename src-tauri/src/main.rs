@@ -13,6 +13,8 @@ mod offline;
 #[path = "offline_mac.rs"]
 mod offline;
 mod prefs;
+#[cfg(any(windows, target_os = "macos"))]
+mod retry;
 use prefs::{change, snapshot, Model};
 #[cfg(any(not(windows), test))]
 use std::sync::atomic::AtomicBool;
@@ -258,8 +260,8 @@ struct Checks {
 }
 fn reload(w: &Window) -> tauri::Result<()> {
     #[cfg(any(windows, target_os = "macos"))]
-    if offline::local(&w.url()?) {
-        return w.navigate(format!("https://{}/", HOSTS[0]).parse().unwrap());
+    if let Some(target) = retry::target(&w.url()?) {
+        return w.navigate(target);
     }
     w.reload()
 }

@@ -17,10 +17,11 @@ extern void classicchat_install_recovery(void *);
     NSURL *url = task.request.URL;
     NSLog(@"Bundle request %@",url.path);
     BOOL css = [url.path isEqualToString:@"/offline.css"];
-    assert(css || [url.path isEqualToString:@"/offline.html"]);
-    NSData *data = [NSData dataWithContentsOfFile:css ? @"ui/offline.css" : @"ui/offline.html"];
+    BOOL js = [url.path isEqualToString:@"/offline.js"];
+    assert(css || js || [url.path isEqualToString:@"/offline.html"]);
+    NSData *data = [NSData dataWithContentsOfFile:[@"ui" stringByAppendingString:url.path]];
     assert(data.length > 0);
-    NSURLResponse *response = [[NSURLResponse alloc] initWithURL:url MIMEType:css ? @"text/css" : @"text/html"
+    NSURLResponse *response = [[NSURLResponse alloc] initWithURL:url MIMEType:css ? @"text/css" : js ? @"text/javascript" : @"text/html"
         expectedContentLength:data.length textEncodingName:@"UTF-8"];
     [task didReceiveResponse:response];
     [task didReceiveData:data];
@@ -30,7 +31,7 @@ extern void classicchat_install_recovery(void *);
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
  decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
     NSLog(@"Navigation policy %@",action.request.URL.host);
-    if ([action.request.URL.absoluteString isEqualToString:@"https://chatgpt.com/"]) {
+    if ([action.request.URL.absoluteString isEqualToString:@"https://chatgpt.com/g/g-test/c/qa-123"]) {
         assert(self.sawFailure && self.retry);
         decide(WKNavigationActionPolicyCancel);
         self.done = YES;
@@ -44,7 +45,7 @@ extern void classicchat_install_recovery(void *);
     self.sawFailure = YES;
 }
 - (void)webView:(WKWebView *)view didFinishNavigation:(WKNavigation *)navigation {
-    assert([view.URL.absoluteString isEqualToString:@"tauri://localhost/offline.html"]);
+    assert([view.URL.absoluteString isEqualToString:@"tauri://localhost/offline.html#/g/g-test/c/qa-123"]);
     [view evaluateJavaScript:@"getComputedStyle(document.body).display === 'grid' && document.querySelector('a').textContent==='Try again'"
         completionHandler:^(id result, NSError *error) {
             assert(!error && [result boolValue]);
@@ -75,7 +76,7 @@ int main(void) {
                 if(received>0) NSLog(@"Closed loopback request before response");
             }
         });
-        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u/", ntohs(addr.sin_port)]];
+        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u/g/g-test/c/qa-123/?temporary=1#pos", ntohs(addr.sin_port)]];
         Probe *probe = [Probe new];
         WKWebViewConfiguration *config = [WKWebViewConfiguration new];
         config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;

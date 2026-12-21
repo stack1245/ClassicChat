@@ -36,7 +36,15 @@
     chat = chat || ([url.scheme isEqualToString:@"http"] && [url.host isEqualToString:@"127.0.0.1"]);
 #endif
     if (!chat) return;
-    NSURL *page = [NSURL URLWithString:@"tauri://localhost/offline.html"];
+    NSString *local = @"tauri://localhost/offline.html";
+    NSString *path = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO].percentEncodedPath;
+    NSString *pattern = @"^/(auth/logout|(g/[A-Za-z0-9_-]+/)?c/[A-Za-z0-9_-]+)/?$";
+    if (!url.user && !url.password && path.length &&
+        [path rangeOfString:pattern options:NSRegularExpressionSearch].location != NSNotFound) {
+        if ([path hasSuffix:@"/"]) path = [path substringToIndex:path.length - 1];
+        local = [local stringByAppendingFormat:@"#%@", path];
+    }
+    NSURL *page = [NSURL URLWithString:local];
     [view loadRequest:[NSURLRequest requestWithURL:page]];
 }
 - (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
