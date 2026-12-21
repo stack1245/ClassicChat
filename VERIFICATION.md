@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 업그레이드와 재설치 (a912780 후보, 278a3ca 시험)
+
+- [Windows x64](https://github.com/Stack1245/ClassicChat/actions/runs/50871860631)는 공개된 v0.1.0 설치 파일의 고정 SHA-256을 확인하고 설치한 뒤 같은 경로에 v1.0.0 후보를 덮어 설치했다. 설치된 실행 파일은 같은 빌드의 원본과 일치했다.
+- [Windows ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50871865466)는 v0.1.0 Windows용 ARM64 배포본이 없어 v1.0.0 후보를 같은 경로에 두 번 설치했다. 재설치 전후 실행 파일 해시가 일치했다.
+- 두 환경 모두 첫 설치 후 시험용 설정과 창 상태를 기록했다. 두 번째 설치에서 파일 해시가 유지됐고 실행된 메인창의 좌표 (76, 58), 내부 크기 718×451, 항상 위 속성을 Win32로 확인했다. 등록 정보와 시작 메뉴 식별자를 확인하고 정상 종료와 제거 후 설정 파일과 창 위치 보존을 검증했다. 실제 로그인 프로필, 키보드 포커스와 트레이 동작은 이 시험에 포함되지 않는다.
+
 ## macOS 키 이름과 Windows 미니창 호출 (a912780)
 
 - [macOS 15 WKWebView 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50866051395)에서 실제 설정 HTML과 모의 IPC로 기본 Option+Space, 대체 Control+Option+Space와 Option+Command+J 기록 및 Alt+Super+J 저장 요청을 두 아키텍처에서 확인했다. 실제 전역 키 등록은 별도다. 로컬 JavaScript 10개와 Rust 15개 시험, Clippy 통과.
