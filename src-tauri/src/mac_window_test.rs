@@ -43,7 +43,28 @@ fn check(app: &AppHandle) {
         ((area.size.width - size.width) / 2) as i32,
         (area.size.height - size.height - (12. * scale).round() as u32) as i32,
     );
-    let restart = std::env::var("WINDOW_PASS").unwrap() == "restart";
+    let pass = std::env::var("WINDOW_PASS").unwrap();
+    let resized = tauri::LogicalSize::new(390., 418.).to_physical::<u32>(scale);
+    if pass == "offscreen" {
+        for window in [&main, &w] {
+            let p = window.outer_position().unwrap();
+            let s = window.outer_size().unwrap();
+            let x = p.x - area.position.x;
+            let y = p.y - area.position.y;
+            println!("Recovered {} at {p:?} {s:?}", window.label());
+            assert!(
+                x >= 0
+                    && y >= 0
+                    && x as u32 + s.width <= area.size.width
+                    && y as u32 + s.height <= area.size.height
+            );
+        }
+        assert_eq!(frame().1, resized);
+        println!("PASS both windows in work area after simulated display removal");
+        return;
+    }
+    let restart = pass == "restart";
+    let size = if restart { resized } else { size };
     let expected = if restart { custom } else { first };
     println!(
         "work area {area:?} scale {scale} actual {:?} expected {expected:?} {size:?}",
@@ -58,8 +79,14 @@ fn check(app: &AppHandle) {
         || frame() == (expected, size),
     );
     if !restart {
+        let inner = w.inner_size().unwrap();
+        w.set_size(tauri::PhysicalSize::new(
+            resized.width - (size.width - inner.width),
+            resized.height - (size.height - inner.height),
+        ))
+        .unwrap();
         w.set_position(custom).unwrap();
-        wait("manual move", || frame() == (custom, size));
+        wait("manual move and resize", || frame() == (custom, resized));
     }
     tray_click(app).unwrap();
     wait("mini hidden independently", || {
@@ -67,7 +94,7 @@ fn check(app: &AppHandle) {
     });
     tray_click(app).unwrap();
     wait("same mini frame recalled", || {
-        w.is_visible().unwrap() && frame() == (custom, size)
+        w.is_visible().unwrap() && frame() == (custom, resized)
     });
     app.save_window_state(flags()).unwrap();
 }
