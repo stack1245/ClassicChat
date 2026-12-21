@@ -39,7 +39,7 @@ function Invoke-JumpTask([int]$Index) {
     if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
     Invoke-JumpClick $buttons[0] -Right
     Start-Sleep -Seconds 3
-    if ($Index -eq 1) {
+    if ($buttons[0].Current.ClassName -match 'TaskListButton') {
         # Capture only the shell region on the fresh hosted runner.
         Add-Type -AssemblyName System.Drawing,System.Windows.Forms
         $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -49,7 +49,29 @@ function Invoke-JumpTask([int]$Index) {
         $graphics = [Drawing.Graphics]::FromImage($image)
         try {
             $graphics.CopyFromScreen($x,($screen.Height-420),0,0,$image.Size)
-            $image.Save((Join-Path $env:RUNNER_TEMP 'jump.png'),[Drawing.Imaging.ImageFormat]::Png)
+            $image.Save((Join-Path $env:RUNNER_TEMP "jump-$Index.png"),[Drawing.Imaging.ImageFormat]::Png)
+            # XAML jump lists may not expose UIA nodes. Match all three text
+            # masks from the 100% hosted desktop before clicking any row.
+            $expected = @('FUPIf8t7MG+Z6fs7f2mKhO2xE46iWTIwstmaOFtyJlE=','EL2DKZW4T3aPpI5r/i8tGZ4g99F8Lwfsnbjo2ayWHzs=','Esni1ssDvBpFQ05Jeq7vqJiW5TTrC3gF/nnMLkIPwqY=')
+            $match = $true
+            for ($row=0;$row -lt 3;$row++) {
+                $y = 176+32*$row
+                $mask = [Text.StringBuilder]::new()
+                foreach ($v in ($y-9)..($y+9)) {
+                    foreach ($u in 135..310) {
+                        [void]$mask.Append([int]($image.GetPixel($u,$v).G -lt 155))
+                    }
+                }
+                $hash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($mask.ToString())))
+                if ($hash -cne $expected[$row]) { $match = $false; break }
+            }
+            if ($match) {
+                $target = @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+166+32*$Index),120,20)}}
+                Invoke-JumpClick $target
+                Write-Host "PASS visual jump list order and click $($tasks[$Index])"
+                Start-Sleep -Seconds 1
+                return
+            }
         } finally {
             $graphics.Dispose()
             $image.Dispose()

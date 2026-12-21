@@ -53,6 +53,6 @@ jobs:
         if: always()
         with:
           name: taskbar-region
-          path: ${{ runner.temp }}/jump.png
+          path: ${{ runner.temp }}/jump-*.png
           retention-days: 1
           if-no-files-found: warn
