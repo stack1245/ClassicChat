@@ -61,6 +61,28 @@ public static class ClassicTrayTest {
         GetClassName(info.focus,name,128);
         return name.ToString().StartsWith("Chrome_") ? info.focus : IntPtr.Zero;
     }
+    [StructLayout(LayoutKind.Sequential)] struct KeyInput {
+        public ushort vk,scan;
+        public uint flags,time;
+        public UIntPtr extra;
+    }
+    // Both supported Windows targets have a 32-byte INPUT union aligned to 8.
+    [StructLayout(LayoutKind.Explicit, Size=40)] struct Input {
+        [FieldOffset(0)] public uint type;
+        [FieldOffset(8)] public KeyInput key;
+    }
+    [DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] keys,int size);
+    public static void Launcher(IntPtr target) {
+        if(IntPtr.Size!=8 || FocusedBrowser(target)==IntPtr.Zero) throw new Exception("Launcher focus");
+        var events=new Input[4];
+        ushort[] keys={0x12,0x20,0x20,0x12};
+        for(int i=0;i<4;i++) {
+            events[i].type=1;
+            events[i].key.vk=keys[i];
+            events[i].key.flags=i<2?0u:2u;
+        }
+        if(SendInput(4,events,Marshal.SizeOf<Input>())!=4) throw new Exception("Launcher input");
+    }
     public static IntPtr Main;
     [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
@@ -289,6 +311,18 @@ Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
 Test-ClassicRecall $mini 'mini'
+[ClassicTrayTest]::Launcher($mini)
+Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
+    ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
+}
+Start-Sleep -Milliseconds 400
+if ([ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion reopened on key release' }
+[ClassicTrayTest]::Launcher($main)
+Wait-ClassicCondition 'Alt+Space restores same focused companion' {
+    [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
+}
+Start-Sleep -Milliseconds 400
+if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
 Write-Output 'PASS companion has no native menu bar'
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
