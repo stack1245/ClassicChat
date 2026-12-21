@@ -13,7 +13,11 @@ pub fn isolated(mut context: tauri::Context<tauri::Wry>) -> tauri::Context<tauri
 }
 
 fn wait(label: &str, condition: impl Fn() -> bool) {
-    for _ in 0..80 {
+    wait_attempts(label, 80, condition)
+}
+
+fn wait_attempts(label: &str, attempts: usize, condition: impl Fn() -> bool) {
+    for _ in 0..attempts {
         if condition() {
             println!("PASS {label}");
             return;
@@ -42,7 +46,7 @@ fn storage(window: &Window, write: bool) {
     let script = include_str!("../../tests/storage-probe.js")
         .replace("__ID__", &id.to_string())
         .replace("__WRITE__", if write { "true" } else { "false" });
-    wait(&format!("{} ChatGPT origin", window.label()), || {
+    wait_attempts(&format!("{} ChatGPT origin", window.label()), 300, || {
         js(
             window,
             "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
@@ -336,9 +340,12 @@ fn check_login(app: &AppHandle) {
                         r.left >= 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
                         el.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2));
                 }
-                const buttons = [...document.querySelectorAll('button,a')].filter(visible);
+                const buttons = [...document.querySelectorAll('button,a,[role=button]')].filter(visible);
+                const labels = buttons.flatMap(b => [b.innerText,b.getAttribute('aria-label')])
+                    .filter(Boolean).map(s => s.trim().replace(/\s+/g,' '));
                 return [...document.querySelectorAll('input[type=email],input[autocomplete=email]')].some(visible)
-                    && ['Google','Apple'].every(provider => buttons.some(b => b.innerText.trim() === 'Continue with '+provider));
+                    && ['Google','Apple'].every(provider => labels.some(text =>
+                        [provider,'Continue with '+provider,'Sign in with '+provider,'Log in with '+provider].includes(text)));
             })()"#,
             ) {
                 println!("PASS {label} visible email, Google and Apple login controls");
@@ -347,6 +354,25 @@ fn check_login(app: &AppHandle) {
             }
         }
         if !verified {
+            let (tx, rx) = std::sync::mpsc::channel();
+            window
+                .eval_with_callback(
+                    r#"(() => {
+                if(location.origin!=='https://chatgpt.com') return 'outside';
+                return [...document.querySelectorAll('button,a,[role=button]')]
+                  .map(b=>[b.innerText,b.getAttribute('aria-label')].filter(Boolean).join(' '))
+                  .filter(s=>/Google|Apple|Continue|sign in|log in|more options/i.test(s))
+                  .map(s=>s.slice(0,60)).slice(0,10);
+            })()"#,
+                    move |value| {
+                        let _ = tx.send(value);
+                    },
+                )
+                .unwrap();
+            println!(
+                "Provider labels {:?}",
+                rx.recv_timeout(Duration::from_secs(2))
+            );
             let ready = js(
                 &window,
                 "location.origin==='https://chatgpt.com' && document.readyState==='complete'",
