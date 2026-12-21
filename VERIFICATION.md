@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 설치본의 Google·Apple 계정 입력 화면
+
+2566bdd 후보로 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50921117159)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50921359649)에서 아키텍처별 4개 조합이 통과했다. 각각 새 가상 머신에서 설치 후 메인 창 또는 미니창의 Log in을 실행하고 Continue with Google 또는 Continue with Apple을 선택했다. Windows UI Automation으로 ClassicChat 프로세스 소유 창 안에서 제공자 이름이 있는 문서와 표시·활성 상태의 계정 입력란을 확인했다.
+
+계정 정보를 입력하거나 제출하지 않았다. 이 시험은 인증 완료, 제공자에서 앱으로 돌아오는 과정, 로그인 후 세션 공유와 재시작 후 유지를 확인하지 않는다.
+
 ## macOS 15 로그인 진입 화면 (1056475)
 
 [Apple Silicon 첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50919185371/attempts/1)과 [Intel 재시험](https://github.com/Stack1245/ClassicChat/actions/runs/50919185371/attempts/2)에서 격리된 WKWebView 시험 빌드로 메인 창과 미니창을 확인했다. chatgpt.com의 Log in 버튼 중심이 가려지지 않고 동일 요소가 3초간 유지된 뒤 DOM 클릭을 한 번 실행했다. 두 창에서 이메일 입력란, Google 및 Apple 버튼의 크기가 양수이고 웹뷰 안에 들어오며 중심 지점이 해당 요소 또는 자식 요소에 적중했다.
