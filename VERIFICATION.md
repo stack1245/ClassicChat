@@ -2,6 +2,18 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 현재 후보 708ab67
+
+Windows x64 로컬 릴리스와 ISCC 빌드, 설치·제거, v0.1.0 업그레이드, 시작 메뉴 식별자와 프로필 보존, 격리 WebView2 검사를 통과했습니다. [Windows ARM64 빌드와 설치·제거](https://github.com/stack1245/ClassicChat/actions/runs/50812616653), [Universal DMG 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50812616520), [macOS 15에서 Intel과 Apple Silicon 설치 및 실행](https://github.com/stack1245/ClassicChat/actions/runs/50813597395)이 통과했습니다. 두 Mac에서 동일한 DMG 해시, 배포 대상 14.0, 단일 인스턴스, 숨김 시작과 재호출을 확인했습니다.
+
+tests/checksums.ps1로 dist/v1.0.0/SHA256SUMS.txt를 생성하고 복사본 세 개를 다시 검증했습니다. 실제 계정, 운영체제 최소 버전, 트레이 및 원본과의 차이 검증은 계속 필요합니다.
+
+```text
+7cec47e4cd0f20a32a56e25f38772ae1a4d12a717f4d6176537860369394a187  ClassicChat-1.0.0-x64.exe
+b74be930866c21006412ff81b4cc41710b896bf4ebce7c241343462c9a3a78da  ClassicChat-1.0.0-arm64.exe
+c5b6f9179974a76ac7a1c855f50293c91aedc738bac68531b28f647a7ed1c8be  ClassicChat_1.0.0_universal.dmg
+```
+
 ## 화면 캡처 명령 추가
 
 Windows에서 ms-screenclip 등록을 확인했습니다. 네이티브 미니 창 메뉴에 캡처 명령이 있고 너비 360으로 줄여도 대화 영역 높이가 유지됩니다. 440×572 복원, 재실행과 화면 밖 복구 등 native.ps1 4회, Rust 9건, JavaScript 8건과 정적 검사가 통과했습니다. 실제 영역 선택과 취소, 붙여넣기, 전송은 미확인입니다. 자동 첨부는 구현하지 않았습니다.
