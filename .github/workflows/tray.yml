@@ -1,0 +1,34 @@
+name: Windows tray interaction
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  tray:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-tray-x64
+          run-id: 50819279162
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Exercise the x64 notification area and menu
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path dist/classicchat.exe).Path
+          $owner = Start-Process $exe -WindowStyle Hidden -PassThru
+          try {
+              for ($i=0; $i -lt 60; $i++) {
+                  $owner.Refresh()
+                  if ($owner.MainWindowTitle -eq 'ClassicChat') { break }
+                  Start-Sleep -Milliseconds 500
+              }
+              ./tests/tray.ps1 -AppProcessId $owner.Id
+          } finally {
+              if (!$owner.HasExited) { Stop-Process -InputObject $owner; $owner.WaitForExit() }
+          }

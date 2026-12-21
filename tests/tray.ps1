@@ -12,7 +12,7 @@ using System.Runtime.InteropServices;
 [ComImport,Guid("618736E0-3C3D-11CF-810C-00AA00389B71"),InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
 public interface IClassicAccessible {
     [DispId(-5001)] int ChildCount { get; }
-    [DispId(-5003)] string Name([MarshalAs(UnmanagedType.Struct)] object id);
+    [DispId(-5003)] string this[object id] { get; }
     [DispId(-5018)] void Invoke([MarshalAs(UnmanagedType.Struct)] object id);
 }
 public static class ClassicTrayTest {
@@ -27,9 +27,10 @@ public static class ClassicTrayTest {
         if(count==0) return false;
         if(count!=labels.Length) throw new Exception("Accessible item count "+count);
         for(int i=0;i<count;i++) {
-            string title=popup.Name(i+1);
+            string title=popup[i+1];
             if(title!=labels[i]) throw new Exception("Unexpected label at "+i+": "+title);
         }
+        Console.WriteLine("Verified all labels via MSAA");
         popup.Invoke(index+1);
         return true;
     }
