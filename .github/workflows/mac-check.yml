@@ -110,7 +110,11 @@ jobs:
                   for _ in 0..<10 {
                       sequence = ""
                       DispatchQueue.global().async { press(duration) }
-                      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
+                      let deadline = Date(timeIntervalSinceNow: 0.4)
+                      while let event = NSApp.nextEvent(matching: .any, until: deadline, inMode: .default, dequeue: true) {
+                          NSApp.sendEvent(event)
+                          if Date() >= deadline { break }
+                      }
                       traces.append(sequence.isEmpty ? "-" : sequence)
                   }
                   print("Carbon control hold=\(duration) traces=\(traces)")
