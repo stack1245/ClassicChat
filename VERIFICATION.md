@@ -2,6 +2,15 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 설정 변경과 손상 복구 (72b0b59 시험, 94fdf5b 후보)
+
+[macOS 15 Intel 및 Apple Silicon 네이티브 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50883284900)은 격리된 시험 빌드의 실제 설정 창과 Tauri 명령을 사용했다.
+
+- 밝은 테마와 어두운 테마 각각 너비 520 및 380에서 배경색 전환과 가로 스크롤 부재를 확인했다. 표시 중인 입력란, 선택 상자, 버튼이 화면 좌우 경계 안에 있었다.
+- 먼저 등록한 Control+Option+Shift+F10을 다시 저장하려 하자 오류가 표시됐고 기존 Option+Space 등록과 설정 파일 내용이 유지됐다.
+- 설정 창에서 합성 키 이벤트로 Option+Command+J를 기록하고 메인창 호출, Classic Mode, 항상 위, 숨김 시작을 저장했다. 재시작 후 새 단축키 등록, 이전 단축키 해제, 트레이 체크 상태와 메인창 속성이 일치했다. 저장한 대상으로 호출 함수를 실행하면 메인창만 표시됐다. 물리 키 입력과 실제 트레이 클릭은 별도다.
+- 손상된 settings.json은 settings.json.1.bak에 보존됐고 기존 settings.json.bak도 유지됐다. 기본 설정 파일이 재생성됐으며 창에서 Option+Space와 미니창 대상을 확인했다.
+
 ## macOS 저장소와 인증 팝업 (fd07316 시험, 94fdf5b 후보)
 
 [macOS 15 격리 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50881224451)에서 Intel 및 Apple Silicon의 메인창이 chatgpt.com에 쓴 localStorage 및 IndexedDB 시험 값을 미니창과 다음 프로세스의 두 창에서 읽었다. auth.openai.com 팝업을 chatgpt.com으로 직접 이동한 뒤 같은 값을 읽었다. 로그아웃 명령은 메인창을 복원하고 미니창과 팝업을 닫았다.
