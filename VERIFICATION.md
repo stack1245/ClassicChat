@@ -2,11 +2,27 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## 창 복원 수정 후 소스 검증
+## 현재 후보 8e7da7a
+
+[Windows x64](https://github.com/stack1245/ClassicChat/actions/runs/50829187448) 창 복원·트레이 검사와 [ARM64](https://github.com/stack1245/ClassicChat/actions/runs/50829184085) 빌드·설치 검사가 통과했습니다. 로컬 x64 설치·제거와 v0.1.0 업그레이드에서 프로필 보존을 확인했습니다.
+
+[Universal DMG](https://github.com/stack1245/ClassicChat/actions/runs/50829179650)를 [macOS 15 Intel 및 Apple Silicon](https://github.com/stack1245/ClassicChat/actions/runs/50830519832)에서 같은 해시로 확인했습니다. 배포 대상 14.0, 단일 실행, 숨김 시작과 재호출이 통과했습니다.
+
+로컬 WebView 초안 입력이 처음 한 번 실패하고 재시험에서 통과했습니다. 원인은 미확정입니다. 시험 코드에서 페이지 로드 후 같은 빈 입력창의 포커스를 500ms 간격으로 확인한 뒤 한 번만 입력하도록 변경했습니다. 별도 프로필 3개에서 초안과 포커스 유지, 인증 창 분리, 재시작 후 로컬 저장소 확인이 연속 통과했습니다. 실제 계정 로그인 유지 및 최소 OS 검증은 남아 있습니다.
+
+tests/checksums.ps1로 검증한 SHA256SUMS.txt
+
+```text
+e6bda63c1be774822d329ab736562daf697dfd417867c395a0496c46885b1d76  ClassicChat-1.0.0-x64.exe
+9e4a736f3447c179764d3fbf692ec5da1681a8859ab102db7b8356a2c94f6f91  ClassicChat-1.0.0-arm64.exe
+51fe11074f367ac9dce3f15c3c3c332c11a3e97dea226c36de8fa05c1a325d63  ClassicChat_1.0.0_universal.dmg
+```
+
+### 창 복원 수정 후 소스 검증
 
 창이 작업 영역에 1픽셀만 걸쳐 있거나 제목 표시줄이 작업 표시줄 뒤에 가려지면 중앙으로 복원합니다. 가로 96, 상단에서 아래로 32 논리 픽셀을 기준으로 삼고 위쪽 프레임 10 논리 픽셀까지 허용합니다. 이 수치는 접근성을 위한 자체 기준이며 원본 실측값은 아닙니다.
 
-Windows에서 fmt, Clippy, check, Rust 12건 및 JavaScript 9건이 통과했습니다. tests/native.ps1에서 최초 실행, 재시작, 화면 밖 좌표, 오른쪽 1픽셀만 보이는 좌표, 이전 설정 호환을 각각 실행해 5회 통과했습니다. 150% 배율과 음수 좌표는 단위 시험으로 확인했습니다. 아래 설치 파일과 해시는 이 변경 전의 결과입니다.
+Windows에서 fmt, Clippy, check, Rust 12건 및 JavaScript 9건이 통과했습니다. tests/native.ps1에서 최초 실행, 재시작, 화면 밖 좌표, 오른쪽 1픽셀만 보이는 좌표, 이전 설정 호환을 각각 실행해 5회 통과했습니다. 150% 배율과 음수 좌표는 단위 시험으로 확인했습니다.
 
 ## 이전 후보 f929611 / 68fbbf0
 

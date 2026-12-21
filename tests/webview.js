@@ -77,8 +77,18 @@ async function main() {
       await evaluate(`[...document.querySelectorAll("button")].find(b=>
         /^(비필수사항 거부|Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.textContent.trim()))?.click()`);
       await sleep(400);
-      ready=await evaluate(`(()=>{const c=${composer}; if(!c)return false;
-        c.focus();return document.activeElement===c && !(c.value ?? c.innerText).trim()})()`);
+      // Hydration may replace the initial textarea with an editable element.
+      // Require a stable target before the single insertion, never retry a lost draft.
+      ready=await evaluate(`(async()=>{
+        const c=${composer};
+        if(!c || document.readyState!=="complete") return false;
+        c.focus();
+        const stable=()=>c.isConnected && document.activeElement===c &&
+          getComputedStyle(c).visibility==="visible" && !(c.value ?? c.innerText).trim();
+        if(!stable()) return false;
+        await new Promise(resolve=>setTimeout(resolve,500));
+        return stable() && c===${composer};
+      })()`);
     }
     assert(ready,"No empty, focusable composer");
     const draft="ClassicChat QA · 입력 유지";
