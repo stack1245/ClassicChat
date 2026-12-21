@@ -2,6 +2,10 @@ name: Windows tray interaction
 on:
   workflow_dispatch:
     inputs:
+      arm_host:
+        description: Compare the x64 binary under Windows ARM64 emulation
+        type: boolean
+        default: false
       run_id:
         required: true
         type: string
@@ -11,7 +15,7 @@ permissions:
   contents: read
 jobs:
   tray:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.arm_host && 'windows-11-arm' || 'windows-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

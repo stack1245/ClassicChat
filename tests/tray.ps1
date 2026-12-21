@@ -190,6 +190,13 @@ public static class ClassicTrayTest {
         string access=input==IntPtr.Zero ? "error "+Marshal.GetLastWin32Error() : "readable";
         if(input!=IntPtr.Zero) CloseDesktop(input);
         var bar=Taskbar();
+        GetWindowThreadProcessId(GetForegroundWindow(),out var foregroundPid);
+        if(foregroundPid!=0) {
+            try {
+                using(var owner=System.Diagnostics.Process.GetProcessById((int)foregroundPid))
+                    Console.WriteLine("Foreground process "+owner.ProcessName);
+            } catch(ArgumentException) { Console.WriteLine("Foreground process exited"); }
+        }
         Console.WriteLine($"Desktop probe session={session} state={state} input={access} foreground={GetForegroundWindow()!=IntPtr.Zero} monitors={GetSystemMetrics(80)} size={GetSystemMetrics(0)}x{GetSystemMetrics(1)} shellPresent={bar!=IntPtr.Zero} shellHung={bar!=IntPtr.Zero && IsHungAppWindow(bar)}");
     }
     public static bool HasTray() => FindWindow("Shell_TrayWnd", null)!=IntPtr.Zero;
