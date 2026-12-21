@@ -321,8 +321,19 @@ fn check_login(app: &AppHandle) {
                     const buttons = [...document.querySelectorAll('button,a')].filter(b => b.getClientRects().length && !b.disabled);
                     const reject = buttons.find(b => /^(Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.innerText.trim()));
                     if (reject) { reject.click(); return false; }
-                    const login = buttons.find(b => b.innerText.trim() === 'Log in');
+                    const login = buttons.find(b => {
+                        if (b.innerText.trim() !== 'Log in') return false;
+                        const r = b.getBoundingClientRect();
+                        return r.width > 0 && r.height > 0 &&
+                            b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+                    });
                     if (!login) return false;
+                    if (window.__loginCandidate !== login) {
+                        window.__loginCandidate = login;
+                        window.__loginSince = performance.now();
+                        return false;
+                    }
+                    if (performance.now()-window.__loginSince < 3000) return false;
                     login.click();
                     return true;
                 })()"#,
