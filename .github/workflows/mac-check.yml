@@ -82,18 +82,47 @@ jobs:
           cat > "$RUNNER_TEMP/window.swift" <<'SWIFT'
           import Cocoa
           import Carbon
+          func press(_ duration: UInt32) {
+              guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+                    CGPreflightPostEventAccess() else { fatalError("PostEvent unavailable") }
+              for down in [true,false] {
+                  let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Space), keyDown: down)!
+                  event.flags = .maskAlternate
+                  event.post(tap: .cghidEventTap)
+                  if down { usleep(duration * 1000) }
+              }
+          }
+          var sequence = ""
+          if CommandLine.arguments[1] == "control" {
+              NSApplication.shared.finishLaunching()
+              var kinds = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                           EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
+              let target = GetApplicationEventTarget()
+              guard InstallEventHandler(target, { _,event,_ in
+                  sequence += GetEventKind(event) == UInt32(kEventHotKeyPressed) ? "D" : "U"
+                  return noErr
+              }, 2, &kinds, nil, nil) == noErr else { exit(1) }
+              var ref: EventHotKeyRef?
+              guard RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey),
+                  EventHotKeyID(signature: 0x43435141, id: 1), target, 0, &ref) == noErr else { exit(1) }
+              for duration: UInt32 in [100,25,0] {
+                  var traces = [String]()
+                  for _ in 0..<10 {
+                      sequence = ""
+                      DispatchQueue.global().async { press(duration) }
+                      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
+                      traces.append(sequence.isEmpty ? "-" : sequence)
+                  }
+                  print("Carbon control hold=\(duration) traces=\(traces)")
+              }
+              exit(0)
+          }
           let pid = Int32(CommandLine.arguments[1])!
           let app = NSRunningApplication(processIdentifier: pid)!
           if CommandLine.arguments[2] == "press" {
               guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
                     app.bundleIdentifier == "io.github.stack1245.classicchat" else { exit(1) }
-              guard CGPreflightPostEventAccess() else { fatalError("PostEvent unavailable") }
-              for down in [true,false] {
-                  let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Space), keyDown: down)!
-                  event.flags = .maskAlternate
-                  event.post(tap: .cghidEventTap)
-                  if down { usleep(UInt32(CommandLine.arguments[3])! * 1000) }
-              }
+              press(UInt32(CommandLine.arguments[3])!)
               exit(0)
           }
           if CommandLine.arguments[2] == "terminate" {
@@ -116,6 +145,7 @@ jobs:
           SWIFT
           swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
           probe="$RUNNER_TEMP/window"
+          "$probe" control
           open "$app"
           sleep 10
           pid=$(pgrep -fx "$bin" || pgrep -f "^$bin ")
