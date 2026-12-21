@@ -2,6 +2,20 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 미니창 배치와 설치 후보 (94fdf5b)
+
+[Apple Silicon 최초 위치 오차](https://github.com/Stack1245/ClassicChat/actions/runs/50873986168)에서 미니창이 (292, 125) 대신 (292, 122)에 열렸다. macOS 최초 생성과 모니터 변경 시 크기 제한을 적용한 뒤 좌표를 다시 비교하고 필요한 경우 보정한다. 사용자가 같은 모니터에서 옮긴 위치는 유지한다.
+
+- [macOS 15 네이티브 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50874722446)에서 Intel과 Apple Silicon 각각 세 프로필의 첫 실행과 재시작을 확인했다. 미니창 440×572, 하단 중앙 간격 12, 항상 위, 이동 및 390×418 변경, 숨김과 재호출, 재시작 복원 및 가상 모니터 분리 후 두 창의 작업 영역 복귀가 통과했다. 별도 시험 빌드에서 Option+Space 등록을 확인하고 트레이 처리 함수를 호출했다. 실제 키 입력과 물리 모니터 탈착은 포함하지 않았다.
+- [Universal DMG 설치](https://github.com/Stack1245/ClassicChat/actions/runs/50876295145)와 [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50876518108)가 두 아키텍처에서 통과했다.
+- [Windows x64](https://github.com/Stack1245/ClassicChat/actions/runs/50875435932)와 [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50877019887)가 통과했다. ARM64 [재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50877024228)는 통과했지만 [입력 포커스와 트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50876678756)는 실패했다.
+
+두 EXE는 미서명이다. dist/candidate-94fdf5b/SHA256SUMS.txt를 각 설치 검사에서 사용한 해시와 대조했다.
+
+    55694320c8371e77cf0cdf0985602a66c3c410fc79aa50e2ad9c437319b8a89e  ClassicChat_1.0.0_universal.dmg
+    59980b04bb7251e6a4b86dd561124d37cd225215b84cdcfaa4151013b70ab463  ClassicChat-1.0.0-arm64.exe
+    dbf44dbccdcc7192dffa14025a1f096f92b0ce35fe5570472917251bc4515f2b  ClassicChat-1.0.0-x64.exe
+
 ## macOS Universal 업그레이드 (a912780 후보)
 
 공개 v0.1.0 DMG와 후보 DMG의 SHA-256을 확인하고 macOS 15의 Intel 및 Apple Silicon 호스트에서 같은 경로의 앱 번들을 교체했다. Core Graphics로 각 프로세스의 화면에 표시된 메인창 위치와 크기를 포인트 단위로 측정했다.
