@@ -2,6 +2,20 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 8cd2c21 설치 후보
+
+메인 창 오류 복구 수정이 포함된 동일 커밋으로 빌드했다. 아래 이전 후보와 구분한다. 로컬 Node 시험 10개 통과. GitHub Actions ZIP 3개의 SHA256을 아티팩트 digest와 대조하고 tests/checksums.ps1로 dist/candidate-8cd2c21/v1.0.0/SHA256SUMS.txt를 생성해 복사본을 재검증했다. Windows EXE 두 개는 Authenticode 미서명이다.
+
+| 파일 | SHA256 |
+| --- | --- |
+| ClassicChat-1.0.0-x64.exe | 235b8c4e9097f239a8f2959fd0b2ae352343463b80f7d01288780dded3014049 |
+| ClassicChat-1.0.0-arm64.exe | 02d357f48314ccae004ac14c978c441bdac38d0d16c42f7e1104ffa01e3930c3 |
+| ClassicChat_1.0.0_universal.dmg | 0b26842ace080742e5b01b326aef9a44a3ac9f19328538244cd4c08919276090 |
+
+- Windows x64 [빌드와 설치본 창·트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50887253225), [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50888604779) 통과.
+- Windows ARM64 [단위 시험과 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50887257423), [재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50888653990) 통과. [설치본 상호작용](https://github.com/Stack1245/ClassicChat/actions/runs/50888649694)은 실패했다. 최소화 전 메인 창은 보였지만 active와 child가 모두 false였다. 대조 아이콘과 앱 아이콘 모두 GetRect에서 0x80004005가 발생했다. 정상 작동하는 셸에서 포커스와 트레이를 다시 확인해야 한다.
+- macOS [Universal 빌드와 이미지 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50887261130), [새 설치](https://github.com/Stack1245/ClassicChat/actions/runs/50888472913), [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50888480157) 통과. 최소 지원 OS 실기와 실제 계정 검증은 포함하지 않는다.
+
 ## 메인 창 연결 오류 후 미니창에서 복귀
 
 메인 창이 앱의 연결 오류 페이지에 있을 때 미니창에서 메인 창 열기를 실행하면 저장된 대화 경로로 다시 연결하고, 저장된 대화가 없으면 홈으로 연결한다. 정상 메인 창에서는 같은 대화를 다시 불러오지 않으며 미니창이 홈이면 기존 대화를 유지한다. 인증 화면은 이동 대상에서 제외한다.
