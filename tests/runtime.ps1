@@ -4,6 +4,14 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
     throw 'Disposable Windows runner required'
 }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class RuntimePrompt {
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+}
+'@
 $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
 $id = [guid]::NewGuid().ToString('N')
@@ -36,11 +44,12 @@ foreach ($language in 'korean','english') {
         }
     }
     if (!$dialog) { throw "Missing $language prerequisite dialog" }
-    $buttons = $dialog.FindAll([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button))
-    Write-Host "Dialog actions $($buttons.Current.Name -join ', ')"
-    $confirm = @($buttons | Where-Object { $_.Current.Name -in 'OK','확인' })
-    if ($confirm.Count -ne 1) { throw 'Expected a single confirmation action' }
-    $confirm[0].GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    # Standard dialog IDOK is not always exposed as a UI Automation button.
+    $handle = [IntPtr]$dialog.Current.NativeWindowHandle
+    $ok = [RuntimePrompt]::GetDlgItem($handle,1)
+    if ($ok -eq [IntPtr]::Zero -or ![RuntimePrompt]::PostMessage($ok,0xf5,[IntPtr]::Zero,[IntPtr]::Zero)) {
+        throw 'Expected a native confirmation button'
+    }
     if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 1 -or (Test-Path $target)) {
         throw "Unexpected setup outcome $($process.ExitCode)"
     }
