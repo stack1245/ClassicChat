@@ -2,7 +2,13 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## Windows x64 설치본의 작업 표시줄 점프 목록
+## Windows x64 일반 설치와 점프 목록 개별 연결
+
+[일반 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50901120246)에서 52117d4 x64 설치본을 기본 경로에 설치했다. 시작 메뉴 바로가기의 System.AppUserModel.ID는 io.github.stack1245.classicchat이고 대상은 설치된 classicchat.exe였다. Windows가 기록한 CustomDestinations에서 Shell Link 3개를 분리하고 Windows 셸로 읽었다. 각 링크의 System.Title, 대상 실행 파일, 인수, 아이콘 경로와 인덱스 0이 아래 표와 순서대로 일치했다.
+
+일반 설치에서도 작업 표시줄 우클릭과 메뉴 키 입력 후 UI Automation으로 첫 작업을 찾지 못했다. [Windows Server 2022 대조](https://github.com/Stack1245/ClassicChat/actions/runs/50900831510)에서는 작업 목록 컨테이너만 보였고 ClassicChat 버튼을 찾지 못했다. 두 시험 모두 전체 결과는 실패다. 실제 메뉴의 시각적 표시와 세 작업의 클릭 동작은 미확인이다.
+
+## Windows x64 격리 설치본의 작업 표시줄 점프 목록
 
 [설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50899929377)은 아래 52117d4 x64 설치 파일의 해시를 확인한 뒤 격리 설치했다. 아이콘 파일 설치와 Windows CustomDestinations 파일 한 개에서 다음 세 종류의 문자열이 각각 같은 순서로 저장된 것을 확인했다.
 
