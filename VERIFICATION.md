@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 설치본 창 닫기와 백그라운드 호출
+
+[Intel·Apple Silicon 설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50928635889)에서 각 호스트의 최초 설치와 재설치 후 총 네 번 확인했다. 기본 상주 설정에서 활성 메인 창에 Command+W를 보내면 메인 창이 사라졌다. 같은 프로세스에 Option+Space로 440×572 미니창만 표시했고 Command+W로 다시 닫았다. macOS open 명령으로 앱을 재호출했을 때 기존 PID가 유지됐고 메인 창 좌표와 크기는 닫기 전과 같았다. Dock 아이콘 직접 클릭은 시험하지 않았다.
+
+이어서 두 호스트에서 종료 상태의 설정 파일에 closeToTray와 startHidden을 false로 지정했다. 다시 실행해 메인 창 표시를 확인하고 Command+W를 보내자 앱 프로세스가 종료됐다. 같은 실행에서 단축키 연속 전환, 창 위치 복원, 재설치와 제거 시험도 통과했다.
+
 ## macOS 15 설치본 Option+Space 연속 입력
 
 [입력 시간 분리 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50925926276)에서 누름과 뗌 사이에 대기 없이 입력 프로세스를 종료하면 두 호스트 모두 2초와 4초 관찰 시점에 전환 누락이 있었다. [독립 Carbon 대조군](https://github.com/Stack1245/ClassicChat/actions/runs/50926825018)은 입력 프로세스를 유지했을 때 누름과 뗌을 60회 모두 순서대로 받았다.
