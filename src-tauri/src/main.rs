@@ -5,6 +5,8 @@ mod capture;
 mod companion;
 #[cfg(windows)]
 mod jumplist;
+#[cfg(windows)]
+mod offline;
 mod prefs;
 use prefs::{change, snapshot, Model};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -59,11 +61,19 @@ fn navigate(app: &AppHandle, url: &Url) -> bool {
     false
 }
 fn remote<'a>(app: &'a AppHandle, label: &str, url: Url) -> Builder<'a, tauri::Wry, AppHandle> {
+    #[cfg(windows)]
+    let chat_window = matches!(label, "main" | "mini");
     let nav = app.clone();
     let popup = app.clone();
     Builder::new(app, label, WebviewUrl::External(url))
         .title(NAME)
-        .on_navigation(move |url| navigate(&nav, url))
+        .on_navigation(move |url| {
+            #[cfg(windows)]
+            if chat_window && offline::local(url) {
+                return true;
+            }
+            navigate(&nav, url)
+        })
         .on_new_window(move |url, features| {
             if navigate(&popup, &url) {
                 let label = format!("auth-{}", NEXT.fetch_add(1, Ordering::Relaxed));
@@ -163,6 +173,8 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     }
     let w = b.build()?;
     #[cfg(windows)]
+    offline::install(&w)?;
+    #[cfg(windows)]
     if label == "mini" {
         let restored = w.inner_size()?;
         w.set_menu(companion::menu(app)?)?;
@@ -236,6 +248,13 @@ struct Checks {
     top: CheckMenuItem<tauri::Wry>,
     classic: CheckMenuItem<tauri::Wry>,
 }
+fn reload(w: &Window) -> tauri::Result<()> {
+    #[cfg(windows)]
+    if offline::local(&w.url()?) {
+        return w.navigate(format!("https://{}/", HOSTS[0]).parse().unwrap());
+    }
+    w.reload()
+}
 fn tray_click(app: &AppHandle) -> tauri::Result<()> {
     toggle(app, "mini")
 }
@@ -300,7 +319,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                 }
                 "reload" => {
                     if let Some(w) = app.get_webview_window("main") {
-                        let _ = w.reload();
+                        let _ = reload(&w);
                     }
                 }
                 "top" => {
@@ -350,7 +369,7 @@ fn main() {
                 }
                 Some(jumplist::RELOAD) => {
                     if let Some(w) = app.get_webview_window("main") {
-                        let _ = w.reload();
+                        let _ = reload(&w);
                     }
                     return;
                 }

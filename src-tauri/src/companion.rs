@@ -44,7 +44,11 @@ fn conversation(url: &Url) -> Option<Url> {
 pub(super) fn new_chat(app: &AppHandle) -> tauri::Result<()> {
     let mini = match app.get_webview_window("mini") {
         Some(w) => {
-            if on_site(&w.url()?) {
+            let url = w.url()?;
+            let can_reset = on_site(&url);
+            #[cfg(windows)]
+            let can_reset = can_reset || super::offline::local(&url);
+            if can_reset {
                 w.navigate(home())?;
             }
             w

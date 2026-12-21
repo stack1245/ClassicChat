@@ -104,7 +104,34 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     );
 }
 
+fn network_failure(app: &AppHandle) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let failed: Url = format!("http://{}/", listener.local_addr().unwrap())
+        .parse()
+        .unwrap();
+    let view = Builder::new(
+        app,
+        "network-failure-test",
+        WebviewUrl::External("about:blank".parse().unwrap()),
+    )
+    .visible(false)
+    .on_navigation(|url| offline::local(url) || allowed(url) || url.host_str() == Some("127.0.0.1"))
+    .build()
+    .unwrap();
+    offline::install(&view).unwrap();
+    drop(listener);
+    view.navigate(failed).unwrap();
+    eventually("local network recovery screen", || {
+        offline::local(&view.url().unwrap()) && js(&view, "document.querySelector('h1')?.textContent==='Unable to connect' && document.querySelector('a')?.href==='https://chatgpt.com/'")
+    });
+    assert!(js(&view, "document.querySelector('a').click(); true"));
+    eventually("retry leaves local recovery screen", || {
+        view.url().unwrap().host_str() == Some(HOSTS[0])
+    });
+    view.destroy().unwrap();
+}
 fn exercise(app: &AppHandle) {
+    network_failure(app);
     strict_csp(app);
     let main = app.get_webview_window("main").unwrap();
     show(&main).unwrap();
