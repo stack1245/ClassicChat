@@ -39,6 +39,22 @@ function Invoke-JumpTask([int]$Index) {
     if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
     Invoke-JumpClick $buttons[0] -Right
     Start-Sleep -Seconds 3
+    if ($Index -eq 1) {
+        # Capture only the shell region on the fresh hosted runner.
+        Add-Type -AssemblyName System.Drawing,System.Windows.Forms
+        $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $rect = $buttons[0].Current.BoundingRectangle
+        $x = [Math]::Clamp([int]($rect.X+$rect.Width/2-240),0,($screen.Width-480))
+        $image = [Drawing.Bitmap]::new(480,420)
+        $graphics = [Drawing.Graphics]::FromImage($image)
+        try {
+            $graphics.CopyFromScreen($x,($screen.Height-420),0,0,$image.Size)
+            $image.Save((Join-Path $env:RUNNER_TEMP 'jump.png'),[Drawing.Imaging.ImageFormat]::Png)
+        } finally {
+            $graphics.Dispose()
+            $image.Dispose()
+        }
+    }
     $condition = [PropertyCondition]::new([AutomationElement]::NameProperty,$tasks[0])
     $first = [AutomationElement]::RootElement.FindFirst([TreeScope]::Descendants,$condition)
     if (!$first) {
