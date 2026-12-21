@@ -15,6 +15,7 @@ extern void classicchat_install_recovery(void *);
 @implementation Probe
 - (void)webView:(WKWebView *)view startURLSchemeTask:(id<WKURLSchemeTask>)task {
     NSURL *url = task.request.URL;
+    NSLog(@"Bundle request %@",url.path);
     BOOL css = [url.path isEqualToString:@"/offline.css"];
     assert(css || [url.path isEqualToString:@"/offline.html"]);
     NSData *data = [NSData dataWithContentsOfFile:css ? @"ui/offline.css" : @"ui/offline.html"];
@@ -28,10 +29,12 @@ extern void classicchat_install_recovery(void *);
 - (void)webView:(WKWebView *)view stopURLSchemeTask:(id<WKURLSchemeTask>)task {}
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
  decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
+    NSLog(@"Navigation policy %@",action.request.URL.host);
     if ([action.request.URL.absoluteString isEqualToString:@"https://chatgpt.com/"]) {
         assert(self.sawFailure && self.retry);
         decide(WKNavigationActionPolicyCancel);
         self.done = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{ [NSApp stop:nil]; [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:YES]; });
         return;
     }
     decide(WKNavigationActionPolicyAllow);
@@ -70,10 +73,11 @@ int main(void) {
         classicchat_install_recovery((__bridge void *)view);
         classicchat_install_recovery((__bridge void *)view);
         [view loadRequest:[NSURLRequest requestWithURL:url]];
-        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:25];
-        while (!probe.done && deadline.timeIntervalSinceNow > 0) {
-            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
-        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 35*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+            NSLog(@"Timeout: loading %d, failure %d, retry %d",view.loading,probe.sawFailure,probe.retry);
+            exit(2);
+        });
+        [NSApp run];
         close(fd);
         assert(probe.done);
         NSLog(@"PASS WKWebView failure, bundled retry page and original navigation policy");
