@@ -73,7 +73,7 @@ try {
         Invoke-ClassicChatSetup $setup.FullName "/ClassicChatTestId=$id /NOCLOSEAPPLICATIONS /DIR=`"$dir`""
     }
     Confirm-DesktopBinary (Join-Path $dir 'classicchat.exe')
-    foreach ($icon in 'companion.ico','reload.ico','quit.ico') {
+    foreach ($icon in 'companion.ico','reload.ico','quit.ico','light-companion.ico','light-reload.ico','light-quit.ico') {
         $asset = Join-Path $PSScriptRoot "../src-tauri/icons/tasks/$icon"
         $installed = Join-Path $dir $icon
         if ((Get-FileHash $asset).Hash -ne (Get-FileHash $installed).Hash) {

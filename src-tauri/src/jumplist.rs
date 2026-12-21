@@ -22,7 +22,26 @@ const TASKS: [(&str, &str, &str); 3] = [
     ("Quit ClassicChat", QUIT, "quit.ico"),
 ];
 
-fn tasks(exe: &std::path::Path) -> Result<IObjectCollection> {
+fn light_shell() -> bool {
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let mut light = 0u32;
+    let mut size = std::mem::size_of_val(&light) as u32;
+    // The taskbar follows Windows mode independently of the app's theme.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            w!("SystemUsesLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(std::ptr::addr_of_mut!(light).cast()),
+            Some(&mut size),
+        )
+    };
+    status.is_err() || light != 0
+}
+
+fn tasks(exe: &std::path::Path, light: bool) -> Result<IObjectCollection> {
     // The WebView2 UI thread owns the COM apartment. Property values and
     // shell links stay alive until their respective stores copy them.
     unsafe {
@@ -34,7 +53,12 @@ fn tasks(exe: &std::path::Path) -> Result<IObjectCollection> {
             let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
             link.SetPath(&HSTRING::from(exe.as_os_str()))?;
             link.SetArguments(&HSTRING::from(arg))?;
-            link.SetIconLocation(&HSTRING::from(exe.with_file_name(icon).as_os_str()), 0)?;
+            let file = if light {
+                format!("light-{icon}")
+            } else {
+                icon.to_owned()
+            };
+            link.SetIconLocation(&HSTRING::from(exe.with_file_name(file).as_os_str()), 0)?;
             let store: IPropertyStore = link.cast()?;
             store.SetValue(&key, &PROPVARIANT::from(title))?;
             store.Commit()?;
@@ -57,7 +81,7 @@ pub fn install(id: &str) -> Result<()> {
     if !exe.with_file_name("unins000.exe").is_file() {
         return Ok(());
     }
-    let collection = tasks(&exe)?;
+    let collection = tasks(&exe, light_shell())?;
     // Commit only a complete list. The shell retains the previous list on failure.
     unsafe {
         let list: ICustomDestinationList =
@@ -90,28 +114,37 @@ fn shell_task_roundtrip() -> Result<()> {
         }
         let _guard = Apartment;
         let path = std::env::current_exe().unwrap();
-        let collection = tasks(&path)?;
-        assert_eq!(collection.GetCount()?, TASKS.len() as u32);
-        let mut key = PROPERTYKEY::default();
-        PSGetPropertyKeyFromName(w!("System.Title"), &mut key)?;
-        for (i, (label, action, icon)) in TASKS.iter().enumerate() {
-            let link: IShellLinkW = collection.GetAt(i as u32)?;
-            let mut buf = [0; 128];
-            let mut icon_path = [0; 1024];
-            let mut index = -1;
-            link.GetIconLocation(&mut icon_path, &mut index)?;
-            assert_eq!(index, 0);
-            assert_eq!(
-                String::from_utf16(&icon_path[..icon_path.iter().position(|&c| c == 0).unwrap()])
+        for light in [false, true] {
+            let collection = tasks(&path, light)?;
+            assert_eq!(collection.GetCount()?, TASKS.len() as u32);
+            let mut key = PROPERTYKEY::default();
+            PSGetPropertyKeyFromName(w!("System.Title"), &mut key)?;
+            for (i, (label, action, icon)) in TASKS.iter().enumerate() {
+                let link: IShellLinkW = collection.GetAt(i as u32)?;
+                let mut buf = [0; 128];
+                let mut icon_path = [0; 1024];
+                let mut index = -1;
+                link.GetIconLocation(&mut icon_path, &mut index)?;
+                assert_eq!(index, 0);
+                assert_eq!(
+                    String::from_utf16(
+                        &icon_path[..icon_path.iter().position(|&c| c == 0).unwrap()]
+                    )
                     .unwrap(),
-                path.with_file_name(icon).to_string_lossy()
-            );
-            link.GetArguments(&mut buf)?;
-            let arg =
-                String::from_utf16(&buf[..buf.iter().position(|&c| c == 0).unwrap()]).unwrap();
-            assert_eq!(super::task(&["classicchat.exe".into(), arg]), Some(*action));
-            let store: IPropertyStore = link.cast()?;
-            assert_eq!(store.GetValue(&key)?.to_string(), *label);
+                    path.with_file_name(if light {
+                        format!("light-{icon}")
+                    } else {
+                        icon.to_string()
+                    })
+                    .to_string_lossy()
+                );
+                link.GetArguments(&mut buf)?;
+                let arg =
+                    String::from_utf16(&buf[..buf.iter().position(|&c| c == 0).unwrap()]).unwrap();
+                assert_eq!(super::task(&["classicchat.exe".into(), arg]), Some(*action));
+                let store: IPropertyStore = link.cast()?;
+                assert_eq!(store.GetValue(&key)?.to_string(), *label);
+            }
         }
         assert_eq!(
             super::task(&["app".into(), "--quit".into(), "unexpected".into()]),

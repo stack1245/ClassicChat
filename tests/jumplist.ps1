@@ -160,7 +160,9 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
         $link = $reader.CreateShortcut($path)
         $title = $shell.ParseName("$i.lnk").ExtendedProperty('System.Title')
         $expectedArg = @('--open-companion','--reload','--quit')[$i]
-        $icon = Join-Path (Split-Path $Owner.Path) @('companion.ico','reload.ico','quit.ico')[$i]
+        $mode = Get-ItemPropertyValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name SystemUsesLightTheme -ErrorAction SilentlyContinue
+        $prefix = if ($mode -eq 0) { '' } else { 'light-' }
+        $icon = Join-Path (Split-Path $Owner.Path) ($prefix + @('companion.ico','reload.ico','quit.ico')[$i])
         if ($title -cne $tasks[$i] -or $link.TargetPath -ne $Owner.Path -or
             $link.Arguments -cne $expectedArg -or $link.IconLocation.Replace(', ', ',') -ne "$icon,0") {
             throw "Link $i mismatch $title $($link.TargetPath) $($link.Arguments) $($link.IconLocation)"
