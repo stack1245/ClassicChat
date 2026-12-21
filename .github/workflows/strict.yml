@@ -20,3 +20,7 @@ jobs:
           clang -fobjc-arc -fblocks -DCLASSICCHAT_LOCAL_TEST -framework WebKit -framework Cocoa \
             src-tauri/src/offline_mac.m tests/offline.m -o "$RUNNER_TEMP/recovery"
           "$RUNNER_TEMP/recovery"
+      - name: Verify selected image paste using a synthetic PNG
+        run: |
+          clang -fobjc-arc -fblocks -framework WebKit -framework Cocoa tests/capture.m -o "$RUNNER_TEMP/capture"
+          "$RUNNER_TEMP/capture"

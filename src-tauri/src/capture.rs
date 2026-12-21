@@ -19,7 +19,26 @@ pub fn start(app: &AppHandle) {
 }
 
 #[cfg(target_os = "macos")]
-pub fn start(_: &AppHandle) {
+pub fn start(app: &AppHandle) {
+    use tauri::Manager;
+    extern "C" {
+        fn classicchat_capture(view: *mut std::ffi::c_void);
+    }
+    for label in ["mini", "main"] {
+        if let Some(window) = app.get_webview_window(label) {
+            if window.is_focused().unwrap_or(false) {
+                let _ = window
+                    .with_webview(|platform| unsafe { classicchat_capture(platform.inner()) });
+                return;
+            }
+        }
+    }
+    // No focused conversation: keep the OS clipboard-only selection.
+    clipboard_only();
+}
+
+#[cfg(target_os = "macos")]
+fn clipboard_only() {
     use std::sync::atomic::{AtomicBool, Ordering};
     static CHOOSING: AtomicBool = AtomicBool::new(false);
     if CHOOSING.swap(true, Ordering::AcqRel) {

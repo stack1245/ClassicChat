@@ -1,0 +1,58 @@
+#import "../src-tauri/src/capture_mac.m"
+#include <assert.h>
+
+static void spin(double seconds) {
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (end.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:end];
+}
+
+static id js(WKWebView *web, NSString *code) {
+    __block id result;
+    [web evaluateJavaScript:code completionHandler:^(id value, NSError *error){
+        assert(!error);
+        result = value;
+    }];
+    for (int i=0; i<100 && !result; ++i) spin(.05);
+    assert(result);
+    return result;
+}
+
+int main(void) {
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        [NSApp finishLaunching];
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,600,400)
+            styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+        WKWebView *web = [[WKWebView alloc] initWithFrame:window.contentView.bounds];
+        window.contentView = web;
+        [window makeKeyAndOrderFront:nil];
+        [NSApp activateIgnoringOtherApps:YES];
+        [web loadHTMLString:@"<div id='prompt-textarea' contenteditable='true'>draft</div>"
+            "<script>let count=0;onpaste=e=>{e.preventDefault();count+=e.clipboardData.files.length}</script>"
+            baseURL:[NSURL URLWithString:@"https://chatgpt.com/"]];
+        spin(2);
+        [window makeFirstResponder:web];
+        js(web, @"document.querySelector('div').focus(); true");
+        spin(.3);
+        NSLog(@"URL %@ key %d responder %@ focus %@", web.URL, window.keyWindow,
+              window.firstResponder.class, js(web, composer));
+        assert(eligible(web, web.URL));
+        assert(!eligible(web, [NSURL URLWithString:@"https://chatgpt.com/c/other"]));
+        NSData *png = [[NSData alloc] initWithBase64EncodedString:
+            @"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" options:0];
+        NSPasteboard *board = NSPasteboard.generalPasteboard;
+        NSInteger before = board.changeCount;
+        attach(web, web.URL, nil, before);
+        attach(web, web.URL, png, before-1);
+        assert(board.changeCount == before);
+        attach(web, nil, png, before);
+        spin(.3);
+        assert([js(web, @"count") intValue] == 0);
+        attach(web, web.URL, png, board.changeCount);
+        spin(1);
+        assert([js(web, @"count===1 && document.querySelector('div').innerText==='draft'") boolValue]);
+        NSLog(@"PASS one PNG, draft retained, cancelled and mismatched targets skipped");
+    }
+}
