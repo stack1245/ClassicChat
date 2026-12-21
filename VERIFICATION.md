@@ -2,6 +2,20 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 점프 목록 화면과 클릭 검증 (eb85952)
+
+[이전 설치본 화면 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50902524958)에서 UI Automation으로 읽지 못했던 메뉴가 실제로 표시되는 것을 확인했다. 밝은 배경에서 기존 아이콘이 잘 보이지 않아 Windows 시스템 테마에 따라 아이콘을 선택하도록 변경했다. 어두운 배경용 기존 아이콘은 유지했다.
+
+[새 x64 일반 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50904493919)에서 시작 메뉴 ID와 대상, 각 Shell Link 제목·인수·아이콘 경로를 확인했다. 작업 표시줄 우클릭 후 밝은 테마 100% 배율에서 세 행의 글자 모양과 순서를 확인한 뒤 각각 클릭했다. Reload 뒤 프로세스 응답, Open companion window 뒤 미니창 생성, Quit ClassicChat 뒤 정상 종료와 제거를 확인했다. 새로고침에 따른 웹 콘텐츠 갱신, 어두운 테마 실화면과 실행 중 테마 변경은 이 시험에서 확인하지 않았다. 로컬 Rust 17개 시험과 Clippy가 통과했고 두 테마의 Shell Link 생성은 단위 시험으로 확인했다.
+
+dist/candidate-eb85952/v1.0.0에서 SHA256SUMS.txt 생성 및 재대조 완료. [x64 설치·트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50902951069), [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50904482465), [ARM64 빌드·설치](https://github.com/Stack1245/ClassicChat/actions/runs/50902954959), [재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50904486930) 통과. ARM64 포커스·트레이는 별도 미해결이다. macOS는 1a4ce48 DMG를 재사용했다. 기존 서명 및 공증 제약은 유지된다.
+
+| 파일 | SHA256 |
+| --- | --- |
+| ClassicChat-1.0.0-x64.exe | 31ab7e677c82c5f2ec29fb4343daa83297d434942f6534fcb777fef0a7248efd |
+| ClassicChat-1.0.0-arm64.exe | 138b11b9083a2bbe6f12592100b9414a03f4d368e9107aa86d684e28da075da1 |
+| ClassicChat_1.0.0_universal.dmg | d5ca8218a6e61f697105c58755ad3a2f3eb3523e79cdd523a9d1ffeaa183d056 |
+
 ## Windows x64 일반 설치와 점프 목록 개별 연결
 
 [일반 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50901120246)에서 52117d4 x64 설치본을 기본 경로에 설치했다. 시작 메뉴 바로가기의 System.AppUserModel.ID는 io.github.stack1245.classicchat이고 대상은 설치된 classicchat.exe였다. Windows가 기록한 CustomDestinations에서 Shell Link 3개를 분리하고 Windows 셸로 읽었다. 각 링크의 System.Title, 대상 실행 파일, 인수, 아이콘 경로와 인덱스 0이 아래 표와 순서대로 일치했다.
