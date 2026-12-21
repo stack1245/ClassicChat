@@ -362,6 +362,9 @@ try {
             [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
         }
         [ClassicTrayTest]::Launcher($mini)
+        Start-Sleep -Milliseconds 250
+        [System.Windows.Forms.Application]::DoEvents()
+        Write-Output "After toggle mini=$([ClassicTrayTest]::IsWindowVisible($mini)) editor=$([ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)) selection=$($editor.SelectionStart),$($editor.SelectionLength) draft=$($editor.Text -ceq 'sample draft')"
         Wait-ClassicCondition "external focus restored with selection 4,$length" {
             [System.Windows.Forms.Application]::DoEvents()
             ![ClassicTrayTest]::IsWindowVisible($mini) -and
