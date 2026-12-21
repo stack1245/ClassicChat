@@ -64,3 +64,7 @@ jobs:
           for pass in seed read; do
             WINDOW_RUN=4 WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
           done
+      - name: Verify signed-out login controls in both WKWebViews
+        if: "!cancelled() && steps.compile.outcome == 'success'"
+        timeout-minutes: 2
+        run: WINDOW_RUN=7 WINDOW_PASS=login src-tauri/target/debug/classicchat

@@ -299,6 +299,75 @@ fn check_settings(app: &AppHandle, restart: bool) {
     }
 }
 
+fn check_login(app: &AppHandle) {
+    for label in ["main", "mini"] {
+        if label == "mini" {
+            tray_click(app).unwrap();
+        }
+        let window = app.get_webview_window(label).unwrap();
+        let mut clicked = false;
+        let mut verified = false;
+        for _ in 0..100 {
+            thread::sleep(Duration::from_millis(250));
+            if !clicked {
+                clicked = js(
+                    &window,
+                    r#"(() => {
+                    if (location.origin !== 'https://chatgpt.com' || document.readyState !== 'complete') return false;
+                    const buttons = [...document.querySelectorAll('button,a')].filter(b => b.getClientRects().length && !b.disabled);
+                    const reject = buttons.find(b => /^(Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.innerText.trim()));
+                    if (reject) { reject.click(); return false; }
+                    const login = buttons.find(b => b.innerText.trim() === 'Log in');
+                    if (!login) return false;
+                    login.click();
+                    return true;
+                })()"#,
+                );
+                if clicked {
+                    println!("PASS {label} invoked Log in");
+                }
+            } else if js(
+                &window,
+                r#"(() => {
+                if (location.origin !== 'https://chatgpt.com') return false;
+                function visible(el) {
+                    const r = el.getBoundingClientRect();
+                    return !el.disabled && r.width > 0 && r.height > 0 &&
+                        r.left >= 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
+                        el.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2));
+                }
+                const buttons = [...document.querySelectorAll('button,a')].filter(visible);
+                return [...document.querySelectorAll('input[type=email],input[autocomplete=email]')].some(visible)
+                    && ['Google','Apple'].every(provider => buttons.some(b => b.innerText.trim() === 'Continue with '+provider));
+            })()"#,
+            ) {
+                println!("PASS {label} visible email, Google and Apple login controls");
+                verified = true;
+                break;
+            }
+        }
+        if !verified {
+            let ready = js(
+                &window,
+                "location.origin==='https://chatgpt.com' && document.readyState==='complete'",
+            );
+            let email = js(
+                &window,
+                "!!document.querySelector('input[type=email],input[autocomplete=email]')",
+            );
+            let google = js(
+                &window,
+                "document.body.innerText.includes('Continue with Google')",
+            );
+            let apple = js(
+                &window,
+                "document.body.innerText.includes('Continue with Apple')",
+            );
+            panic!("{label} login controls missing or clipped: ready={ready} clicked={clicked} email={email} google={google} apple={apple}");
+        }
+    }
+}
+
 fn check(app: &AppHandle) {
     match std::env::var("WINDOW_PASS").unwrap().as_str() {
         "corrupt" => {
@@ -326,6 +395,7 @@ fn check(app: &AppHandle) {
         }
         "configure" => return check_settings(app, false),
         "configured" => return check_settings(app, true),
+        "login" => return check_login(app),
         "seed" => return check_storage(app, true),
         "read" => return check_storage(app, false),
         _ => {}
