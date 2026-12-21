@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 11 ARM64 일반 설치본 점프 목록 (fe86db0)
+
+2566bdd ARM64 설치 파일로 [밝은 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50913769362)와 [어두운 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50913797965) 모두 통과했다. 설치 해시와 등록, 시작 메뉴 ID, 개별 Shell Link와 테마별 아이콘 경로를 확인했다. 실제 작업 표시줄에서 우클릭한 뒤 세 행의 순서와 표시를 확인하고 각 항목을 클릭했다. Reload 후 같은 메인 창에서 ChatGPT 문서의 접근성 식별자가 변경됐고 미니창 생성, 정상 종료, 제거까지 통과했다. 화면은 dist/jump-50913769362.png와 dist/jump-50913797965.png에 보존했다.
+
+메뉴를 연 뒤 작업 표시줄 버튼이 44픽셀 이동한 사례가 있어 화면 대조 기준을 우클릭 당시 좌표로 고정했다. 앱 바이너리는 그대로다. 영문 Windows 11 가상 머신 100% 배율에서 확인했으며 Windows 10 최소 빌드나 다른 배율은 포함하지 않는다.
+
 ## Windows 11 ARM64 설치본 포커스와 트레이 재검증 (5f9c0df)
 
 2566bdd ARM64 설치본으로 [첫 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50911860070)과 [독립 재시험](https://github.com/Stack1245/ClassicChat/actions/runs/50912236547)이 모두 통과했다. 아래 과거 기록에서 미해결이던 Windows 11 ARM64 호스트의 포커스와 트레이 실패를 해소했다. 앱 및 설치 파일은 변경하지 않았다.
