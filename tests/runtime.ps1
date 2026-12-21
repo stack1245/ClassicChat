@@ -60,3 +60,14 @@ foreach ($version in '', '0.0.0.0') {
     if ($process.ExitCode -ne 1 -or (Test-Path $target)) { throw 'Invalid registration accepted' }
     Write-Host "PASS silent setup rejected registration [$version]"
 }
+# Positive control using the same redirected HKCU registration and payload.
+Set-ItemProperty "HKCU:\$key" -Name pv -Value '130.0.2849.80'
+$process = Start-Process $setup -ArgumentList "$options /VERYSILENT /SUPPRESSMSGBOXES" -WindowStyle Hidden -PassThru -Wait
+if ($process.ExitCode -ne 0) { throw 'Valid version registration rejected' }
+$installed = Join-Path $target 'classicchat.exe'
+if ((Get-FileHash $installed).Hash -ne (Get-FileHash src-tauri/target/release/classicchat.exe).Hash) {
+    throw 'Installed app does not match the candidate'
+}
+$process = Start-Process (Join-Path $target 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -PassThru -Wait
+if ($process.ExitCode -ne 0 -or (Test-Path $installed)) { throw 'Fixture uninstall failed' }
+Write-Host 'PASS positive registration, installed app hash and uninstall'
