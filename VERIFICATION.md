@@ -2,6 +2,15 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 연결 실패 후 대화와 로그아웃 경로 재시도 (0846de8)
+
+오류 페이지의 Try again과 앱 새로고침이 일반 대화, GPT 대화 및 로그아웃 경로를 재사용한다. 원래 쿼리와 프래그먼트는 제거한다. 다른 경로는 홈으로 복귀한다. 로컬 Rust 시험 17개, Node 시험 10개와 Clippy가 통과했다. 로그아웃 경로 복원은 Rust 단위 시험으로 확인했다.
+
+- [Windows x64 WebView2](https://github.com/Stack1245/ClassicChat/actions/runs/50893946406)에서 로컬 연결 실패 후 홈 복귀를 확인했다. 별도로 생성한 오류 화면에서 버튼과 새로고침 모두 /c/qa-123으로 요청하는 것을 전송 전에 확인했다.
+- [macOS 15 Intel 및 Apple Silicon WKWebView](https://github.com/Stack1245/ClassicChat/actions/runs/50893941740)에서 로컬 연결을 응답 전에 끊고 오류 페이지의 버튼을 클릭했다. 원래 탐색 정책에서 /g/g-test/c/qa-123 경로를 확인하고 취소했다.
+
+실제 로그인 계정의 대화 로딩 및 로그아웃 완료는 확인하지 않았다. 8cd2c21 설치 파일에는 이 변경이 없다.
+
 ## Windows x64 오류 화면에서 로그아웃 명령 (258e21d)
 
 [네이티브 시험 7회](https://github.com/Stack1245/ClassicChat/actions/runs/50892409843)가 통과했다. 격리 프로필에서 미니창, 인증 팝업과 시험용 캡처 선택 창을 연 뒤 메인 창에 로컬 연결 오류 화면을 표시하고 숨겼다. 앱의 로그아웃 함수를 실행해 WebView2의 첫 이동 주소가 `https://chatgpt.com/auth/logout`임을 확인했다. 메인 창은 표시 상태로 복원됐고 세 보조 창은 모두 닫혔다. 기존 대화 경로 복귀 시험도 통과했다.
