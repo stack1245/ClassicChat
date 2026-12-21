@@ -60,7 +60,10 @@ try {
         $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
         if (Test-Path $config) { throw 'Expected a clean runner' }
         $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP "Webview-$id"
-        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1'
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+        $listener.Start()
+        try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
         $app = Start-Process $exe -WindowStyle Hidden -PassThru
         try {
             for ($attempt=0; $attempt -lt 60; $attempt++) {
@@ -72,8 +75,13 @@ try {
             if ($app.MainWindowTitle -ne 'ClassicChat' -or !$app.Responding) { throw 'No responsive window' }
             if ((Get-Content $config -Raw | ConvertFrom-Json).launcherTarget -ne 'mini') { throw 'Wrong target' }
             Write-Output 'Installed application launched and initialized mini as the default target'
-            $portFile = Join-Path $env:WEBVIEW2_USER_DATA_FOLDER 'EBWebView/DevToolsActivePort'
-            $port = [int](Get-Content $portFile -First 1)
+            for ($attempt=0; $attempt -lt 60; $attempt++) {
+                try {
+                    $info = Invoke-RestMethod "http://127.0.0.1:$port/json/version" -TimeoutSec 2
+                    if ($info.Browser) { break }
+                } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (!$info.Browser) { throw 'Test WebView did not start' }
             node "$PSScriptRoot/webview.js" $port $id external
             if ($LASTEXITCODE) { throw 'External navigation check failed' }
         } finally {
