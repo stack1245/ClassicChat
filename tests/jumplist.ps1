@@ -103,6 +103,29 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
         }
     }
     Write-Host 'PASS jump list labels, arguments and icons persisted in order'
+    # Shell Link headers are preceded by CLSIDs in a CustomDestinations stream.
+    # Decode a copy with the Windows shell. Never execute the extracted links.
+    $signature = '\x4c\x00\x00\x00\x01\x14\x02\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00\x46'
+    $headers = [regex]::Matches([Text.Encoding]::Latin1.GetString($bytes), $signature)
+    if ($headers.Count -ne 3) { throw "Expected three Shell Links, got $($headers.Count)" }
+    $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+    $shell = (New-Object -ComObject Shell.Application).Namespace($scratch.FullName)
+    $reader = New-Object -ComObject WScript.Shell
+    for ($i=0; $i -lt 3; $i++) {
+        $start = $headers[$i].Index
+        $end = if ($i -lt 2) { $headers[$i+1].Index - 16 } else { $bytes.Length - 4 }
+        $path = Join-Path $scratch.FullName "$i.lnk"
+        [IO.File]::WriteAllBytes($path,$bytes[$start..($end-1)])
+        $link = $reader.CreateShortcut($path)
+        $title = $shell.ParseName("$i.lnk").ExtendedProperty('System.Title')
+        $expectedArg = @('--open-companion','--reload','--quit')[$i]
+        $icon = Join-Path (Split-Path $Owner.Path) @('companion.ico','reload.ico','quit.ico')[$i]
+        if ($title -cne $tasks[$i] -or $link.TargetPath -ne $Owner.Path -or
+            $link.Arguments -cne $expectedArg -or $link.IconLocation.Replace(', ', ',') -ne "$icon,0") {
+            throw "Link $i mismatch $title $($link.TargetPath) $($link.Arguments) $($link.IconLocation)"
+        }
+        Write-Host "PASS decoded link $title $expectedArg $icon"
+    }
 }
 if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
 Invoke-JumpTask 1
