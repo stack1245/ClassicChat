@@ -43,13 +43,16 @@ int main(void) {
         window.contentView = web;
         [window makeKeyAndOrderFront:nil];
         [NSApp activateIgnoringOtherApps:YES];
-        [web loadHTMLString:@"<div id='prompt-textarea' contenteditable='true'>draft</div>"
-            "<script>let count=0;onpaste=e=>{e.preventDefault();count+=e.clipboardData.files.length}</script>"
-            baseURL:[NSURL URLWithString:@"https://chatgpt.com/"]];
-        spin(2);
-        [window makeFirstResponder:web];
-        js(web, @"document.querySelector('div').focus(); true");
-        spin(.3);
+        void (^loadComposer)(void) = ^{
+            [web loadHTMLString:@"<div id='prompt-textarea' contenteditable='true'>draft</div>"
+                "<script>let count=0;onpaste=e=>{e.preventDefault();count+=e.clipboardData.files.length}</script>"
+                baseURL:[NSURL URLWithString:@"https://chatgpt.com/"]];
+            spin(2);
+            [window makeFirstResponder:web];
+            js(web, @"document.querySelector('div').focus(); true");
+            spin(.3);
+        };
+        loadComposer();
         NSLog(@"URL %@ key %d responder %@ focus %@", web.URL, window.keyWindow,
               window.firstResponder.class, js(web, composer));
         assert(eligible(web, web.URL));
@@ -72,6 +75,14 @@ int main(void) {
         spin(.5);
         assert([js(web, @"count") intValue] == 0);
         NSLog(@"PASS replaced composer refused at same URL");
+        beginSelection(web);
+        NSURL *sameURL = web.URL;
+        loadComposer();
+        assert(eligible(web, sameURL) && [js(web, composer) boolValue]);
+        attach(web, sameURL, png, board.changeCount);
+        spin(.5);
+        assert([js(web, @"count") intValue] == 0);
+        NSLog(@"PASS reloaded composer refused at same URL");
         beginSelection(web);
         attach(web, web.URL, png, board.changeCount);
         spin(1);
