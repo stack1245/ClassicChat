@@ -40,14 +40,29 @@ const retry = byId("retry");
 const record = byId("record");
 const capture = byId("capture");
 
+// Only translate modifier tokens. Keep the registered shortcut format on disk.
+function keyNames(value, storing = false) {
+  if (!saved?.macKeyNames) return value;
+  const names = storing
+    ? { option: "Alt", command: "Super", cmd: "Super", control: "Ctrl" }
+    : { alt: "Option", super: "Command", cmd: "Command", ctrl: "Control" };
+  const parts = value.split("+");
+  const key = parts.pop();
+  return [...parts.map(part => {
+    const token = part.trim().toLowerCase();
+    return Object.hasOwn(names, token) ? names[token] : part;
+  }), key].join("+");
+}
+
 function render() {
   if (saved) {
     for (const control of switches) control.checked = saved[control.id];
     target.value = saved.launcherTarget;
     byId("startupApps").hidden = !saved.windowsStartup;
-    if (!dirty) shortcut.value = saved.shortcut;
+    shortcut.placeholder = keyNames(copy.hint);
+    if (!dirty) shortcut.value = keyNames(saved.shortcut);
     byId("status").textContent = saved.activeShortcut
-      ? copy.active(saved.activeShortcut) : copy.inactive;
+      ? copy.active(keyNames(saved.activeShortcut)) : copy.inactive;
     byId("version").textContent = copy.version(saved.appVersion);
     byId("controls").disabled = false;
   }
@@ -129,7 +144,7 @@ record.addEventListener("keydown", event => {
     return;
   }
   parts.push(event.code.replace(/^(Key|Digit)/, ""));
-  shortcut.value = parts.join("+");
+  shortcut.value = keyNames(parts.join("+"));
   edit();
   setRecording(false, shortcut.value + " recorded. Select Apply to save.");
   byId("apply").focus();
@@ -139,7 +154,7 @@ shortcut.addEventListener("input", edit);
 byId("editor").addEventListener("submit", event => {
   event.preventDefault();
   capture.textContent = "";
-  sync({ shortcut: shortcut.value.trim() });
+  sync({ shortcut: keyNames(shortcut.value.trim(), true) });
 });
 for (const control of switches) {
   control.addEventListener("change", () => sync({ [control.id]: control.checked }));

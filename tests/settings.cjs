@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const read = ext => fs.readFileSync(__dirname + "/../ui/settings." + ext, "utf8");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-async function setup(offline = false) {
+async function setup(offline = false, macKeyNames = false) {
   const html = read("html");
   const nodes = {};
   const document = {
@@ -21,7 +21,7 @@ async function setup(offline = false) {
       focus() { document.activeElement = this; }
     };
   }
-  const state = { shortcut: "Alt+Space", activeShortcut: "Alt+Space", launcherTarget: "main" };
+  const state = { macKeyNames, shortcut: "Alt+Space", activeShortcut: "Alt+Space", launcherTarget: "main" };
   const calls = [];
   const window = {
     addEventListener(type, fn) { this[type] = fn; },
@@ -50,6 +50,27 @@ async function setup(offline = false) {
     submit() { nodes.editor.submit({ preventDefault() {} }); }
   };
 }
+
+test("Mac modifiers render in native terms while retaining portable settings", async () => {
+  const ui = await setup(false, true);
+  assert.equal(ui.shortcut.placeholder, "Option+Space");
+  assert.equal(ui.shortcut.value, "Option+Space");
+  assert.equal(ui.status.textContent, "Active shortcut: Option+Space");
+  ui.record.click();
+  ui.key("KeyJ", { altKey: true, metaKey: true });
+  assert.equal(ui.shortcut.value, "Option+Command+J");
+  ui.submit();
+  await flush();
+  assert.equal(ui.state.shortcut, "Alt+Super+J");
+  assert.equal(ui.shortcut.value, "Option+Command+J");
+  ui.shortcut.value = "control+option+Space";
+  ui.shortcut.input();
+  ui.submit();
+  await flush();
+  assert.equal(ui.state.shortcut, "Ctrl+Alt+Space");
+  assert.equal(ui.shortcut.value, "Control+Option+Space");
+  assert.equal(ui.status.textContent, "Active shortcut: Option+Space");
+});
 
 test("recording requires a modifier and explicit Apply", async () => {
   const ui = await setup();

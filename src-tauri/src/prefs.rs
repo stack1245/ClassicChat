@@ -51,6 +51,7 @@ pub struct State {
     error: Option<String>,
     app_version: String,
     windows_startup: bool,
+    mac_key_names: bool,
 }
 pub struct Model(Mutex<State>);
 fn register_first(
@@ -95,6 +96,7 @@ impl Model {
             error,
             app_version: app.package_info().version.to_string(),
             windows_startup: cfg!(windows),
+            mac_key_names: cfg!(target_os = "macos"),
         })))
     }
 }

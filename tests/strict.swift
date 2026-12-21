@@ -18,6 +18,13 @@ final class Check: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor in
             do {
+                if webView.url?.lastPathComponent == "settings.html" {
+                    let result = try await webView.callAsyncJavaScript(
+                        read("tests/mac-settings.js"), arguments: [:], in: nil, contentWorld: .page)
+                    guard result as? Bool == true else { exit(1) }
+                    print("PASS WKWebView Option and Command shortcut display, recording and storage")
+                    exit(0)
+                }
                 let origin = try await webView.evaluateJavaScript("location.origin") as! String
                 let script = try read("ui/classic.js")
                     .replacingOccurrences(of: "__ORIGIN__", with: quote(origin))
@@ -34,7 +41,18 @@ final class Check: NSObject, WKNavigationDelegate {
                     }
                 }
                 print("PASS WKWebView strict CSP fallback, protected content and cleanup")
-                exit(0)
+                let settings = URL(fileURLWithPath: "ui/settings.html").standardizedFileURL
+                let stub = """
+                window.qaPrefs = {macKeyNames:true, shortcut:'Alt+Space', activeShortcut:'Ctrl+Alt+Space',
+                  launcherTarget:'mini', appVersion:'1.0.0'};
+                window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async(name,args)=>{
+                  if(name==='update_settings') Object.assign(window.qaPrefs,args.patch);
+                  return {...window.qaPrefs};
+                }}};
+                """
+                webView.configuration.userContentController.addUserScript(
+                    WKUserScript(source: stub, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                webView.loadFileURL(settings, allowingReadAccessTo: settings.deletingLastPathComponent())
             } catch { print(error); exit(1) }
         }
     }
