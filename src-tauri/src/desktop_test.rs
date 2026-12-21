@@ -69,6 +69,55 @@ fn js(window: &Window, script: &str) -> bool {
         .is_ok_and(|v| v == "true")
 }
 
+fn live_draft(app: &AppHandle) {
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert!(std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some());
+    let main = app.get_webview_window("main").unwrap();
+    show(&main).unwrap();
+    tray_click(app).unwrap();
+    let mini = app.get_webview_window("mini").unwrap();
+    eventually("empty live companion composer", || {
+        js(
+            &mini,
+            r#"(()=>{
+        if(location.origin!=='https://chatgpt.com' || document.readyState!=='complete')return false;
+        [...document.querySelectorAll('button')].find(b=>/^(Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.textContent.trim()))?.click();
+        const c=[...document.querySelectorAll('textarea,[contenteditable=true]')].find(e=>
+            e.getClientRects().length && !e.disabled && !e.readOnly &&
+            (e.id.includes('prompt') || e.id.includes('composer') || e.closest('form')));
+        if(!c || (c.value??c.innerText).trim())return false;
+        c.focus();
+        if(window.__draftField!==c){window.__draftField=c;window.__draftSince=performance.now();}
+        return document.activeElement===c && performance.now()-window.__draftSince>600;
+    })()"#,
+        )
+    });
+    for key in [0x51, 0x41, 0x54] {
+        assert!(hosted_keys(&mini, &[key]));
+    }
+    assert!(hosted_keys(&mini, &[0x10, 0x25]));
+    let intact = r#"(()=>{
+        const c=window.__draftField;
+        if(!c?.isConnected || document.activeElement!==c || !document.hasFocus())return false;
+        const text=(c.value??c.innerText).trim();
+        const selection=c.value===undefined?getSelection().toString():text.slice(c.selectionStart,c.selectionEnd);
+        return text==='qat' && selection==='t';
+    })()"#;
+    eventually("draft with last character selected", || js(&mini, intact));
+    assert!(hosted_keys(&mini, &[0x11, 0x10, 0x4d]));
+    eventually("handoff hides mini and focuses main", || {
+        !mini.is_visible().unwrap() && main.is_focused().unwrap()
+    });
+    tray_click(app).unwrap();
+    eventually(
+        "original composer, draft, focus and selection restored",
+        || js(&mini, intact),
+    );
+}
+
 fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     assert!(mini.menu().is_none() && main.menu().is_none());
     println!("PASS no menu attached to mini or main");
@@ -786,7 +835,9 @@ fn native_windows() {
             thread::spawn(move || {
                 let b = a.clone();
                 let ok = thread::spawn(move || {
-                    if std::env::var_os("CLASSICCHAT_CHECK_BROWSER").is_some() {
+                    if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("1"){
+                        live_draft(&b);
+                    } else if std::env::var_os("CLASSICCHAT_CHECK_BROWSER").is_some() {
                         external_link(&b);
                     } else if std::env::var("CLASSICCHAT_TEST_RESTART").as_deref()==Ok("logout"){
                         popup_and_logout(&b);

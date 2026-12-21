@@ -16,3 +16,6 @@ jobs:
       - run: npm ci
       - run: ./tests/native.ps1
         shell: pwsh
+      - name: Check unsent draft and selection on companion recall
+        run: ./tests/native.ps1 -DraftOnly
+        shell: pwsh

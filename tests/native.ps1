@@ -1,4 +1,8 @@
+param([switch]$DraftOnly)
 $ErrorActionPreference = 'Stop'
+if ($DraftOnly -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true')) {
+    throw 'Draft test requires a hosted desktop'
+}
 $env:CLASSICCHAT_TEST_ID = [guid]::NewGuid().ToString('N')
 $env:CLASSICCHAT_TEST_RESTART = $null
 $name = 'io.github.stack1245.classicchat.qa' + $env:CLASSICCHAT_TEST_ID
@@ -8,10 +12,14 @@ $profiles = foreach ($root in @($env:APPDATA,$env:LOCALAPPDATA)) {
     $path
 }
 try {
+    $oldDraft = $env:CLASSICCHAT_DRAFT_TEST
+    $env:CLASSICCHAT_DRAFT_TEST = $null
     $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
     $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
     $env:WEBVIEW2_USER_DATA_FOLDER = $profiles[1]
-    foreach ($pass in 1,2,3,4,5,6) {
+    $passes = if ($DraftOnly) { 0 } else { 1..6 }
+    foreach ($pass in $passes) {
+        if ($pass -eq 0) { $env:CLASSICCHAT_DRAFT_TEST = '1' }
         $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
         if ($pass -eq 2) { $env:CLASSICCHAT_TEST_RESTART = '1' }
         if ($pass -in 3,4) {
@@ -52,6 +60,7 @@ try {
         Start-Sleep 3
     }
 } finally {
+    $env:CLASSICCHAT_DRAFT_TEST = $oldDraft
     $env:WEBVIEW2_USER_DATA_FOLDER = $oldData
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $oldArgs
     $env:CLASSICCHAT_TEST_ID = $null
