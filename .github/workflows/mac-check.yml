@@ -118,6 +118,7 @@ jobs:
                       traces.append(sequence.isEmpty ? "-" : sequence)
                   }
                   print("Carbon control hold=\(duration) traces=\(traces)")
+                  guard traces.allSatisfy({ $0 == "DU" }) else { exit(1) }
               }
               exit(0)
           }
@@ -127,6 +128,8 @@ jobs:
               guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
                     app.bundleIdentifier == "io.github.stack1245.classicchat" else { exit(1) }
               press(UInt32(CommandLine.arguments[3])!)
+              // Keep the sender alive while WindowServer dispatches both events.
+              usleep(400_000)
               exit(0)
           }
           if CommandLine.arguments[2] == "terminate" {
