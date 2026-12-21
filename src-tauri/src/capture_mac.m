@@ -14,20 +14,34 @@ static NSString *const composer =
     @"document.activeElement?.id === 'prompt-textarea' && "
      "document.activeElement.matches('textarea:not(:disabled):not([readonly]),[contenteditable=true]')";
 
+// A private world keeps the identity check independent of page scripts. The
+// weak set neither retains a detached editor nor survives a document reload.
+static void checkComposer(WKWebView *view, BOOL begin, void (^done)(id, NSError *)) {
+    NSString *script = [NSString stringWithFormat:
+        @"(()=>{const editor=document.activeElement; const ok=(%@);"
+         "const previous=globalThis.selectionTarget;"
+         "globalThis.selectionTarget=%@ && ok ? new WeakSet([editor]) : null;"
+         "return !!(ok && (%@ || previous?.has(editor)));})()",
+        composer, begin ? @"true" : @"false", begin ? @"true" : @"false"];
+    [view evaluateJavaScript:script inFrame:nil
+              inContentWorld:[WKContentWorld worldWithName:@"ClassicChatSelection"]
+           completionHandler:done];
+}
+
 static void attach(WKWebView *view, NSURL *original, NSData *png, NSInteger generation) {
     NSPasteboard *board = NSPasteboard.generalPasteboard;
     if (!png.length || generation != board.changeCount) return;
     [board clearContents];
     if (![board setData:png forType:NSPasteboardTypePNG] || !eligible(view, original)) return;
     NSInteger written = board.changeCount;
-    [view evaluateJavaScript:composer completionHandler:^(id focused, NSError *error) {
+    checkComposer(view, NO, ^(id focused, NSError *error) {
         if (error || ![focused isEqual:@YES] || !eligible(view, original) ||
             board.changeCount != written) return;
         NSResponder *target = view.window.firstResponder;
         if ([target isKindOfClass:NSView.class] && [(NSView *)target isDescendantOf:view]) {
             [NSApp sendAction:@selector(paste:) to:target from:view];
         }
-    }];
+    });
 }
 
 void classicchat_capture(void *ptr) {
@@ -36,7 +50,7 @@ void classicchat_capture(void *ptr) {
     WKWebView *view = (__bridge WKWebView *)ptr;
     NSURL *original = view.URL;
     choosing = YES;
-    [view evaluateJavaScript:composer completionHandler:^(id focused, NSError *error) {
+    checkComposer(view, YES, ^(id focused, NSError *error) {
         BOOL canPaste = !error && [focused isEqual:@YES] && eligible(view, original);
         NSInteger generation = NSPasteboard.generalPasteboard.changeCount;
         __weak WKWebView *source = view;
@@ -61,5 +75,5 @@ void classicchat_capture(void *ptr) {
                 attach(source, canPaste ? original : nil, image, generation);
             });
         });
-    }];
+    });
 }

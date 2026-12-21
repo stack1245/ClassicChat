@@ -22,6 +22,16 @@ static id js(WKWebView *web, NSString *code) {
     return result;
 }
 
+static void beginSelection(WKWebView *web) {
+    __block BOOL ready = NO;
+    checkComposer(web, YES, ^(id value, NSError *error) {
+        assert(!error && [value isEqual:@YES]);
+        ready = YES;
+    });
+    for (int i=0; i<100 && !ready; ++i) spin(.05);
+    assert(ready);
+}
+
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
@@ -54,6 +64,15 @@ int main(void) {
         attach(web, nil, png, before);
         spin(.3);
         assert([js(web, @"count") intValue] == 0);
+        beginSelection(web);
+        js(web, @"const old=document.querySelector('div'); const fresh=old.cloneNode(true);"
+                "old.replaceWith(fresh); fresh.focus(); true");
+        assert([js(web, composer) boolValue]);
+        attach(web, web.URL, png, board.changeCount);
+        spin(.5);
+        assert([js(web, @"count") intValue] == 0);
+        NSLog(@"PASS replaced composer refused at same URL");
+        beginSelection(web);
         attach(web, web.URL, png, board.changeCount);
         spin(1);
         assert([js(web, @"count===1 && document.querySelector('div').innerText==='draft'") boolValue]);
