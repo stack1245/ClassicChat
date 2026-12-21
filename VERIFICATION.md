@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 Universal DMG 제거와 재설치
+
+Intel과 Apple Silicon의 GitHub 호스트에서 [후보 DMG](https://github.com/Stack1245/ClassicChat/actions/runs/50896774867)의 해시를 확인하고 임시 폴더에 설치했다. [기본 창 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50923185309)에서 처음 실행한 메인 창은 912×596이었다. [사용자 지정 창 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50923628177)에서는 앱 종료 후 저장 파일에 좌표 (78, 94)와 크기 752×484를 지정했다. 앱 번들만 제거하고 같은 DMG를 다시 마운트해 설치했다. 두 환경 모두 제거 전과 재설치 후 숨김 시작, 재호출 시 단일 창의 지정 좌표와 크기, 종료 후 프로세스 소멸, 최종 번들 제거 및 settings.json 바이트 일치 검사를 통과했다.
+
+두 환경에서 번들 서명 무결성 검사는 통과했으나 앱과 DMG의 stapler validate는 종료 코드 65, Gatekeeper의 spctl 평가는 종료 코드 3으로 실패했다. 이 진단은 기능 시험 성공과 별도로 집계한다. macOS 14 실기와 원본 앱의 배치 대조는 이 시험에서 확인하지 않았다.
+
 ## macOS 15 WKWebView의 Google·Apple 계정 입력 화면
 
 [a58023a 실행 기록](https://github.com/Stack1245/ClassicChat/actions/runs/50922007302)에서 Intel과 Apple Silicon 각각 메인 창·미니창과 Google·Apple의 네 조합이 모두 통과했다. 각 조합은 별도 앱 식별자로 실행했다. ChatGPT에서 Log in과 제공자 버튼을 누른 뒤 표시된 앱 웹뷰의 HTTPS 출처와 문서 출처가 해당 제공자의 허용 목록에 있는지 확인했다. 계정 입력란이 편집 가능하고 화면에서 중앙을 클릭할 수 있는 상태인지 검사했다.
