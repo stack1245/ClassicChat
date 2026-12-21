@@ -10,8 +10,10 @@ public static class JumpInput {
 }
 '@
 function Invoke-JumpClick($Element,[switch]$Right) {
-    $point = $Element.GetClickablePoint()
-    if (![JumpInput]::SetCursorPos($point.X,$point.Y)) { throw 'Pointer unavailable' }
+    $rect = $Element.Current.BoundingRectangle
+    Write-Host "Shell bounds $rect"
+    if ($rect.IsEmpty -or $rect.Width -lt 2 -or $rect.Height -lt 2) { throw 'Missing shell bounds' }
+    if (![JumpInput]::SetCursorPos(($rect.X+$rect.Width/2),($rect.Y+$rect.Height/2))) { throw 'Pointer unavailable' }
     Start-Sleep -Milliseconds 150
     $down = if ($Right) { 8 } else { 2 }
     [JumpInput]::mouse_event($down,0,0,0,[UIntPtr]::Zero)
@@ -22,7 +24,7 @@ function Invoke-JumpTask([int]$Index) {
     $bar = [AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $children = $bar.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition)
     $buttons = @($children | Where-Object {
-        $_.Current.Name -match '^ClassicChat' -and $_.Current.ClassName -notmatch 'Notify|TrayIcon'
+        $_.Current.Name -match '^ClassicChat' -and $_.Current.ClassName -match 'TaskListButton'
     })
     foreach ($button in $buttons) { Write-Host "Candidate $($button.Current.Name) $($button.Current.ClassName)" }
     if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
