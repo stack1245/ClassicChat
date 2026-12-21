@@ -28,6 +28,7 @@
 | 외부 링크 전달 | [Windows 별도 시험](https://github.com/stack1245/ClassicChat/actions/runs/50800111136)에서 메인 웹뷰의 외부 HTTP 이동 요청이 Rust 내비게이션 처리기를 거쳐 임시 루프백 서버에 도착했습니다. 메인 문서의 출처·탐색 시작 시각 및 앱 웹뷰 1개 유지도 확인했습니다. ARM64 실행기에서 같은 검사를 시도했을 때 디버깅 포트를 열지 못해 x64 네이티브 시험으로 분리했습니다. |
 | SHA256 | 아래 세 파일을 tests/checksums.ps1로 dist/v1.0.0에 모아 SHA256SUMS.txt를 생성하고 각 복사본을 재검증했습니다. |
 | 인라인 스타일 차단 | tests/strict.html의 style-src 'none' 조건에서 Windows WebView2와 [macOS 15 Intel·Apple Silicon WKWebView](https://github.com/stack1245/ClassicChat/actions/runs/50800954888)가 모두 통과했습니다. 동일한 Classic Mode 코드로 생성한 대체 스타일시트 1개와 규칙 3개, 중복 적용 방지, 안내 버튼 숨김·복구, 본문·입력 내용 보존과 잔여 스타일 제거를 확인했습니다. 이 시험은 오프라인 문서에서 실행했으며 실제 로그인 후 선택자 일치 여부는 별도입니다. |
+| Windows 설정 화면 | tests/native.ps1과 tests/settings-live.js에서 실제 settings.html을 불러와 밝은 테마와 어두운 테마 각각 380×480, 520×480에서 배경색과 가로 넘침 없음을 확인했습니다. 설정 웹뷰에만 Tab, Enter, Escape, Ctrl+Shift+F9를 전달해 녹화·취소·적용 후 설정 IPC 조회값까지 두 너비에서 확인했습니다. OS 전역 단축키는 기록 중 비활성화하고 이후 복원했습니다. |
 | 출시 전 실기 | 로그인 후 세션과 IdP 인증 완료, 로그인 후 DOM, 실제 사이트에서 WKWebView 로그인과 대화 동작, 단축키 입력·트레이 전체 메뉴, 다중 모니터, 최소 OS와 Mac 상호작용 등은 미검증입니다. 코드 서명과 공증은 적용하지 않았습니다. |
 
 ~~~text

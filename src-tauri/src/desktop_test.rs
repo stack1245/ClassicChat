@@ -59,6 +59,27 @@ fn exercise(app: &AppHandle) {
             "document.getElementById('controls')?.disabled===false",
         )
     });
+    if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some()
+        && std::env::var_os("CLASSICCHAT_TEST_ID").is_some()
+    {
+        change(app, json!({"shortcutEnabled":false})).unwrap();
+        let script =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/settings-live.js");
+        assert!(std::process::Command::new("node")
+            .arg(script)
+            .status()
+            .unwrap()
+            .success());
+        change(app, json!({"shortcut":"Alt+Space"})).unwrap();
+        change(app, json!({"shortcutEnabled":true}))
+            .or_else(|_| {
+                change(
+                    app,
+                    json!({"shortcut":"Ctrl+Alt+Space","shortcutEnabled":true}),
+                )
+            })
+            .unwrap();
+    }
     eventually("mini origin", || {
         js(
             &mini,

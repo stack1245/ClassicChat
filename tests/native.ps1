@@ -8,7 +8,11 @@ $profiles = foreach ($root in @($env:APPDATA,$env:LOCALAPPDATA)) {
     $path
 }
 try {
+    $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+    $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
+    $env:WEBVIEW2_USER_DATA_FOLDER = $profiles[1]
     foreach ($pass in 1,2,3,4) {
+        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = if ($pass -eq 1) { '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1' } else { $null }
         if ($pass -eq 2) { $env:CLASSICCHAT_TEST_RESTART = '1' }
         if ($pass -eq 3) {
             $env:CLASSICCHAT_TEST_RESTART = 'offscreen'
@@ -38,8 +42,11 @@ try {
         Start-Sleep 3
     }
 } finally {
+    $env:WEBVIEW2_USER_DATA_FOLDER = $oldData
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $oldArgs
     $env:CLASSICCHAT_TEST_ID = $null
     $env:CLASSICCHAT_TEST_RESTART = $null
+    Start-Sleep 3
     Add-Type -AssemblyName Microsoft.VisualBasic
     foreach ($path in $profiles) {
         if (!(Test-Path -LiteralPath $path)) { continue }
