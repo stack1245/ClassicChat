@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 설치본 Option+Space 연속 입력
+
+[입력 시간 분리 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50925926276)에서 누름과 뗌 사이에 대기 없이 입력 프로세스를 종료하면 두 호스트 모두 2초와 4초 관찰 시점에 전환 누락이 있었다. [독립 Carbon 대조군](https://github.com/Stack1245/ClassicChat/actions/runs/50926825018)은 입력 프로세스를 유지했을 때 누름과 뗌을 60회 모두 순서대로 받았다.
+
+동일한 DMG에서 키를 뗀 후 입력 프로세스를 400ms 유지했다. [첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50927307900)과 [반복 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50927903779) 모두 Intel·Apple Silicon의 최초 설치와 재설치에서 각 0·25·100ms의 누름 간격으로 미니창을 열고 숨겼다. 입력 도구 종료 2초와 4초 후 모두 예상한 창 상태였다.
+
+반복 시험에서는 추가로 각 환경에서 한 프로세스로 10회씩 총 40회 입력했다. 매 입력 350ms 후 기존 메인 창의 좌표와 크기를 확인하고 홀수 회에는 440×572 미니창이 표시되고 짝수 회에는 메인 창만 남는지 검사했다. 모두 통과했다. 시험 도구만 변경했으며 최초 실패의 원인과 물리 키보드 동작은 확정하지 않았다.
+
 ## macOS 15 설치본 Option+Space
 
 [Intel과 Apple Silicon 실행 기록](https://github.com/Stack1245/ClassicChat/actions/runs/50925394447)에서 동일한 Universal DMG 설치 직후와 재설치 후 총 네 차례 열기·숨기기를 확인했다. GitHub 호스트의 CGEvent로 Option 플래그가 있는 Space 누름과 뗌을 100ms 간격으로 전달했다. 각 입력 4초 후 창 목록을 조회했다. 첫 입력 후 메인 창과 440×572 미니창이 나타났고 두 번째 입력 후 기존 좌표와 크기의 메인 창만 남았다. 미니창 좌표는 호스트별로 (292, 125)와 (740, 411)이며 재설치 후에도 각각 같았다.
