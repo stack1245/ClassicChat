@@ -2,6 +2,10 @@ name: Windows installed jump list
 on:
   workflow_dispatch:
     inputs:
+      legacy_shell:
+        description: Test on the Windows Server 2022 taskbar
+        type: boolean
+        default: false
       run_id:
         description: Successful Windows x64 build run on main
         required: true
@@ -15,7 +19,7 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.legacy_shell && 'windows-2022' || 'windows-latest' }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
