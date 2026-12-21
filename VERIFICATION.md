@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 11 ARM64 설치본 포커스와 트레이 재검증 (5f9c0df)
+
+2566bdd ARM64 설치본으로 [첫 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50911860070)과 [독립 재시험](https://github.com/Stack1245/ClassicChat/actions/runs/50912236547)이 모두 통과했다. 아래 과거 기록에서 미해결이던 Windows 11 ARM64 호스트의 포커스와 트레이 실패를 해소했다. 앱 및 설치 파일은 변경하지 않았다.
+
+- [설치 전 화면](https://github.com/Stack1245/ClassicChat/actions/runs/50910162310)에서 WWAHost가 Windows 개인정보 설정 화면을 표시했다. [초기 설정 직후](https://github.com/Stack1245/ClassicChat/actions/runs/50911063711) 대조 아이콘 등록과 트레이 동작이 회복됐지만 검색 창이 전경을 차지했다. 일회용 GitHub ARM64 환경에서만 알려진 화면을 확인해 선택 항목을 끄고 설정을 마친 뒤 검색 창을 닫았다. 시험 기준은 유지했다.
+- 메인·미니창 최소화와 중복 실행 후 원래 창 및 웹뷰 포커스 복원, Alt+Space 호출·숨김·재호출, 외부 편집기 포커스와 선택 범위 복원, 미니창 메뉴 바 부재를 확인했다.
+- 알림 영역 등록과 좌클릭 동작, 트레이 6개 항목 실행, 앱 정보 복사, 로그아웃 시 창 정리, 정상 종료, 설치 해시·등록·제거를 확인했다. 실제 로그인 계정의 서버 로그아웃, Windows 10 최소 빌드 및 물리 장치 검증은 포함하지 않는다.
+
 ## 실행 중 Windows 모드 변경 (2566bdd)
 
 [수정 전 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50907584415)에서 앱 모드를 유지한 채 Windows 모드만 밝게 변경하면 기존 흰색 작업 아이콘이 남았다. 메인 창에서 Windows 설정과 테마 변경 메시지를 받아 시스템 모드가 바뀔 때 작업 링크를 갱신하도록 수정했다.
