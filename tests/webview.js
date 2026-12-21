@@ -46,6 +46,28 @@ async function main() {
     return result;
   }
   try {
+    if (process.argv[3] === "jump-reload") {
+      assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
+      const before = process.argv[4] ? JSON.parse(process.argv[4]) : null;
+      if (before) assert.equal(target.id, before.id, "Main WebView was replaced");
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const documentState = await evaluate(`location.origin === "https://chatgpt.com" &&
+          document.readyState === "complete" && ({
+            start: performance.timeOrigin,
+            type: performance.getEntriesByType("navigation")[0]?.type
+          })`);
+        if (documentState && !before) {
+          console.log(JSON.stringify({id:target.id, start:documentState.start}));
+          return;
+        }
+        if (documentState && documentState.start > before.start && documentState.type === "reload") {
+          console.log("PASS same main WebView completed a new reload navigation");
+          return;
+        }
+        await sleep(500);
+      }
+      throw Error("Expected completed ChatGPT navigation was not observed");
+    }
     await sleep(5000);
     assert.equal(await evaluate('location.origin'),origin);
     const markerKey = "io.github.stack1245.classicchat.test." + process.argv[3];

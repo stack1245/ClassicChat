@@ -194,9 +194,14 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
     }
 }
 if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
+$port = [int](Get-Content -LiteralPath (Join-Path $profileDir 'EBWebView/DevToolsActivePort') -First 1)
+$before = node "$PSScriptRoot/webview.js" $port jump-reload
+if ($LASTEXITCODE -or !$before) { throw 'Cannot observe main document before Reload' }
 Invoke-JumpTask 1
 $Owner.Refresh()
 if ($Owner.HasExited -or !$Owner.Responding) { throw 'Main process lost after Reload' }
+node "$PSScriptRoot/webview.js" $port jump-reload $before
+if ($LASTEXITCODE) { throw 'Reload did not refresh the main document' }
 Invoke-JumpTask 0
 Wait-ClassicCondition 'jump list opens companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 Invoke-JumpTask 2
