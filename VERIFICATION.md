@@ -2,6 +2,20 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 연속 호출 수정 및 설치 후보 (a8a0f86)
+
+[이전 x64 빌드 재현](https://github.com/Stack1245/ClassicChat/actions/runs/50862258712)에서 외부 편집기의 선택 영역은 유지됐으나 빠른 Alt+Space 재입력 뒤 미니창이 숨지 않았다. Windows에서는 MOD_NOREPEAT 등록을 사용하므로 뒤늦은 키 해제 통지에 의존하는 중복 차단을 제거했다. macOS 동작은 유지했다.
+
+- [Windows x64](https://github.com/Stack1245/ClassicChat/actions/runs/50862766953) 실행 파일과 별도 설치본 모두 외부 WinForms 편집기에서 미니창 호출 및 숨김 후 포커스, 초안과 선택 범위(시작 4, 길이 0 및 3)를 복원했다. 대화 입력란 내부의 커서 유지 여부는 별도다. 로컬 Clippy와 단위 시험 15개가 통과했다.
+- [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50862763664)는 통과했다. [설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50864103044)에서 대조 아이콘 등록이 실패했고 알림 영역 조회 시간 초과로 단축키 시험까지 도달하지 못했다.
+- [Universal 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50862759405) 및 [macOS 15 Intel과 Apple Silicon](https://github.com/Stack1245/ClassicChat/actions/runs/50863872749) 설치, 단일 인스턴스와 숨김 시작 후 재호출이 통과했다.
+
+두 EXE는 미서명이다. dist/candidate-a8a0f86/SHA256SUMS.txt를 각 설치 시험의 해시와 대조했다.
+
+    cb486c15420c130ca9775be09d8b382df3a30b88d57f26541464c38e862142e6  ClassicChat_1.0.0_universal.dmg
+    c4454abab819b4ab5aceac61b9da364a78bba68f213b2b9a5da32610ca864623  ClassicChat-1.0.0-arm64.exe
+    cbedef1d87349d3478290d8412c44c62a98b922a6aadec88cd207c43aac3f911  ClassicChat-1.0.0-x64.exe
+
 ## Windows x64 중복 실행과 Alt+Space (2225fe2)
 
 [중복 실행 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50861167771)과 [단축키 포함 재시험](https://github.com/Stack1245/ClassicChat/actions/runs/50861502949)은 4959baa 빌드의 실행 파일을 사용했다. 메인창과 미니창을 각각 최소화한 뒤 일반 실행과 --open-companion 실행으로 두 번째 프로세스가 정상 종료되고 기존 창과 동일한 WebView2 자식 창 핸들이 키보드 포커스를 되찾는 것을 확인했다.
