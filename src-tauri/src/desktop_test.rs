@@ -86,12 +86,22 @@ fn exercise(app: &AppHandle) {
     strict_csp(app);
     let main = app.get_webview_window("main").unwrap();
     show(&main).unwrap();
+    let monitor = main.current_monitor().unwrap().unwrap();
+    let area = monitor.work_area();
+    let initial = main.outer_position().unwrap();
+    let extent = main.outer_size().unwrap();
+    let dx = initial.x - area.position.x;
+    let dy = initial.y - area.position.y;
+    println!("Main initial offset {dx},{dy} extent {extent:?} work area {area:?}");
+    assert!((2 * dx + extent.width as i32 - area.size.width as i32).abs() <= 2);
+    assert!((2 * dy + extent.height as i32 - area.size.height as i32).abs() <= 2);
     main.minimize().unwrap();
     eventually("main minimized", || main.is_minimized().unwrap());
     toggle(app, "main").unwrap();
     eventually("main restored", || {
         main.is_visible().unwrap() && !main.is_minimized().unwrap()
     });
+    assert_eq!(main.outer_position().unwrap(), initial);
     assert!(app.get_webview_window("mini").is_none());
     assert_eq!(snapshot(app).launcher_target, "mini");
     toggle(app, "mini").unwrap();
@@ -111,10 +121,22 @@ fn exercise(app: &AppHandle) {
         .outer_size()
         .unwrap()
         .to_logical::<f64>(mini.scale_factor().unwrap());
+    let display = mini.current_monitor().unwrap().unwrap();
+    let work = display.work_area();
+    let scale = display.scale_factor();
+    let bounds = work.size.to_logical::<f64>(scale);
+    let width = 440_f64.min((bounds.width * 0.5 - 12.).round().max(360.));
+    let height = 572_f64.min((bounds.height - 24.).round().max(280.));
     assert!(
-        (size.width - 440.).abs() < 2. && (size.height - 572.).abs() < 2.,
+        (size.width - width).abs() < 2. && (size.height - height).abs() < 2.,
         "{size:?}"
     );
+    let actual = mini.outer_position().unwrap();
+    let left = (actual.x - work.position.x) as f64 / scale;
+    let top = (actual.y - work.position.y) as f64 / scale;
+    assert!((left - ((bounds.width - width) / 2.).floor().max(0.)).abs() < 2.);
+    assert!((top - (bounds.height - height - 12.).floor().max(0.)).abs() < 2.);
+    println!("PASS initial mini work area {bounds:?}, offset {left},{top}, size {size:?}");
     settings(app).unwrap();
     let local = app.get_webview_window("settings").unwrap();
     settings(app).unwrap();
@@ -229,6 +251,11 @@ fn exercise(app: &AppHandle) {
     position.y -= 45;
     mini.set_position(position).unwrap();
     eventually("mini moved", || mini.outer_position().unwrap() == position);
+    mini.hide().unwrap();
+    toggle(app, "mini").unwrap();
+    eventually("same-display recall preserves user position", || {
+        mini.is_visible().unwrap() && mini.outer_position().unwrap() == position
+    });
     change(app, json!({"launcherTarget":"main"})).unwrap();
     mini.close().unwrap();
     eventually("mini closed", || app.get_webview_window("mini").is_none());

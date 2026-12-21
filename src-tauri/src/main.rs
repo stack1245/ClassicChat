@@ -82,17 +82,7 @@ fn style(enabled: bool) -> String {
             &serde_json::to_string(include_str!("../../ui/classic.css")).unwrap(),
         )
 }
-fn companion_origin(left: i32, top: i32, width: u32, height: u32, scale: f64) -> (f64, f64) {
-    (
-        left as f64 / scale + ((width as f64 / scale - 440.) / 2.).max(0.),
-        top as f64 / scale + (height as f64 / scale - 572. - 12.).max(0.),
-    )
-}
-#[test]
-fn companion_placement() {
-    assert_eq!(companion_origin(0, 0, 1920, 1040, 1.), (740., 456.));
-    assert_eq!(companion_origin(-1920, 0, 1920, 1080, 2.), (-700., 0.));
-}
+mod placement;
 struct MainCreated;
 struct MiniCreated;
 
@@ -133,8 +123,10 @@ fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
             } else {
                 client(912., 596.)
             })?;
-            if !mini {
-                w.center()?;
+            if mini {
+                placement::prepare(w, true)?;
+            } else {
+                placement::center(w)?;
             }
         }
     }
@@ -162,18 +154,6 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
         {
             b = b.title(MINI);
         }
-        if let Some(m) = app.primary_monitor()? {
-            let area = m.work_area();
-            let scale = m.scale_factor();
-            let (x, y) = companion_origin(
-                area.position.x,
-                area.position.y,
-                area.size.width,
-                area.size.height,
-                scale,
-            );
-            b = b.position(x, y);
-        }
     } else {
         b = b.inner_size(912., 596.).center();
     }
@@ -196,7 +176,7 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
                 && pos.y >= a.y - 10
                 && pos.y < a.y + s.height as i32
         }) {
-            w.center()?;
+            placement::center(&w)?;
         }
     }
     Ok(w)
@@ -204,6 +184,9 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
 fn show(w: &Window) -> tauri::Result<()> {
     if w.is_minimized()? {
         w.unminimize()?;
+    }
+    if w.label() == "mini" {
+        placement::prepare(w, false)?;
     }
     w.show()?;
     w.set_focus()?;

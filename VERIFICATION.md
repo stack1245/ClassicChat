@@ -10,6 +10,22 @@
 
 창 조정 후 Windows x64에서 fmt, Clippy, check, Rust 8건, JavaScript 8건, native.ps1의 4회 실행을 통과했습니다. 두 창의 초기 외곽 크기, 미니창 최대화 제한과 항상 위, 재시작 복원, 화면 밖 위치 회복과 구버전 설정 호환을 검사했습니다. 새 트레이 메뉴의 실제 클릭과 최신 설치본은 아직 검사하지 않았습니다.
 
+## 위치와 크기 추가 검증
+
+원본 Windows 배포 리소스에서 보조창 호출 시 포인터가 있는 모니터를 선택하고 다른 모니터에서 재호출하면 하단 중앙으로 옮기는 동작을 확인했습니다. 최대 폭은 작업 영역 폭의 절반에서 12를 빼고 최대 높이는 작업 영역 높이에서 24를 뺀 뒤 반올림합니다. 최소 크기를 우선합니다.
+
+Windows x64 native.ps1 4회 통과. 작업 영역 1920×1032에서 메인 외곽 912×596, 최초 좌표 (504, 218), 최소화 복원 좌표 일치를 확인했습니다. 미니 외곽 440×572, 최초 좌표 (740, 448), 하단 여백 12입니다. 같은 화면에서 위치 변경 후 숨김과 재호출, 재생성, 재시작, 화면 밖 좌표 복구를 확인했습니다. 다른 작업 영역의 크기 제한과 홀수 폭 계산은 단위 검사로 확인했습니다. 배율이 다른 물리 모니터 간 이동과 원본 앱의 실제 시작 좌표 대조는 미확인입니다.
+
+## d174c22 패키지
+
+위 위치 추가 조정 전 빌드입니다. Windows x64 설치와 제거, v0.1.0 업그레이드 및 WebView2 검사, [ARM64 빌드와 설치 검사](https://github.com/stack1245/ClassicChat/actions/runs/50807755950), [Universal 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50807756147), [macOS 15 Intel 및 Apple Silicon에서 단일 실행, 숨김 시작과 재호출](https://github.com/stack1245/ClassicChat/actions/runs/50809037260)을 통과했습니다. 양쪽 Mac에서 DMG 해시를 대조했습니다. 아래는 tests/checksums.ps1로 재검증한 SHA256SUMS.txt입니다.
+
+```text
+9f21a5a3289268f374e022e3eaaa202edce4642f3876470059736f5760810ada  ClassicChat-1.0.0-x64.exe
+8b1424d8737d4344f3a0a12f128e1236691cc4bb23970d111e24f218d882e1f7  ClassicChat-1.0.0-arm64.exe
+fc7be4c4ce933c9344a0d59e939634ab6dbfd7ade0b3b768e8357e8ee1169040  ClassicChat_1.0.0_universal.dmg
+```
+
 ## 2e5bc56 빌드 증거
 
 아래 설치본은 위 창 구성 조정 전 빌드입니다. Windows x64에서 설치·제거, v0.1.0 업그레이드와 프로필 보존, WebView2 임시 저장값 재시작 검사를 통과했습니다. [Windows ARM64 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50805468200)와 설치·제거도 통과했습니다. [ARM64 추가 검사](https://github.com/stack1245/ClassicChat/actions/runs/50806380216)는 설치본 해시, 앱 실행, 기본 대상과 창 숨김을 확인했으나 작업 표시줄 요소가 0개였고 아이콘 위치를 얻지 못해 실패했습니다.
