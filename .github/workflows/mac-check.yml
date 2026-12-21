@@ -83,10 +83,17 @@ jobs:
           import Cocoa
           import Carbon
           if CommandLine.arguments[1] == "shortcut" {
+              NSApplication.shared.finishLaunching()
+              let hold = CommandLine.arguments[2] == "hold"
               var ref: EventHotKeyRef?
               let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey),
                   EventHotKeyID(signature: 0x43435141, id: 1),
-                  GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &ref)
+                  GetApplicationEventTarget(), hold ? 0 : UInt32(kEventHotKeyExclusive), &ref)
+              if hold {
+                  guard status == 0 else { exit(1) }
+                  RunLoop.current.run(until: Date(timeIntervalSinceNow: 5))
+                  exit(0)
+              }
               if let ref = ref { UnregisterEventHotKey(ref) }
               print("Option+Space registration status \(status)")
               exit(status == (CommandLine.arguments[2] == "free" ? 0 : OSStatus(eventHotKeyExistsErr)) ? 0 : 1)
@@ -125,6 +132,16 @@ jobs:
           swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
           probe="$RUNNER_TEMP/window"
           "$probe" shortcut free
+          "$probe" shortcut hold &
+          owner=$!
+          sleep 1
+          calibrated=0
+          if "$probe" shortcut occupied; then calibrated=1; fi
+          wait "$owner"
+          echo "Carbon cross-process detection calibrated=$calibrated"
+          check_registration() {
+            if [[ "$calibrated" == 1 ]]; then "$probe" shortcut occupied; fi
+          }
           open "$app"
           sleep 10
           pid=$(pgrep -fx "$bin" || pgrep -f "^$bin ")
@@ -136,7 +153,7 @@ jobs:
           test "$(plutil -extract launcherTarget raw "$config")" = mini
           echo "Launch and single instance verified"
           "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/initial.frame"
-          "$probe" shortcut occupied
+          check_registration
           if "$probe" "$pid" press; then
             sleep 4
             "$probe" "$pid" companion
@@ -147,6 +164,7 @@ jobs:
           else
             test "$?" = 77
             echo "::warning::PostEvent unavailable, Option+Space key delivery unverified"
+            test "$calibrated" = 1
           fi
           stop_app() {
             "$RUNNER_TEMP/window" "$pid" terminate
@@ -174,7 +192,7 @@ jobs:
           sleep 8
           pid=$(pgrep -f "^$bin( |$)")
           "$RUNNER_TEMP/window" "$pid" hidden
-          "$probe" shortcut occupied
+          check_registration
           open "$app"
           sleep 3
           "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/custom.frame"
@@ -201,7 +219,7 @@ jobs:
           sleep 8
           pid=$(pgrep -f "^$bin( |$)")
           "$RUNNER_TEMP/window" "$pid" hidden
-          "$probe" shortcut occupied
+          check_registration
           open "$app"
           sleep 3
           "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/reinstalled.frame"
