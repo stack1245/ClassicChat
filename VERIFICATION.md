@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 설치본의 로그인 진입 화면
+
+2566bdd 후보 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50915897016)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50916078986)에서 격리 설치 후 Windows UI Automation으로 메인 창의 Log in을 실행했다. 같은 프로세스의 미니창을 --open-companion으로 호출하고 미니창 안에서도 Log in을 실행했다. 두 아키텍처의 두 창에서 모두 활성화된 이메일 입력란, Continue with Google 및 Continue with Apple 버튼의 접근성 경계가 해당 창 안에 있음을 확인했다.
+
+인증 제공자 버튼을 누르거나 계정 정보를 입력하지 않았다. 로그인 완료, 로그인된 대화, 두 창의 계정 공유와 재시작 후 인증 유지는 아직 검증하지 않았다.
+
 ## Windows x64 WebView2 설치 전 검사 (cccf467)
 
 [격리된 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50915294877)에서 2566bdd x64 실행 파일과 설치 스크립트를 사용했다. 시험 사본의 WebView2 등록 조회 경로만 임의의 빈 키로 변경해 컴파일했다. 실제 Edge 및 WebView2 등록은 변경하지 않았다.
