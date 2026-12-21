@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows x64 오류 화면에서 로그아웃 명령 (258e21d)
+
+[네이티브 시험 7회](https://github.com/Stack1245/ClassicChat/actions/runs/50892409843)가 통과했다. 격리 프로필에서 미니창, 인증 팝업과 시험용 캡처 선택 창을 연 뒤 메인 창에 로컬 연결 오류 화면을 표시하고 숨겼다. 앱의 로그아웃 함수를 실행해 WebView2의 첫 이동 주소가 `https://chatgpt.com/auth/logout`임을 확인했다. 메인 창은 표시 상태로 복원됐고 세 보조 창은 모두 닫혔다. 기존 대화 경로 복귀 시험도 통과했다.
+
+로컬 Clippy와 단위 시험 16개가 통과했다. 네이티브 시험은 별도 실행했다. 트레이 메뉴 직접 클릭, 실제 통신 장애, 로그인 계정의 서버 세션 종료는 이 시험에서 검증하지 않았다.
+
 ## Windows x64 오류 화면에서 대화 경로 복귀 (7d06876)
 
 [네이티브 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50891242879)에서 기존 6회 실행과 별도 프로필의 초안·전환 시험이 통과했다. 메인 창에 앱의 연결 오류 페이지를 표시하고 미니창에 history.replaceState로 가상 경로 `/g/g-test/c/qa-123/?temporary=1#selection`을 설정했다. Ctrl+Shift+M을 누르자 메인 WebView2의 NavigationStarting에서 `https://chatgpt.com/g/g-test/c/qa-123`을 확인했다. 미니창은 숨고 메인 창이 포커스를 받았다.
