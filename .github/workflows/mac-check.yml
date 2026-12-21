@@ -124,6 +124,43 @@ jobs:
           }
           let pid = Int32(CommandLine.arguments[1])!
           let app = NSRunningApplication(processIdentifier: pid)!
+          if CommandLine.arguments[2] == "dock" {
+              guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+                    app.bundleIdentifier == "io.github.stack1245.classicchat",
+                    let bundle = app.bundleURL, AXIsProcessTrusted(), CGPreflightPostEventAccess(),
+                    let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+              else { fatalError("Dock accessibility or target unavailable") }
+              func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
+                  var result: CFTypeRef?
+                  guard AXUIElementCopyAttributeValue(element, key as CFString, &result) == .success else { return nil }
+                  return result
+              }
+              let root = AXUIElementCreateApplication(dock.processIdentifier)
+              let lists = attribute(root, "AXChildren") as? [AXUIElement] ?? []
+              let items = lists.flatMap { attribute($0, "AXChildren") as? [AXUIElement] ?? [] }
+              let targets = items.filter { item in
+                  guard let url = attribute(item, "AXURL") as? URL else { return false }
+                  return url.resolvingSymlinksInPath().path == bundle.resolvingSymlinksInPath().path
+              }
+              guard targets.count == 1, let icon = targets.first,
+                    let pos = attribute(icon, "AXPosition"), let size = attribute(icon, "AXSize")
+              else { fatalError("Expected one matching Dock icon among \(items.count) items") }
+              var origin = CGPoint.zero
+              var extent = CGSize.zero
+              guard AXValueGetValue(pos as! AXValue, .cgPoint, &origin),
+                    AXValueGetValue(size as! AXValue, .cgSize, &extent) else { exit(1) }
+              let point = CGPoint(x: origin.x + extent.width/2, y: origin.y + extent.height/2)
+              var hit: AXUIElement?
+              guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+                    let hit, CFEqual(hit, icon) else { fatalError("Dock hit test failed") }
+              for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+                  CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!.post(tap: .cghidEventTap)
+                  usleep(100_000)
+              }
+              usleep(400_000)
+              print("Clicked verified ClassicChat Dock icon at \(point)")
+              exit(0)
+          }
           if CommandLine.arguments[2] == "close" {
               guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
                     app.bundleIdentifier == "io.github.stack1245.classicchat",
@@ -208,7 +245,7 @@ jobs:
             "$probe" "$pid" close
             sleep 2
             "$probe" "$pid" hidden
-            open "$app"
+            "$probe" "$pid" dock
             sleep 3
             test "$(pgrep -f "^$bin( |$)")" = "$pid"
             "$probe" "$pid" visible | diff -u "$1" -
