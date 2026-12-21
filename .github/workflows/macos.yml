@@ -13,9 +13,13 @@ jobs:
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: npm ci
       - run: npm run tauri build -- --target universal-apple-darwin
+        env:
+          # Sign both slices and bundle resources for local integrity checks.
+          APPLE_SIGNING_IDENTITY: '-'
       - run: |
           cd src-tauri/target/universal-apple-darwin/release
           lipo bundle/macos/ClassicChat.app/Contents/MacOS/* -verify_arch x86_64 arm64
+          codesign --verify --deep --strict --all-architectures bundle/macos/ClassicChat.app
           hdiutil verify bundle/dmg/*.dmg
       - uses: actions/upload-artifact@v4
         with:

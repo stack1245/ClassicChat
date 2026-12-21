@@ -64,7 +64,7 @@ jobs:
           ditto "$mountpoint/ClassicChat.app" "$app"
           hdiutil detach "$mountpoint"
           report codesign -dv --verbose=2 "$app"
-          report codesign --verify --deep --strict "$app"
+          codesign --verify --deep --strict --all-architectures "$app"
           report xcrun stapler validate "$app"
           report spctl --assess --type execute --verbose=2 "$app"
           plist="$app/Contents/Info.plist"
