@@ -1,7 +1,9 @@
-param([Parameter(Mandatory)][int]$AppProcessId)
+param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
-$process = Get-Process -Id $AppProcessId
+$process = $Owner
+$AppProcessId = $Owner.Id
+$process.Refresh()
 if ($process.ProcessName -ne 'classicchat' -or $process.MainWindowTitle -ne 'ClassicChat') { throw 'Unexpected test app' }
 $main = $process.MainWindowHandle
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -87,14 +89,14 @@ public static class ClassicTrayTest {
         },IntPtr.Zero);
         return result;
     }
-    public static void OpenMenu(uint pid,IntPtr tray) {
+    public static void Notify(uint pid,IntPtr tray,bool left) {
         uint owner;
         uint thread=GetWindowThreadProcessId(tray,out owner);
         if(owner!=pid || tray==IntPtr.Zero || Find(pid,thread,"tray_icon_app")!=tray) throw new Exception("Invalid tray owner");
-        // tray-icon 0.27.0 notification callback and right-button release
+        // tray-icon 0.27.0 notification callback and button release
         uint id = TrayId(tray);
         if (id == uint.MaxValue) throw new Exception("No notification area bounds for ClassicChat");
-        if(!PostMessage(tray,6002,(IntPtr)id,(IntPtr)0x205)) throw new Exception("Tray did not accept menu request");
+        if(!PostMessage(tray,6002,(IntPtr)id,(IntPtr)(left ? 0x202 : 0x205))) throw new Exception("Tray did not accept menu request");
     }
 }
 "@
@@ -138,7 +140,7 @@ function Invoke-ClassicMenu([int]$Index) {
         }
     }
     Wait-ClassicCondition 'notification icon available' { [ClassicTrayTest]::TrayId($tray) -ne [uint32]::MaxValue }
-    [ClassicTrayTest]::OpenMenu($AppProcessId,$tray)
+    [ClassicTrayTest]::Notify($AppProcessId,$tray,$false)
     Wait-ClassicCondition 'native menu opened' { ([ClassicTrayTest]::Menu($AppProcessId)) -ne [IntPtr]::Zero }
     $invoked = $false
     for ($attempt=0;$attempt -lt 25;$attempt++) {
@@ -171,6 +173,11 @@ Invoke-ClassicMenu 2
 Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
 Invoke-ClassicMenu 3
 Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+$mini = Find-ClassicWindow 'mini'
+[ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
+Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::IsWindowVisible($main) }
+[ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
+Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
@@ -182,5 +189,5 @@ Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | Con
 Invoke-ClassicMenu 7
 Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
 Invoke-ClassicMenu 8
-if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Quit failed' }
+if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
 Write-Output 'PASS tray quit'

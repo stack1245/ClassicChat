@@ -70,7 +70,7 @@ try {
             if ($app.MainWindowTitle -ne 'ClassicChat' -or !$app.Responding) { throw 'No responsive window' }
             if ((Get-Content $config -Raw | ConvertFrom-Json).launcherTarget -ne 'mini') { throw 'Wrong target' }
             Write-Output 'Installed application launched and initialized mini as the default target'
-            & "$PSScriptRoot/tray.ps1" -AppProcessId $app.Id
+            & "$PSScriptRoot/tray.ps1" -Owner $app
         } finally {
             if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
         }

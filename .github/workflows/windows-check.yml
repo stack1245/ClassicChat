@@ -144,7 +144,7 @@ jobs:
                   if ($owner.MainWindowTitle -eq 'ClassicChat') { break }
                   Start-Sleep -Milliseconds 500
               }
-              ./tests/tray.ps1 -AppProcessId $owner.Id
+              ./tests/tray.ps1 -Owner $owner
           } finally {
               if (!$owner.HasExited) { Stop-Process -InputObject $owner; $owner.WaitForExit() }
           }
