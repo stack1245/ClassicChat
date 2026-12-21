@@ -72,7 +72,7 @@ function Invoke-JumpTask([int]$Index) {
     throw 'Jump list is incomplete'
 }
 Start-Sleep 4
-$folder = Join-Path $env:APPDATA 'MicrosoftWindowsRecentCustomDestinations'
+$folder = Join-Path $env:APPDATA 'Microsoft/Windows/Recent/CustomDestinations'
 $matchesFound = 0
 foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.customDestinations-ms') {
     $bytes = [IO.File]::ReadAllBytes($entry.FullName)
