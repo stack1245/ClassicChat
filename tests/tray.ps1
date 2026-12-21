@@ -12,6 +12,7 @@ using System.Runtime.InteropServices;
 public static class ClassicTrayTest {
     public static IntPtr Main;
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
+    public static IntPtr Taskbar() => FindWindow("Shell_TrayWnd", null);
     public static bool HasTray() => FindWindow("Shell_TrayWnd", null)!=IntPtr.Zero;
     delegate bool Callback(IntPtr hwnd,IntPtr state);
     [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, Callback fn, IntPtr state);
@@ -78,6 +79,19 @@ Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
 $labels = @('Show / Hide ClassicChat','Mini Chat','Always on Top','Classic Mode','Settings…','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
+    $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
+    $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+    foreach ($button in $buttons) {
+        if ($button.Current.Name -match 'hidden icons|overflow' -or $button.Current.AutomationId -match 'Chevron') {
+            Write-Output "Expanding notification area $($button.Current.AutomationId)"
+            $pat = $null
+            if ($button.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pat)) {
+                $pat.Invoke()
+                Start-Sleep -Milliseconds 600
+                break
+            }
+        }
+    }
     [ClassicTrayTest]::OpenMenu($AppProcessId,$tray)
     Wait-ClassicCondition 'native menu opened' { (Find-ClassicWindow '#32768') -ne [IntPtr]::Zero }
     $menu = [Windows.Automation.AutomationElement]::FromHandle((Find-ClassicWindow '#32768'))
