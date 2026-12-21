@@ -304,7 +304,17 @@ fn check_settings(app: &AppHandle, restart: bool) {
 }
 
 fn check_login(app: &AppHandle) {
+    let provider = std::env::var("LOGIN_PROVIDER").unwrap_or_default();
+    let origins = match provider.as_str() {
+        "Google" => &["https://accounts.google.com"][..],
+        "Apple" => &["https://appleid.apple.com", "https://account.apple.com"][..],
+        "" => &[][..],
+        _ => panic!("Unknown provider"),
+    };
     for label in ["main", "mini"] {
+        if !provider.is_empty() && std::env::var("LOGIN_WINDOW").unwrap() != label {
+            continue;
+        }
         if label == "mini" {
             tray_click(app).unwrap();
         }
@@ -393,10 +403,29 @@ fn check_login(app: &AppHandle) {
                         [b.innerText,b.getAttribute('aria-label')].filter(Boolean).some(text =>
                             [provider,'Continue with '+provider,'Sign in with '+provider,'Log in with '+provider]
                                 .includes(text.trim().replace(/\s+/g,' ')))))];
-                return controls.every(group=>group.some(visible));
-            })()"#,
+                if (!controls.every(group=>group.some(visible))) return false;
+                const provider = '@provider@';
+                if (provider) controls[provider==='Google'?1:2].find(visible).click();
+                return true;
+            })()"#.replace("@provider@", &provider).as_str(),
             ) {
                 println!("PASS {label} visible email, Google and Apple login controls");
+                if !provider.is_empty() {
+                    wait_attempts(&format!("{label} {provider} account input"), 150, || {
+                        app.webview_windows().values().any(|view| {
+                            view.is_visible().unwrap_or(false)
+                                && view.url().is_ok_and(|url| origins.contains(&url.origin().ascii_serialization().as_str()))
+                                && js(view, &format!(r#"(() => {{
+                                    if (!{origins:?}.includes(location.origin)) return false;
+                                    return [...document.querySelectorAll('input[type=email],input[autocomplete=username],input#account_name_text_field')].some(el => {{
+                                        const r = el.getBoundingClientRect();
+                                        return !el.disabled && !el.readOnly && r.width>0 && r.height>0 &&
+                                            document.elementFromPoint(r.left+r.width/2,r.top+r.height/2) === el;
+                                    }});
+                                }})()"#))
+                        })
+                    });
+                }
                 verified = true;
                 break;
             }
@@ -443,6 +472,13 @@ fn check_login(app: &AppHandle) {
 }
 
 fn check(app: &AppHandle) {
+    if std::env::var_os("LOGIN_PROVIDER").is_some() {
+        assert!(matches!(
+            std::env::var("LOGIN_WINDOW").as_deref(),
+            Ok("main" | "mini")
+        ));
+        assert!(!std::env::var("LOGIN_PROVIDER").unwrap().is_empty());
+    }
     match std::env::var("WINDOW_PASS").unwrap().as_str() {
         "corrupt" => {
             let folder = app.path().app_data_dir().unwrap();

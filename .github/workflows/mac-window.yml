@@ -68,3 +68,19 @@ jobs:
         if: "!cancelled() && steps.compile.outcome == 'success'"
         timeout-minutes: 2
         run: WINDOW_RUN=7 WINDOW_PASS=login src-tauri/target/debug/classicchat
+      - name: Verify provider account inputs without submitting credentials
+        if: "!cancelled() && steps.compile.outcome == 'success'"
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          run=7
+          failed=0
+          for window in main mini; do
+            for provider in Google Apple; do
+              run=$((run+1))
+              echo "Checking $window $provider"
+              WINDOW_RUN="$run" WINDOW_PASS=login LOGIN_WINDOW="$window" LOGIN_PROVIDER="$provider" \
+                src-tauri/target/debug/classicchat || failed=1
+            done
+          done
+          exit "$failed"
