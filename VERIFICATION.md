@@ -2,7 +2,13 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## 현재 후보 8e7da7a
+## 트레이 로그아웃 4eb2383
+
+[Windows x64 패키지 검사](https://github.com/stack1245/ClassicChat/actions/runs/50831555730)에서 설치, 시작 옵션, 창 복원, 트레이 메뉴를 확인했습니다. Log Out 실행 후 미니 창이 보이지 않고 메인 창이 표시됐으며 Quit도 통과했습니다. Clippy와 Rust 단위 시험 12건이 통과했습니다.
+
+메인 창에서 https://chatgpt.com/auth/logout 을 열고 미니 창 및 인증 팝업에 닫기를 요청합니다. 별도 비로그인 WebView에서 해당 경로가 홈으로 돌아오는 것을 확인했습니다. 로그인 상태에서 세션 종료, 재시작 후 로그인 해제 유지, 인증 팝업 종료와 원본 확인 화면 일치는 아직 검증하지 않았습니다. 기존 프로필을 삭제하지 않습니다. 아래 설치본과 해시는 이 기능 추가 전의 결과입니다.
+
+## 이전 후보 8e7da7a
 
 [Windows x64](https://github.com/stack1245/ClassicChat/actions/runs/50829187448) 창 복원·트레이 검사와 [ARM64](https://github.com/stack1245/ClassicChat/actions/runs/50829184085) 빌드·설치 검사가 통과했습니다. 로컬 x64 설치·제거와 v0.1.0 업그레이드에서 프로필 보존을 확인했습니다.
 
