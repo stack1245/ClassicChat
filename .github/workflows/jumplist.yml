@@ -2,6 +2,10 @@ name: Windows installed jump list
 on:
   workflow_dispatch:
     inputs:
+      dark_shell:
+        description: Verify dark Windows taskbar and jump list
+        type: boolean
+        default: false
       legacy_shell:
         description: Test on the Windows Server 2022 taskbar
         type: boolean
@@ -11,7 +15,7 @@ on:
         required: true
         type: string
       sha256:
-        description: SHA256 of the ARM64 installer
+        description: SHA256 of the x64 installer
         required: true
         type: string
 permissions:
@@ -45,6 +49,27 @@ jobs:
           path: dist
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Set dark theme on the ephemeral desktop
+        if: inputs.dark_shell
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted desktop required' }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          if (!(Test-Path $key)) { New-Item $key -Force | Out-Null }
+          foreach ($property in 'SystemUsesLightTheme','AppsUseLightTheme') {
+            New-ItemProperty $key -Name $property -Value 0 -PropertyType DWord -Force | Out-Null
+          }
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class ThemeNotification {
+              [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+              public static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,IntPtr w,string l,uint flags,uint timeout,out IntPtr result);
+          }
+          '@
+          $result = [IntPtr]::Zero
+          [void][ThemeNotification]::SendMessageTimeout([IntPtr]65535,26,[IntPtr]::Zero,'ImmersiveColorSet',2,1000,[ref]$result)
+          Start-Sleep 3
       - name: Install and exercise candidate
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}

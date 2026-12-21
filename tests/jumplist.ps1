@@ -50,6 +50,8 @@ function Invoke-JumpTask([int]$Index) {
         try {
             $graphics.CopyFromScreen($x,($screen.Height-420),0,0,$image.Size)
             $image.Save((Join-Path $env:RUNNER_TEMP "jump-$Index.png"),[Drawing.Imaging.ImageFormat]::Png)
+            $dark = $image.GetPixel(332,206).G -lt 128
+            if ($dark -ne ($mode -eq 0)) { throw 'Shell menu theme differs from Windows mode' }
             # XAML jump lists may not expose UIA nodes. Match all three text
             # masks from the 100% hosted desktop before clicking any row.
             $expected = @('FUPIf8t7MG+Z6fs7f2mKhO2xE46iWTIwstmaOFtyJlE=','EL2DKZW4T3aPpI5r/i8tGZ4g99F8Lwfsnbjo2ayWHzs=','Esni1ssDvBpFQ05Jeq7vqJiW5TTrC3gF/nnMLkIPwqY=')
@@ -59,14 +61,15 @@ function Invoke-JumpTask([int]$Index) {
                 $mask = [Text.StringBuilder]::new()
                 foreach ($v in ($y-9)..($y+9)) {
                     foreach ($u in 135..310) {
-                        [void]$mask.Append([int]($image.GetPixel($u,$v).G -lt 155))
+                        $green = $image.GetPixel($u,$v).G
+                        [void]$mask.Append([int]$(if ($dark) { $green -gt 135 } else { $green -lt 155 }))
                     }
                 }
                 $hash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($mask.ToString())))
                 # Shell remembers the previously selected row on reopening.
                 if ($row -eq 0 -and $hash -ceq 'JxxeCj0qBz98xKU866HTWlRpUdIXrPjkcX1u9Injb+0=') { continue }
                 if ($row -eq 1 -and $hash -ceq 'uFMOoKvVu+KMbe6AcZJlE+B+LZdCk47Huu/PUWe9cBM=') { continue }
-                if ($hash -cne $expected[$row]) { Write-Host "Mask $row $hash"; $match = $false; break }
+                if ($hash -cne $expected[$row]) { Write-Host "Mask $row $hash"; $match = $false }
             }
             if ($match) {
                 $target = @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+166+32*$Index),120,20)}}
