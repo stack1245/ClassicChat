@@ -98,7 +98,7 @@ if (![ClassicTrayTest]::HasTray()) {
 }
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
-$labels = @('Open ClassicChat window','Open companion window','Reload','Main Window Always on Top','Classic Mode','Settings…','Quit ClassicChat')
+$labels = @('Open ClassicChat window','Open companion window','Reload','Take Screenshot…','Main Window Always on Top','Classic Mode','Settings…','Quit ClassicChat')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $buttons = $bar.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
@@ -134,12 +134,13 @@ Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main
 Invoke-ClassicMenu 1
 Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 Invoke-ClassicMenu 2
-Invoke-ClassicMenu 3
-Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
+# Item 3 opens the interactive OS selector. Only verify its menu label here.
 Invoke-ClassicMenu 4
-Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
+Wait-ClassicCondition 'always on top persisted' { (Get-Content $config -Raw | ConvertFrom-Json).alwaysOnTop }
 Invoke-ClassicMenu 5
-Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Wait-ClassicCondition 'classic mode persisted' { (Get-Content $config -Raw | ConvertFrom-Json).classicMode }
 Invoke-ClassicMenu 6
+Wait-ClassicCondition 'settings opened' { (Find-ClassicWindow 'settings') -ne [IntPtr]::Zero }
+Invoke-ClassicMenu 7
 if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Quit failed' }
 Write-Output 'PASS tray quit'

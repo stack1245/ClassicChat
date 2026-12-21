@@ -29,11 +29,33 @@ fn js(window: &Window, script: &str) -> bool {
 fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     let items = mini.menu().unwrap().items().unwrap();
     assert_eq!(items.len(), 2);
-    for id in ["companion-new", "companion-main"] {
+    let mut items = items;
+    let more = items.pop().unwrap();
+    items.extend(more.as_submenu().unwrap().items().unwrap());
+    assert_eq!(items.len(), 3);
+    for id in ["companion-new", "companion-main", capture::ID] {
         assert!(items.iter().any(|item| item.id().as_ref() == id));
     }
     assert!(main.menu().is_none());
     println!("PASS mini native menu");
+    let scale = mini.scale_factor().unwrap();
+    let inner = mini.inner_size().unwrap();
+    let outer = mini.outer_size().unwrap();
+    let chrome = outer.width - inner.width;
+    let narrow = (360. * scale).round() as u32;
+    mini.set_size(tauri::PhysicalSize::new(narrow - chrome, inner.height))
+        .unwrap();
+    eventually("minimum companion width", || {
+        mini.outer_size().unwrap().width.abs_diff(narrow) <= 1
+    });
+    assert!(
+        mini.inner_size().unwrap().height.abs_diff(inner.height) <= 1,
+        "menu wrapped at minimum width"
+    );
+    mini.set_size(inner).unwrap();
+    eventually("companion size restored", || {
+        mini.outer_size().unwrap() == outer
+    });
 
     // Fragment changes distinguish the two windows without extra page loads.
     let hwnd = mini.hwnd().unwrap();

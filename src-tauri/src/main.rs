@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod capture;
 mod companion;
 #[cfg(windows)]
 mod jumplist;
@@ -247,6 +248,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             &item("show", SHOW)?,
             &item("mini", "Open companion window")?,
             &item("reload", "Reload")?,
+            &capture::menu_item(app)?,
             &top,
             &classic,
             &item("settings", SETTINGS)?,

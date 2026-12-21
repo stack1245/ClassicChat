@@ -89,14 +89,26 @@ fn actions(app: &AppHandle) -> tauri::Result<(MenuItem<tauri::Wry>, MenuItem<tau
 #[cfg(windows)]
 pub(super) fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let (new, open) = actions(app)?;
-    Menu::with_items(app, &[&new, &open])
+    // Keep accelerators in a submenu so the menu bar fits at 360 DIP.
+    let actions = tauri::menu::Submenu::with_items(
+        app,
+        "More",
+        true,
+        &[&open, &super::capture::menu_item(app)?],
+    )?;
+    Menu::with_items(app, &[&new, &actions])
 }
 
 pub(super) fn install(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     {
         let (new, open) = actions(app)?;
-        let submenu = tauri::menu::Submenu::with_items(app, super::MINI, true, &[&new, &open])?;
+        let submenu = tauri::menu::Submenu::with_items(
+            app,
+            super::MINI,
+            true,
+            &[&new, &open, &super::capture::menu_item(app)?],
+        )?;
         let menu = match app.menu() {
             Some(m) => m,
             None => Menu::default(app)?,
@@ -106,6 +118,7 @@ pub(super) fn install(app: &AppHandle) -> tauri::Result<()> {
     }
     app.on_menu_event(|app, event| {
         let result = match event.id.as_ref() {
+            super::capture::ID => return super::capture::start(app),
             NEW => new_chat(app),
             OPEN => open_main(app),
             _ => return,
