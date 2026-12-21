@@ -1,0 +1,58 @@
+using namespace System.Windows.Automation
+param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
+Add-Type @'
+using System.Runtime.InteropServices;
+public static class JumpInput {
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,System.UIntPtr extra);
+}
+'@
+function Invoke-JumpClick($Element,[switch]$Right) {
+    $point = $Element.GetClickablePoint()
+    if (![JumpInput]::SetCursorPos($point.X,$point.Y)) { throw 'Pointer unavailable' }
+    Start-Sleep -Milliseconds 150
+    $down = if ($Right) { 8 } else { 2 }
+    [JumpInput]::mouse_event($down,0,0,0,[UIntPtr]::Zero)
+    [JumpInput]::mouse_event(2*$down,0,0,0,[UIntPtr]::Zero)
+}
+$tasks = 'Open companion window','Reload','Quit ClassicChat'
+function Invoke-JumpTask([int]$Index) {
+    $bar = [AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
+    $children = $bar.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition)
+    $buttons = @($children | Where-Object {
+        $_.Current.Name -match '^ClassicChat' -and $_.Current.ClassName -notmatch 'Notify|TrayIcon'
+    })
+    foreach ($button in $buttons) { Write-Host "Candidate $($button.Current.Name) $($button.Current.ClassName)" }
+    if ($buttons.Count -ne 1) { throw 'Expected a unique ClassicChat taskbar button' }
+    Invoke-JumpClick $buttons[0] -Right
+    Start-Sleep -Milliseconds 900
+    $condition = [PropertyCondition]::new([AutomationElement]::NameProperty,$tasks[0])
+    $first = [AutomationElement]::RootElement.FindFirst([TreeScope]::Descendants,$condition)
+    if (!$first) { throw 'No companion task in shell menu' }
+    $parent = $first
+    for ($i=0;$i -lt 6;$i++) {
+        $parent = [TreeWalker]::ControlViewWalker.GetParent($parent)
+        if (!$parent -or $parent.Current.ProcessId -ne $first.Current.ProcessId) { break }
+        $items = @($parent.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name -cin $tasks })
+        if ($items.Count -eq 3) {
+            if (($items.Current.Name -join '|') -cne ($tasks -join '|')) { throw 'Wrong task order' }
+            Invoke-JumpClick $items[$Index]
+            Write-Host "PASS jump list order and click $($tasks[$Index])"
+            Start-Sleep -Milliseconds 800
+            return
+        }
+    }
+    throw 'Jump list is incomplete'
+}
+Start-Sleep 4
+Invoke-JumpTask 1
+$Owner.Refresh()
+if ($Owner.HasExited -or !$Owner.Responding) { throw 'Main process lost after Reload' }
+Invoke-JumpTask 0
+Wait-ClassicCondition 'jump list opens companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+Invoke-JumpTask 2
+if (!$Owner.WaitForExit(15000) -or $Owner.ExitCode -ne 0) { throw 'Jump list quit failed' }
+Write-Host 'PASS jump list quit'

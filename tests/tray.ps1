@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner)
+param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner,[switch]$JumpList)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
 $process = $Owner
@@ -269,6 +269,10 @@ function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
 }
 $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
 [ClassicTrayTest]::Main=$main
+if ($JumpList) {
+    & "$PSScriptRoot/jumplist.ps1" -Owner $process
+    return
+}
 $labels = @('Copy app info: ClassicChat 1.0.0','Reload','Open ClassicChat window','Open companion window','Log out','Quit')
 function Invoke-ClassicMenu([int]$Index) {
     $bar = [Windows.Automation.AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())

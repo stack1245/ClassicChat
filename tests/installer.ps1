@@ -1,5 +1,7 @@
 [CmdletBinding(DefaultParameterSetName='Build')]
 param(
+    [Parameter(ParameterSetName='Package')]
+    [switch]$JumpList,
     [string]$Installer = "$PSScriptRoot\..\dist\ClassicChat-1.0.0-x64.exe",
     [Parameter(Mandatory,ParameterSetName='Package')]
     [ValidatePattern('^[a-fA-F0-9]{64}$')]
@@ -78,7 +80,7 @@ try {
             if ($app.MainWindowTitle -ne 'ClassicChat' -or !$app.Responding) { throw 'No responsive window' }
             if ((Get-Content $config -Raw | ConvertFrom-Json).launcherTarget -ne 'mini') { throw 'Wrong target' }
             Write-Output 'Installed application launched and initialized mini as the default target'
-            & "$PSScriptRoot/tray.ps1" -Owner $app
+            & "$PSScriptRoot/tray.ps1" -Owner $app -JumpList:$JumpList
         } finally {
             if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
         }
