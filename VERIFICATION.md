@@ -2,6 +2,18 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows x64 설치본의 작업 표시줄 점프 목록
+
+[설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50899929377)은 아래 52117d4 x64 설치 파일의 해시를 확인한 뒤 격리 설치했다. 아이콘 파일 설치와 Windows CustomDestinations 파일 한 개에서 다음 세 종류의 문자열이 각각 같은 순서로 저장된 것을 확인했다.
+
+| 작업 | 실행 인수 | 아이콘 |
+| --- | --- | --- |
+| Open companion window | --open-companion | companion.ico |
+| Reload | --reload | reload.ico |
+| Quit ClassicChat | --quit | quit.ico |
+
+전체 시험은 실패했다. 작업 표시줄에서 ClassicChat 버튼 하나를 찾아 우클릭하고 포커스를 확인한 뒤 메뉴 키로도 시도했으나 UI Automation에서 첫 작업을 찾지 못했다. 저장된 문자열만으로 화면 표시, 각 항목과 명령의 연결, 클릭 실행을 판정할 수 없다. 격리 설치는 일반 설치의 시작 메뉴 바로가기를 생략하므로 일반 설치 환경에서도 확인이 필요하다. 이 시험은 트레이 우클릭 메뉴 시험과 별개다.
+
 ## 재시도 수정 포함 후보 1a4ce48
 
 dist/candidate-1a4ce48/v1.0.0에 세 파일과 SHA256SUMS.txt를 생성하고 복사본을 재검증했다. Windows는 52117d4에서 빌드했다. 1a4ce48까지의 차이는 macOS 빌드 및 검증 워크플로 두 파일뿐이다.
