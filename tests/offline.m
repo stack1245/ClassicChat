@@ -62,7 +62,19 @@ int main(void) {
         socklen_t length = sizeof(addr);
         assert(fd >= 0 && bind(fd, (struct sockaddr *)&addr, length) == 0);
         assert(getsockname(fd, (struct sockaddr *)&addr, &length) == 0);
-        // Keep the reserved loopback port unlistened so the connection fails.
+        // Accept a local request and close before sending HTTP headers. WebKit
+        // can wait for connectivity indefinitely when no listener exists.
+        assert(listen(fd,4)==0);
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
+            for (int attempt=0;attempt<4;attempt++) {
+                int client=accept(fd,NULL,NULL);
+                if(client<0) break;
+                char bytes[512];
+                ssize_t received=recv(client,bytes,sizeof bytes,0);
+                close(client);
+                if(received>0) NSLog(@"Closed loopback request before response");
+            }
+        });
         NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u/", ntohs(addr.sin_port)]];
         Probe *probe = [Probe new];
         WKWebViewConfiguration *config = [WKWebViewConfiguration new];
@@ -72,7 +84,7 @@ int main(void) {
         view.navigationDelegate = probe;
         classicchat_install_recovery((__bridge void *)view);
         classicchat_install_recovery((__bridge void *)view);
-        [view loadRequest:[NSURLRequest requestWithURL:url]];
+        [view loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:5]];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 35*NSEC_PER_SEC),dispatch_get_main_queue(),^{
             NSLog(@"Timeout: loading %d, failure %d, retry %d",view.loading,probe.sawFailure,probe.retry);
             exit(2);
