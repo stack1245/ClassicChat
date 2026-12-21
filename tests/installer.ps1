@@ -87,11 +87,15 @@ try {
         if (Test-Path $config) { throw 'Expected a clean runner' }
         if ($JumpList) {
             $profileDir = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+            $loopback = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+            $loopback.Start()
+            $probePort = $loopback.LocalEndpoint.Port
+            $loopback.Stop()
             $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
             $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
             try {
                 $env:WEBVIEW2_USER_DATA_FOLDER = $profileDir
-                $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1'
+                $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$probePort --remote-debugging-address=127.0.0.1"
                 $app = Start-Process $exe -WindowStyle Hidden -PassThru
             } finally {
                 $env:WEBVIEW2_USER_DATA_FOLDER = $oldData

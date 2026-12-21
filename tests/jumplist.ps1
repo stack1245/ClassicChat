@@ -194,10 +194,8 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
     }
 }
 if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
-$portFile = Join-Path $profileDir 'EBWebView/DevToolsActivePort'
-Write-Host "Isolated profile created: $(Test-Path $profileDir)"
-Wait-ClassicCondition 'isolated WebView ready' { Test-Path -LiteralPath $portFile }
-$port = [int](Get-Content -LiteralPath $portFile -First 1)
+if (!(Test-Path $profileDir) -or !$probePort) { throw 'Missing isolated profile' }
+$port = $probePort
 $before = node "$PSScriptRoot/webview.js" $port jump-reload
 if ($LASTEXITCODE -or !$before) { throw 'Cannot observe main document before Reload' }
 Invoke-JumpTask 1
