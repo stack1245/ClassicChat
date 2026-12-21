@@ -57,22 +57,50 @@ fn storage(window: &Window, write: bool) {
     );
 }
 
-fn denied(window: &Window) {
-    window.eval("window.__TAURI__.core.invoke('get_settings').catch(e=>{window.__qaDenied=/denied|not allowed/i.test(String(e))})").unwrap();
-    wait(
-        &format!("{} remote settings denied", window.label()),
-        || js(window, "window.__qaDenied===true"),
-    );
+fn denied(window: &Window, origin: &str) -> bool {
+    // A redirect replaces the document and its pending JS callback. Probe once
+    // per document, and distinguish missing bindings from a rejected request.
+    let script = r#"(()=>{
+        if (location.origin !== '__ORIGIN__' || document.readyState !== 'complete') return 'loading';
+        if (window.__qaProbe) return window.__qaProbe;
+        const invoke = window.__TAURI__?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke;
+        if (!invoke) return 'no-invoke';
+        window.__qaProbe='pending';
+        invoke('get_settings').then(
+            ()=>window.__qaProbe='allowed',
+            e=>window.__qaProbe=/denied|not allowed/i.test(String(e))?'denied':'other-error');
+        return 'pending';
+    })()"#.replace("__ORIGIN__", origin);
+    let mut last = String::new();
+    for _ in 0..60 {
+        let (tx, rx) = std::sync::mpsc::channel();
+        window
+            .eval_with_callback(&script, move |value| {
+                let _ = tx.send(value);
+            })
+            .unwrap();
+        let value = rx.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
+        if value != last {
+            println!("{} settings probe {value}", window.label());
+            last = value;
+        }
+        match last.as_str() {
+            "\"denied\"" => return true,
+            "\"allowed\"" | "\"other-error\"" => return false,
+            _ => thread::sleep(Duration::from_millis(150)),
+        }
+    }
+    false
 }
 
 fn check_storage(app: &AppHandle, write: bool) {
     let main = app.get_webview_window("main").unwrap();
     storage(&main, write);
-    denied(&main);
+    assert!(denied(&main, "https://chatgpt.com"));
     tray_click(app).unwrap();
     let mini = app.get_webview_window("mini").unwrap();
     storage(&mini, false);
-    denied(&mini);
+    assert!(denied(&mini, "https://chatgpt.com"));
     if write {
         return;
     }
@@ -89,12 +117,13 @@ fn check_storage(app: &AppHandle, write: bool) {
             "location.origin==='https://auth.openai.com' && document.readyState!=='loading'",
         )
     });
-    denied(&popup);
+    let auth_denied = denied(&popup, "https://auth.openai.com");
     // Only reproduce the return navigation; this does not perform authentication.
     popup
         .navigate("https://chatgpt.com/".parse().unwrap())
         .unwrap();
     storage(&popup, false);
+    let return_denied = denied(&popup, "https://chatgpt.com");
     main.hide().unwrap();
     log_out(app).unwrap();
     wait(
@@ -185,6 +214,7 @@ fn check(app: &AppHandle) {
     wait("mini hidden independently", || {
         !w.is_visible().unwrap() && main.is_visible().unwrap()
     });
+    assert!(auth_denied && return_denied, "Missing popup denial");
     tray_click(app).unwrap();
     wait("same mini frame recalled", || {
         w.is_visible().unwrap() && frame() == (custom, resized)
