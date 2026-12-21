@@ -36,8 +36,11 @@ foreach ($language in 'korean','english') {
         }
     }
     if (!$dialog) { throw "Missing $language prerequisite dialog" }
-    $button = $dialog.FindFirst([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::AutomationIdProperty,'1'))
-    $button.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    $buttons = $dialog.FindAll([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button))
+    Write-Host "Dialog actions $($buttons.Current.Name -join ', ')"
+    $confirm = @($buttons | Where-Object { $_.Current.Name -in 'OK','확인' })
+    if ($confirm.Count -ne 1) { throw 'Expected a single confirmation action' }
+    $confirm[0].GetCurrentPattern([InvokePattern]::Pattern).Invoke()
     if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 1 -or (Test-Path $target)) {
         throw "Unexpected setup outcome $($process.ExitCode)"
     }
