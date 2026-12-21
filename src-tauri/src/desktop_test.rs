@@ -379,6 +379,28 @@ fn exercise(app: &AppHandle) {
     eventually("settings event and style cleanup", || {
         js(&local,"!document.getElementById('classicMode').checked && !document.getElementById('alwaysOnTop').checked") && js(&main,&format!("!({styled})")) && js(&mini,&format!("!({styled})")) && mini.is_always_on_top().unwrap() && !main.is_always_on_top().unwrap()
     });
+    // The local settings window takes focus in place of the shell tray.
+    for chat in [&main, &mini] {
+        show(chat).unwrap();
+        eventually("capture source focused", || {
+            chat.is_focused().unwrap()
+                && !chat.is_minimized().unwrap()
+                && capture::target(app, true).is_some_and(|w| w.label() == chat.label())
+        });
+        show(&local).unwrap();
+        eventually("selection retained after losing focus", || {
+            local.is_focused().unwrap()
+                && capture::target(app, true).is_some_and(|w| w.label() == chat.label())
+        });
+    }
+    mini.hide().unwrap();
+    eventually("hidden capture source never redirects to main", || {
+        !mini.is_visible().unwrap() && capture::target(app, true).is_none()
+    });
+    show(&mini).unwrap();
+    eventually("mini capture source restored", || {
+        mini.is_focused().unwrap()
+    });
     show(&main).unwrap();
     eventually("companion visible without focus", || {
         mini.is_visible().unwrap() && !mini.is_focused().unwrap()
@@ -601,7 +623,7 @@ fn strict_csp(app: &AppHandle) {
             stream
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
-            // WebView2 may close a speculative connection without sending a request.
+            // WebView2 may close or leave a speculative connection idle while using another socket.
             let mut prefix = [0; 6];
             match stream.read_exact(&mut prefix) {
                 Ok(()) => {
@@ -618,7 +640,10 @@ fn strict_csp(app: &AppHandle) {
                 Err(e)
                     if matches!(
                         e.kind(),
-                        std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::ConnectionReset
+                        std::io::ErrorKind::UnexpectedEof
+                            | std::io::ErrorKind::ConnectionReset
+                            | std::io::ErrorKind::TimedOut
+                            | std::io::ErrorKind::WouldBlock
                     ) =>
                 {
                     continue

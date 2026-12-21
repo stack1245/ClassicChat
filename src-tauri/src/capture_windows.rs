@@ -22,6 +22,58 @@ fn chat(w: &Window) -> bool {
     })
 }
 
+// Opening the tray menu transfers keyboard focus to the shell. Remember the
+// actual window for this short handoff, never infer a target from visibility.
+use std::time::{Duration, Instant};
+fn foreground() -> usize {
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow().0 as usize }
+}
+static LAST_CHAT: std::sync::Mutex<Option<(usize, Instant)>> = std::sync::Mutex::new(None);
+
+pub fn track(window: &Window) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as usize;
+    window.on_window_event(move |event| {
+        use tauri::WindowEvent;
+        let Ok(mut last) = LAST_CHAT.lock() else {
+            return;
+        };
+        match event {
+            WindowEvent::Focused(true) if foreground() == hwnd => {
+                *last = Some((hwnd, Instant::now()))
+            }
+            WindowEvent::Focused(false) if last.is_some_and(|(id, _)| id == hwnd) => {
+                *last = Some((hwnd, Instant::now()))
+            }
+            WindowEvent::Destroyed if last.is_some_and(|(id, _)| id == hwnd) => *last = None,
+            _ => {}
+        }
+    });
+    Ok(())
+}
+
+pub(crate) fn target(app: &AppHandle, opening: bool) -> Option<Window> {
+    let windows = ["mini", "main"]
+        .into_iter()
+        .filter_map(|label| app.get_webview_window(label));
+    let active = foreground();
+    let focused = windows
+        .clone()
+        .find(|w| w.hwnd().is_ok_and(|handle| handle.0 as usize == active));
+    let selected = focused.or_else(|| {
+        let (hwnd, when) = (*LAST_CHAT.lock().ok()?)?;
+        if opening && when.elapsed() > Duration::from_secs(15) {
+            return None;
+        }
+        windows
+            .into_iter()
+            .find(|w| w.hwnd().is_ok_and(|handle| handle.0 as usize == hwnd))
+    })?;
+    (selected.is_visible().unwrap_or(false)
+        && !selected.is_minimized().unwrap_or(true)
+        && chat(&selected))
+    .then_some(selected)
+}
+
 pub fn start(app: &AppHandle) {
     if let Some(window) = app
         .webview_windows()
@@ -31,11 +83,7 @@ pub fn start(app: &AppHandle) {
         let _ = show(window);
         return;
     }
-    let Some(target) = ["mini", "main"]
-        .iter()
-        .filter_map(|label| app.get_webview_window(label))
-        .find(|w| w.is_focused().unwrap_or(false) && chat(w))
-    else {
+    let Some(target) = target(app, true) else {
         return system(app);
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -91,9 +139,8 @@ pub async fn finish(window: Window, image: String) -> Result<(), String> {
     {
         return Err("Choose a smaller area.".into());
     }
-    let target = window
-        .get_webview_window(label)
-        .filter(chat)
+    let target = target(window.app_handle(), false)
+        .filter(|w| w.label() == label)
         .ok_or(CHANGED)?;
     let script = PASTE.replace("__ID__", id).replace("__PNG__", &image);
     let (send, recv) = std::sync::mpsc::channel();

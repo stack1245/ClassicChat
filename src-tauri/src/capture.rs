@@ -12,8 +12,10 @@ pub fn menu_item(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 #[cfg(windows)]
 #[path = "capture_windows.rs"]
 mod windows_capture;
+#[cfg(all(windows, test))]
+pub(crate) use windows_capture::target;
 #[cfg(windows)]
-pub use windows_capture::start;
+pub use windows_capture::{start, track};
 
 #[tauri::command]
 pub async fn finish_capture(window: super::Window, image: String) -> Result<(), String> {

@@ -166,6 +166,8 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
         b = b.inner_size(912., 596.).center();
     }
     let w = b.build()?;
+    #[cfg(windows)]
+    capture::track(&w)?;
     #[cfg(any(windows, target_os = "macos"))]
     offline::install(&w)?;
     #[cfg(windows)]
