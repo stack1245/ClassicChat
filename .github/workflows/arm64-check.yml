@@ -59,6 +59,43 @@ jobs:
               }
             }
           }
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class HostedWindow {
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd,out RECT rect);
+            public struct RECT { public int left,top,right,bottom; }
+          }
+          '@
+          $hwnd = [HostedWindow]::GetForegroundWindow()
+          [uint32]$owner = 0
+          [void][HostedWindow]::GetWindowThreadProcessId($hwnd,[ref]$owner)
+          $bounds = [HostedWindow+RECT]::new()
+          if ((Get-Process -Id $owner).ProcessName -eq 'WWAHost' -and [HostedWindow]::GetWindowRect($hwnd,[ref]$bounds)) {
+            $width = $bounds.right - $bounds.left
+            $height = $bounds.bottom - $bounds.top
+            Write-Host "Hosted foreground size $width x $height"
+            if ($width -ge 320 -and $height -ge 200 -and $width -le 2048 -and $height -le 1536) {
+              $bitmap = [Drawing.Bitmap]::new($width,$height)
+              $graphics = [Drawing.Graphics]::FromImage($bitmap)
+              try {
+                if ([HostedWindow]::GetForegroundWindow() -eq $hwnd) {
+                  $graphics.CopyFromScreen($bounds.left,$bounds.top,0,0,$bitmap.Size)
+                  $bitmap.Save((Join-Path $env:RUNNER_TEMP 'host.png'),[Drawing.Imaging.ImageFormat]::Png)
+                }
+              } finally { $graphics.Dispose(); $bitmap.Dispose() }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hosted-shell
+          path: ${{ runner.temp }}/host.png
+          if-no-files-found: ignore
+          retention-days: 1
       - name: Install and exercise candidate
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
