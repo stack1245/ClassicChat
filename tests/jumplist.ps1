@@ -5,6 +5,7 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class JumpInput {
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key,byte scan,uint flags,System.UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,System.UIntPtr extra);
 }
@@ -17,6 +18,7 @@ function Invoke-JumpClick($Element,[switch]$Right) {
     Start-Sleep -Milliseconds 150
     $down = if ($Right) { 8 } else { 2 }
     [JumpInput]::mouse_event($down,0,0,0,[UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 160
     [JumpInput]::mouse_event(2*$down,0,0,0,[UIntPtr]::Zero)
 }
 $tasks = 'Open companion window','Reload','Quit ClassicChat'
@@ -33,9 +35,19 @@ function Invoke-JumpTask([int]$Index) {
     $condition = [PropertyCondition]::new([AutomationElement]::NameProperty,$tasks[0])
     $first = [AutomationElement]::RootElement.FindFirst([TreeScope]::Descendants,$condition)
     if (!$first) {
+        Write-Host 'Opening context menu from focused taskbar button'
+        $buttons[0].SetFocus()
+        Start-Sleep -Milliseconds 400
+        if (!$buttons[0].Current.HasKeyboardFocus) { throw 'Taskbar button focus failed' }
+        [JumpInput]::keybd_event(0x5d,0,1,[UIntPtr]::Zero)
+        [JumpInput]::keybd_event(0x5d,0,3,[UIntPtr]::Zero)
+        Start-Sleep -Seconds 2
+        $first = [AutomationElement]::RootElement.FindFirst([TreeScope]::Descendants,$condition)
+    }
+    if (!$first) {
         foreach ($window in [AutomationElement]::RootElement.FindAll([TreeScope]::Children,[Condition]::TrueCondition)) {
             Write-Host "Shell root $($window.Current.ClassName) $($window.Current.Name)"
-            if ($window.Current.ClassName -match 'CoreWindow|Xaml|Jump|Popup|#32768' -or $window.Current.Name -match 'Jump|ClassicChat') {
+            if ($window.Current.ClassName -match 'CoreWindow|Xaml|Jump|Popup|#32768') {
                 foreach ($node in $window.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition) | Select-Object -First 30) {
                     Write-Host "Shell node $($node.Current.ClassName) $($node.Current.Name)"
                 }
