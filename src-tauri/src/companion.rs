@@ -45,14 +45,19 @@ fn conversation(url: &Url) -> Option<Url> {
     Some(destination)
 }
 
+fn can_navigate(url: &Url) -> bool {
+    #[cfg(any(windows, target_os = "macos"))]
+    if super::offline::local(url) {
+        return true;
+    }
+    on_site(url)
+}
+
 pub(super) fn new_chat(app: &AppHandle) -> tauri::Result<()> {
     let mini = match app.get_webview_window("mini") {
         Some(w) => {
             let url = w.url()?;
-            let can_reset = on_site(&url);
-            #[cfg(any(windows, target_os = "macos"))]
-            let can_reset = can_reset || super::offline::local(&url);
-            if can_reset {
+            if can_navigate(&url) {
                 w.navigate(home())?;
             }
             w
@@ -74,16 +79,40 @@ pub(super) fn open_main(app: &AppHandle) -> tauri::Result<()> {
     if !on_site(&source) {
         return show(&mini);
     }
-    if !on_site(&current) {
+    if !can_navigate(&current) {
         return show(&main);
     }
-    if let Some(saved) = conversation(&source) {
-        if conversation(&current).as_ref() != Some(&saved) {
-            main.navigate(saved)?;
-        }
+    if let Some(target) = destination(&source, &current) {
+        main.navigate(target)?;
     }
     show(&main)?;
     mini.hide()
+}
+
+fn destination(source: &Url, current: &Url) -> Option<Url> {
+    match conversation(source) {
+        Some(saved) => (conversation(current).as_ref() != Some(&saved)).then_some(saved),
+        None if !on_site(current) => Some(home()),
+        None => None,
+    }
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn recover_main_after_disconnect() {
+    #[cfg(windows)]
+    let offline = "http://tauri.localhost/offline.html";
+    #[cfg(target_os = "macos")]
+    let offline = "tauri://localhost/offline.html";
+    let error: Url = offline.parse().unwrap();
+    let saved = home().join("c/123").unwrap();
+    assert!(can_navigate(&error));
+    assert!(!can_navigate(&format!("{offline}?other").parse().unwrap()));
+    assert!(!can_navigate(&"https://auth.openai.com/".parse().unwrap()));
+    assert_eq!(destination(&home(), &error), Some(home()));
+    assert_eq!(destination(&home(), &saved), None);
+    assert_eq!(destination(&saved, &saved), None);
+    assert_eq!(destination(&saved, &error), Some(saved));
 }
 
 #[cfg(target_os = "macos")]
