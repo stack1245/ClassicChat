@@ -86,7 +86,7 @@ jobs:
               var ref: EventHotKeyRef?
               let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey),
                   EventHotKeyID(signature: 0x43435141, id: 1),
-                  GetApplicationEventTarget(), 0, &ref)
+                  GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &ref)
               if let ref = ref { UnregisterEventHotKey(ref) }
               print("Option+Space registration status \(status)")
               exit(status == (CommandLine.arguments[2] == "free" ? 0 : OSStatus(eventHotKeyExistsErr)) ? 0 : 1)
