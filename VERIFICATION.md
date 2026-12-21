@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 로그인 진입 화면 (1056475)
+
+[Apple Silicon 첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50919185371/attempts/1)과 [Intel 재시험](https://github.com/Stack1245/ClassicChat/actions/runs/50919185371/attempts/2)에서 격리된 WKWebView 시험 빌드로 메인 창과 미니창을 확인했다. chatgpt.com의 Log in 버튼 중심이 가려지지 않고 동일 요소가 3초간 유지된 뒤 DOM 클릭을 한 번 실행했다. 두 창에서 이메일 입력란, Google 및 Apple 버튼의 크기가 양수이고 웹뷰 안에 들어오며 중심 지점이 해당 요소 또는 자식 요소에 적중했다.
+
+초기 시험에서는 클릭 후 숨겨진 폼만 확인된 경우가 있어 클릭 전 안정화 조건을 추가했다. Intel 첫 실행은 클릭 전 웹뷰 콜백이 끊겼고 원인은 미확정이다. 동일 커밋으로 실패한 작업을 다시 실행해 통과했다. DMG 설치본의 실제 마우스 조작, 제공자 인증, 계정 세션 유지는 이 시험 범위에 포함되지 않는다.
+
 ## Windows 설치본의 로그인 진입 화면
 
 2566bdd 후보 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50915897016)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50916078986)에서 격리 설치 후 Windows UI Automation으로 메인 창의 Log in을 실행했다. 같은 프로세스의 미니창을 --open-companion으로 호출하고 미니창 안에서도 Log in을 실행했다. 두 아키텍처의 두 창에서 모두 활성화된 이메일 입력란, Continue with Google 및 Continue with Apple 버튼의 접근성 경계가 해당 창 안에 있음을 확인했다.
