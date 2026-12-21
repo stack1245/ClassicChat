@@ -238,7 +238,7 @@ fn log_out(app: &AppHandle) -> tauri::Result<()> {
     show(&main)?;
     main.navigate("https://chatgpt.com/auth/logout".parse().unwrap())?;
     for (label, window) in app.webview_windows() {
-        if label == "mini" || label.starts_with("auth-") {
+        if label == "mini" || label.starts_with("auth-") || label.starts_with("selection-") {
             window.close()?;
         }
     }
@@ -415,7 +415,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             prefs::get_settings,
             prefs::update_settings,
-            prefs::open_startup_settings
+            prefs::open_startup_settings,
+            capture::finish_capture
         ])
         .setup(|app| {
             let a = app.handle();

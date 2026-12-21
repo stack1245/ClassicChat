@@ -130,7 +130,81 @@ fn network_failure(app: &AppHandle) {
     });
     view.destroy().unwrap();
 }
+fn synthetic_capture(app: &AppHandle) {
+    let picker = Builder::new(
+        app,
+        "selection-main-999",
+        WebviewUrl::App("capture.html".into()),
+    )
+    .title("Capture QA")
+    .inner_size(720., 500.)
+    .build()
+    .unwrap();
+    eventually("local capture controls", || {
+        js(&picker, "typeof choose==='function' && !!window.__TAURI__")
+    });
+    assert!(js(
+        &picker,
+        r#"(()=>{
+        const frame=document.createElement('canvas');
+        frame.width=120; frame.height=80;
+        frame.getContext('2d').fillRect(0,0,120,80);
+        const fake=frame.captureStream(5);
+        window.testTrack=fake.getVideoTracks()[0];
+        Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{value:async()=>fake});
+        choose();
+        return true;
+    })()"#
+    ));
+    eventually("one frame then stream stopped", || {
+        js(&picker,
+        "testTrack.readyState==='ended' && !canvas.hidden && canvas.width===120 && !attach.disabled")
+    });
+    assert!(js(
+        &picker,
+        r#"(()=>{
+        const box=canvas.getBoundingClientRect();
+        anchor=[90,60];
+        canvas.onpointerup({isPrimary:true,clientX:box.left+10,clientY:box.top+20});
+        if(crop.join(',')!=='10,20,80,40')return false;
+        const input=document.createElement('textarea');
+        input.id='prompt-textarea';input.value='draft';document.body.append(input);
+        window.received=0;
+        input.onpaste=e=>{
+            e.preventDefault();
+            const file=e.clipboardData.files[0];
+            if(file.type==='image/png' && file.name==='Screenshot.png')window.received++;
+        };
+        return true;
+    })()"#
+    ));
+    let paste = include_str!("../../ui/attach.js")
+        .replace("https://chatgpt.com", "http://tauri.localhost")
+        .replace("__ID__", "999");
+    let begin = paste.replace("__PNG__", "");
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    let finish = paste.replace("__PNG__", png);
+    assert!(js(&picker, &begin));
+    assert!(js(&picker, &finish));
+    assert!(!js(&picker, &finish));
+    assert!(js(
+        &picker,
+        "received===1 && document.querySelector('textarea').value==='draft'"
+    ));
+    assert!(js(&picker, &begin));
+    assert!(js(&picker,"(()=>{const old=document.querySelector('textarea');old.replaceWith(old.cloneNode());return true})()"));
+    assert!(!js(&picker, &finish));
+    println!("PASS synthetic PNG paste, retained draft, replay and replaced editor denied");
+    picker
+        .eval("document.getElementById('cancel').click()")
+        .unwrap();
+    eventually("cancel closes selection", || {
+        app.get_webview_window("selection-main-999").is_none()
+    });
+}
+
 fn exercise(app: &AppHandle) {
+    synthetic_capture(app);
     network_failure(app);
     strict_csp(app);
     let main = app.get_webview_window("main").unwrap();
@@ -354,7 +428,8 @@ fn native_windows() {
         .invoke_handler(tauri::generate_handler![
             prefs::get_settings,
             prefs::update_settings,
-            prefs::open_startup_settings
+            prefs::open_startup_settings,
+            capture::finish_capture
         ])
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(

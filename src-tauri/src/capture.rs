@@ -1,4 +1,4 @@
-// The OS owns the interactive selection and clipboard. No screenshot data
+// The OS owns source selection. No screenshot data
 // or clipboard content passes through the remote IPC bridge.
 use super::{AppHandle, MenuItem};
 
@@ -10,11 +10,19 @@ pub fn menu_item(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 }
 
 #[cfg(windows)]
-pub fn start(app: &AppHandle) {
-    use tauri_plugin_opener::OpenerExt;
-    // A fixed OS protocol, never a URL supplied by a webview.
-    if let Err(error) = app.opener().open_url("ms-screenclip:", None::<&str>) {
-        eprintln!("Cannot open Windows screen snipping: {error}");
+#[path = "capture_windows.rs"]
+mod windows_capture;
+#[cfg(windows)]
+pub use windows_capture::start;
+
+#[tauri::command]
+pub async fn finish_capture(window: super::Window, image: String) -> Result<(), String> {
+    #[cfg(windows)]
+    return windows_capture::finish(window, image).await;
+    #[cfg(not(windows))]
+    {
+        let _ = (window, image);
+        Err("Unavailable".into())
     }
 }
 

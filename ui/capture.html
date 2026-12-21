@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost; media-src blob:">
+<title>Take Screenshot</title>
+<link rel="stylesheet" href="capture.css">
+<script defer src="capture.js"></script>
+<body>
+<header><strong>Take Screenshot</strong><button id="system">Use Snipping Tool</button></header>
+<main>
+  <div id="welcome"><h1>Choose what to capture</h1>
+    <p>Pick a window or screen, then drag to crop.<br>Only the area you attach goes to the chat.</p>
+    <button id="choose" class="primary">Choose window or screen</button>
+  </div>
+  <canvas hidden aria-label="Screenshot preview. Drag to crop."></canvas>
+</main>
+<p id="status" role="status">Snipping Tool requires manual paste.</p>
+<footer><button id="reset" hidden>Reset crop</button><button id="cancel">Cancel</button><button id="attach" disabled class="primary">Attach</button></footer>
+</body></html>
