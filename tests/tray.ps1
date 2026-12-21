@@ -74,6 +74,20 @@ public static class ClassicTrayTest {
     [DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] keys,int size);
     public static void Launcher(IntPtr target) {
         if(IntPtr.Size!=8 || FocusedBrowser(target)==IntPtr.Zero) throw new Exception("Launcher focus");
+        SendLauncher();
+    }
+    public static bool EditorFocused(IntPtr form,IntPtr editor) {
+        GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
+        uint owner;
+        GetWindowThreadProcessId(form,out owner);
+        return owner==(uint)Environment.ProcessId && IsChild(form,editor)
+            && GetGUIThreadInfo(0,ref info) && info.active==form && info.focus==editor;
+    }
+    public static void EditorLauncher(IntPtr form,IntPtr editor) {
+        if(IntPtr.Size!=8 || !EditorFocused(form,editor)) throw new Exception("Editor focus");
+        SendLauncher();
+    }
+    static void SendLauncher() {
         var events=new Input[4];
         ushort[] keys={0x12,0x20,0x20,0x12};
         for(int i=0;i<4;i++) {
@@ -324,6 +338,40 @@ Wait-ClassicCondition 'Alt+Space restores same focused companion' {
 Start-Sleep -Milliseconds 400
 if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
 Write-Output 'PASS companion has no native menu bar'
+# An editor owned by the isolated test host, outside the app and its WebViews.
+[ClassicTrayTest]::Launcher($mini)
+Wait-ClassicCondition 'companion hidden before external call' { ![ClassicTrayTest]::IsWindowVisible($mini) }
+Add-Type -AssemblyName System.Windows.Forms
+$form = [System.Windows.Forms.Form]::new()
+try {
+    $editor = [System.Windows.Forms.TextBox]::new()
+    $editor.Text = 'sample draft'
+    $form.Controls.Add($editor)
+    $form.Show()
+    $form.Activate()
+    $null = $editor.Focus()
+    Wait-ClassicCondition 'external editor focused' {
+        [System.Windows.Forms.Application]::DoEvents()
+        [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)
+    }
+    foreach ($length in 0,3) {
+        $editor.Select(4,$length)
+        [ClassicTrayTest]::EditorLauncher($form.Handle,$editor.Handle)
+        Wait-ClassicCondition 'external Alt+Space focuses existing companion' {
+            [System.Windows.Forms.Application]::DoEvents()
+            [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
+        }
+        [ClassicTrayTest]::Launcher($mini)
+        Wait-ClassicCondition "external focus restored with selection 4,$length" {
+            [System.Windows.Forms.Application]::DoEvents()
+            ![ClassicTrayTest]::IsWindowVisible($mini) -and
+                [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle) -and
+                $editor.Text -ceq 'sample draft' -and $editor.SelectionStart -eq 4 -and $editor.SelectionLength -eq $length
+        }
+    }
+} finally {
+    $form.Dispose()
+}
 Invoke-ClassicMenu 1
 Invoke-ClassicMenu 0
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
