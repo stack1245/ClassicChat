@@ -17,7 +17,9 @@ fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
     {
         return false;
     }
-    show(window).unwrap();
+    if !window.is_focused().unwrap() || !js(window, "document.hasFocus()") {
+        show(window).unwrap();
+    }
     eventually("shortcut target has keyboard focus", || {
         window.is_focused().unwrap() && js(window, "document.hasFocus()")
     });
@@ -95,9 +97,18 @@ fn live_draft(app: &AppHandle) {
     })()"#,
         )
     });
-    for key in [0x51, 0x41, 0x54] {
+    for (key, expected) in [(0x51, "q"), (0x41, "qa"), (0x54, "qat")] {
         assert!(hosted_keys(&mini, &[key]));
+        eventually(
+            &format!("composer received {} character(s)", expected.len()),
+            || {
+                js(&mini,&format!(
+            "(()=>{{const c=window.__draftField;return c?.isConnected && document.activeElement===c && (c.value??c.innerText).trim()==='{expected}'}})()"
+        ))
+            },
+        );
     }
+    thread::sleep(Duration::from_millis(400));
     assert!(hosted_keys(&mini, &[0x10, 0x25]));
     let intact = r#"(()=>{
         const c=window.__draftField;
