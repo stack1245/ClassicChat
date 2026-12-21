@@ -479,7 +479,8 @@ fn main() {
             let w = chat(a, "main")?;
             #[cfg(windows)]
             {
-                if let Err(error) = jumplist::install(&a.config().identifier) {
+                let hwnd = windows::Win32::Foundation::HWND(w.hwnd()?.0);
+                if let Err(error) = jumplist::watch(hwnd, &a.config().identifier) {
                     eprintln!("Jump List: {error}");
                 }
                 if task(&args) == Some(jumplist::STARTUP) {
@@ -499,12 +500,6 @@ fn main() {
         })
         .on_window_event(|w, e| {
             if w.label() == "main" {
-                #[cfg(windows)]
-                if matches!(e, WindowEvent::ThemeChanged(_)) {
-                    if let Err(error) = jumplist::install(&w.app_handle().config().identifier) {
-                        eprintln!("Jump List theme: {error}");
-                    }
-                }
                 if let WindowEvent::CloseRequested { api, .. } = e {
                     api.prevent_close();
                     if snapshot(w.app_handle()).close_to_tray {

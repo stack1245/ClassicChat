@@ -1,13 +1,14 @@
 use windows::{
     core::{w, Interface, Result, HSTRING},
     Win32::{
-        Foundation::PROPERTYKEY,
+        Foundation::{HWND, LPARAM, LRESULT, PROPERTYKEY, WPARAM},
         System::Com::{CoCreateInstance, StructuredStorage::PROPVARIANT, CLSCTX_INPROC_SERVER},
         UI::Shell::{
             Common::{IObjectArray, IObjectCollection},
-            DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW,
+            DefSubclassProc, DestinationList, EnumerableObjectCollection, ICustomDestinationList,
+            IShellLinkW,
             PropertiesSystem::{IPropertyStore, PSGetPropertyKeyFromName},
-            ShellLink,
+            RemoveWindowSubclass, SetWindowSubclass, ShellLink,
         },
     },
 };
@@ -75,13 +76,66 @@ pub fn configure_identity(id: &str) -> Result<()> {
     }
 }
 
-pub fn install(id: &str) -> Result<()> {
+// Windows mode can change without an app ThemeChanged event. The main
+// window owns this listener, and all shell calls run on its COM thread.
+thread_local! {
+    static SHELL: std::cell::RefCell<Option<(String, bool)>> = const { std::cell::RefCell::new(None) };
+}
+
+unsafe extern "system" fn shell_event(
+    hwnd: HWND,
+    msg: u32,
+    w: WPARAM,
+    l: LPARAM,
+    key: usize,
+    _: usize,
+) -> LRESULT {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        WM_NCDESTROY, WM_SETTINGCHANGE, WM_THEMECHANGED,
+    };
+    if msg == WM_NCDESTROY {
+        let _ = unsafe { RemoveWindowSubclass(hwnd, Some(shell_event), key) };
+        SHELL.set(None);
+    } else if matches!(msg, WM_SETTINGCHANGE | WM_THEMECHANGED) {
+        // Never keep a borrow alive across COM calls that can pump messages.
+        let light = light_shell();
+        let changed = SHELL.with_borrow_mut(|state| {
+            let (id, previous) = state.as_mut()?;
+            if *previous == light {
+                return None;
+            }
+            *previous = light;
+            Some(id.clone())
+        });
+        if let Some(id) = changed {
+            if let Err(error) = install(&id, light) {
+                SHELL.with_borrow_mut(|state| {
+                    if let Some((_, previous)) = state {
+                        *previous = !light;
+                    }
+                });
+                eprintln!("Jump List theme: {error}");
+            }
+        }
+    }
+    unsafe { DefSubclassProc(hwnd, msg, w, l) }
+}
+
+pub fn watch(hwnd: HWND, id: &str) -> Result<()> {
+    let light = light_shell();
+    install(id, light)?;
+    unsafe { SetWindowSubclass(hwnd, Some(shell_event), 1, 0).ok()? };
+    SHELL.set(Some((id.to_owned(), light)));
+    Ok(())
+}
+
+fn install(id: &str, light: bool) -> Result<()> {
     let exe = std::env::current_exe().map_err(|_| windows::core::Error::from_thread())?;
     // Avoid replacing installed shortcuts with paths to development builds.
     if !exe.with_file_name("unins000.exe").is_file() {
         return Ok(());
     }
-    let collection = tasks(&exe, light_shell())?;
+    let collection = tasks(&exe, light)?;
     // Commit only a complete list. The shell retains the previous list on failure.
     unsafe {
         let list: ICustomDestinationList =
