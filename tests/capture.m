@@ -3,8 +3,12 @@
 
 static void spin(double seconds) {
     NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
-    while (end.timeIntervalSinceNow > 0)
-        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:end];
+    while (end.timeIntervalSinceNow > 0) {
+        NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:end
+                                             inMode:NSDefaultRunLoopMode dequeue:YES];
+        if (event) [NSApp sendEvent:event];
+        [NSApp updateWindows];
+    }
 }
 
 static id js(WKWebView *web, NSString *code) {
