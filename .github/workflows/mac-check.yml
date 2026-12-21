@@ -150,11 +150,15 @@ jobs:
               guard AXValueGetValue(pos as! AXValue, .cgPoint, &origin),
                     AXValueGetValue(size as! AXValue, .cgSize, &extent) else { exit(1) }
               let point = CGPoint(x: origin.x + extent.width/2, y: origin.y + extent.height/2)
+              CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)!.post(tap: .cghidEventTap)
+              usleep(500_000)
               var hit: AXUIElement?
               guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
                     let hit, CFEqual(hit, icon) else { fatalError("Dock hit test failed") }
               for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-                  CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!.post(tap: .cghidEventTap)
+                  let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!
+                  event.setIntegerValueField(.mouseEventClickState, value: 1)
+                  event.post(tap: .cghidEventTap)
                   usleep(100_000)
               }
               usleep(400_000)
