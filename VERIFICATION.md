@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 선택 영역 첨부 0e00d23
+
+[macOS 15 Intel 및 Apple Silicon 시험](https://github.com/stack1245/ClassicChat/actions/runs/50833367337)에서 로컬 WKWebView에 합성 PNG를 한 번 붙여넣고 초안이 유지되는 것을 확인했습니다. 선택 결과가 없거나 클립보드가 변경되면 쓰지 않고, 대상 URL이 일치하지 않으면 자동 붙여넣기를 건너뜁니다. 시험에서는 실제 화면을 캡처하거나 전송하지 않았습니다. Windows Clippy와 Rust 단위 시험 12건도 통과했습니다.
+
+[Universal DMG 빌드](https://github.com/stack1245/ClassicChat/actions/runs/50833587656) 및 [동일 DMG의 두 아키텍처 실행](https://github.com/stack1245/ClassicChat/actions/runs/50834474927)이 통과했습니다. SHA-256은 `29ecc1823dbea22fbdceb51c0e3cc5567d9320413693517983d5cb621406b9d8`입니다. 배포 대상 14.0, 단일 실행, 숨김 시작, 재호출을 확인했습니다.
+
+실제 선택 도구 권한과 취소, 로그인된 대화에서의 첨부 미리보기, Windows 자동 첨부, 최소 OS 실기는 남아 있습니다. macOS에서도 입력창에 포커스가 없으면 수동 붙여넣기가 필요합니다.
+
 ## 트레이 로그아웃 4eb2383
 
 [Windows x64 패키지 검사](https://github.com/stack1245/ClassicChat/actions/runs/50831555730)에서 설치, 시작 옵션, 창 복원, 트레이 메뉴를 확인했습니다. Log Out 실행 후 미니 창이 보이지 않고 메인 창이 표시됐으며 Quit도 통과했습니다. Clippy와 Rust 단위 시험 12건이 통과했습니다.
