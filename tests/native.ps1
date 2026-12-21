@@ -11,10 +11,10 @@ try {
     $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
     $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
     $env:WEBVIEW2_USER_DATA_FOLDER = $profiles[1]
-    foreach ($pass in 1,2,3,4) {
+    foreach ($pass in 1,2,3,4,5) {
         $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = if ($pass -eq 1) { '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1' } else { $null }
         if ($pass -eq 2) { $env:CLASSICCHAT_TEST_RESTART = '1' }
-        if ($pass -eq 3) {
+        if ($pass -in 3,4) {
             $env:CLASSICCHAT_TEST_RESTART = 'offscreen'
             $file = Join-Path $profiles[0] '.window-state.json'
             $state = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
@@ -22,9 +22,18 @@ try {
                 $window.x = -20000
                 $window.y = -15000
             }
+            if ($pass -eq 4) {
+                Add-Type -AssemblyName System.Windows.Forms
+                $edge = [System.Windows.Forms.Screen]::AllScreens |
+                    Sort-Object { $_.WorkingArea.Right } -Descending | Select-Object -First 1
+                foreach ($window in @($state.main,$state.mini)) {
+                    $window.x = $edge.WorkingArea.Right - 1
+                    $window.y = $edge.WorkingArea.Top + 40
+                }
+            }
             $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $file
         }
-        if ($pass -eq 4) {
+        if ($pass -eq 5) {
             $env:CLASSICCHAT_TEST_RESTART = 'legacy'
             $file = Join-Path $profiles[0] 'settings.json'
             @{
@@ -36,7 +45,7 @@ try {
         }
         cargo test --manifest-path "$PSScriptRoot/../src-tauri/Cargo.toml" --features tauri/custom-protocol native_windows -- --ignored --nocapture
         if ($LASTEXITCODE) { throw "Desktop pass $pass failed" }
-        if ($pass -eq 4 -and (Get-FileHash -LiteralPath $file).Hash -ne $before) {
+        if ($pass -eq 5 -and (Get-FileHash -LiteralPath $file).Hash -ne $before) {
             throw 'Legacy configuration changed'
         }
         Start-Sleep 3

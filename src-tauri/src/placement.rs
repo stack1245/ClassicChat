@@ -107,3 +107,39 @@ pub(super) fn center(w: &Window) -> tauri::Result<()> {
         work.position.y + (work.size.height.saturating_sub(size.height) / 2) as i32,
     ))
 }
+
+// Allow the invisible resize frame above a snapped window. A thin sliver
+// behind the taskbar or at a screen edge is not a usable drag target.
+pub(super) fn reachable(
+    pos: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    origin: PhysicalPosition<i32>,
+    work: PhysicalSize<u32>,
+    scale: f64,
+) -> bool {
+    let x = i64::from(pos.x) - i64::from(origin.x);
+    let y = i64::from(pos.y) - i64::from(origin.y);
+    let visible = (x + i64::from(size.width)).min(i64::from(work.width)) - x.max(0);
+    let px = |units: f64| (units * scale).round() as i64;
+    visible >= px(96.) && y >= -px(10.) && y + px(32.) <= i64::from(work.height)
+}
+
+#[test]
+fn title_bar_access_after_display_change() {
+    let check = |x, y| {
+        reachable(
+            PhysicalPosition::new(x, y),
+            PhysicalSize::new(660, 858),
+            PhysicalPosition::new(-1920, 60),
+            PhysicalSize::new(1920, 1020),
+            1.5,
+        )
+    };
+    assert!(check(-1920, 45));
+    assert!(check(-144, 1032));
+    assert!(!check(-1, 400));
+    assert!(!check(-2579, 400));
+    assert!(!check(-1200, 1079));
+    assert!(!check(-1200, 0));
+    assert!(check(-2436, 400));
+}

@@ -188,12 +188,8 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
         let pos = w.outer_position()?;
         let size = w.outer_size()?;
         if !w.available_monitors()?.iter().any(|m| {
-            let a = m.position();
-            let s = m.size();
-            pos.x < a.x + s.width as i32
-                && pos.x + size.width as i32 > a.x
-                && pos.y >= a.y - 10
-                && pos.y < a.y + s.height as i32
+            let area = m.work_area();
+            placement::reachable(pos, size, area.position, area.size, m.scale_factor())
         }) {
             placement::center(&w)?;
         }
