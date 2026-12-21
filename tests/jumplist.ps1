@@ -72,6 +72,32 @@ function Invoke-JumpTask([int]$Index) {
     throw 'Jump list is incomplete'
 }
 Start-Sleep 4
+$folder = Join-Path $env:APPDATA 'MicrosoftWindowsRecentCustomDestinations'
+$matchesFound = 0
+foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.customDestinations-ms') {
+    $bytes = [IO.File]::ReadAllBytes($entry.FullName)
+    # Each serialized link can begin at an odd byte offset.
+    $views = @([Text.Encoding]::Unicode.GetString($bytes),[Text.Encoding]::Unicode.GetString($bytes,1,$bytes.Length-1))
+    function Find-JumpText([string]$Text) {
+        for ($offset=0; $offset -lt 2; $offset++) {
+            $pos = $views[$offset].IndexOf($Text,[StringComparison]::OrdinalIgnoreCase)
+            if ($pos -ge 0) { return 2*$pos+$offset }
+        }
+        return -1
+    }
+    if ((Find-JumpText $Owner.Path) -lt 0 -and (Find-JumpText 'Quit ClassicChat') -lt 0) { continue }
+    $matchesFound++
+    foreach ($group in @($tasks, @('--open-companion','--reload','--quit'), @('companion.ico','reload.ico','quit.ico'))) {
+        $last = -1
+        foreach ($value in $group) {
+            $pos = Find-JumpText $value
+            if ($pos -le $last) { throw "Missing or unordered shell entry $value at $pos" }
+            $last = $pos
+        }
+    }
+    Write-Host 'PASS jump list labels, arguments and icons persisted in order'
+}
+if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
 Invoke-JumpTask 1
 $Owner.Refresh()
 if ($Owner.HasExited -or !$Owner.Responding) { throw 'Main process lost after Reload' }
