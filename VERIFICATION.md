@@ -2,6 +2,20 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 실행 중 Windows 모드 변경 (2566bdd)
+
+[수정 전 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50907584415)에서 앱 모드를 유지한 채 Windows 모드만 밝게 변경하면 기존 흰색 작업 아이콘이 남았다. 메인 창에서 Windows 설정과 테마 변경 메시지를 받아 시스템 모드가 바뀔 때 작업 링크를 갱신하도록 수정했다.
+
+x64 일반 설치본에서 앱을 재시작하지 않고 [어두운 시스템에서 밝게](https://github.com/Stack1245/ClassicChat/actions/runs/50909285013), [밝은 시스템에서 어둡게](https://github.com/Stack1245/ClassicChat/actions/runs/50909314085) 전환했다. 앱 모드 설정은 그대로였다. 두 방향에서 Shell Link 세 개의 아이콘 경로 변경, 화면 대비, 메뉴 순서, Reload 후 문서 교체, 미니창 생성, 정상 종료가 통과했다. 화면은 dist/jump-50909285013.png 및 dist/jump-50909314085.png에 보존했다.
+
+로컬 Clippy와 단위 시험 17개 통과. [Windows x64 설치·트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50907957080), [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50909388201), [ARM64 빌드·설치](https://github.com/Stack1245/ClassicChat/actions/runs/50907960575), [재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50909392349) 통과. dist/candidate-2566bdd/v1.0.0에 SHA256SUMS.txt 생성 및 재검증. macOS는 1a4ce48 DMG를 재사용했다. ARM64 상호작용, 최소 OS 실기, 로그인 계정 검증과 배포 서명 제약은 남아 있다.
+
+| 파일 | SHA256 |
+| --- | --- |
+| ClassicChat-1.0.0-x64.exe | ee5bd2b299f46237106ca31ebbcfd78486e191e8200c850cc9c12645dc2c6ac0 |
+| ClassicChat-1.0.0-arm64.exe | 82479cdd07202feac42d75568fa80d9b20e6d69e1f460d607c76ad11b3f04560 |
+| ClassicChat_1.0.0_universal.dmg | d5ca8218a6e61f697105c58755ad3a2f3eb3523e79cdd523a9d1ffeaa183d056 |
+
 ## Windows x64 점프 목록 Reload 문서 교체 (1e0d5bd)
 
 eb85952 일반 설치본으로 [어두운 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50907118393)와 [밝은 테마](https://github.com/Stack1245/ClassicChat/actions/runs/50907143084)에서 통과했다. Windows 접근성 트리의 ChatGPT 문서에 버튼이 있고 문서 RuntimeId가 1초 간격으로 동일한지 확인했다. 점프 목록에서 Reload를 클릭한 후 같은 메인 창 핸들 아래 다른 RuntimeId의 ChatGPT 문서와 버튼을 확인했다. 이후 미니창 열기와 정상 종료도 통과했다.
