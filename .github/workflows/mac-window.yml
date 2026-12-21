@@ -36,3 +36,11 @@ jobs:
           fs.writeFileSync(file, JSON.stringify(data));
           JS
           WINDOW_PASS=offscreen src-tauri/target/debug/classicchat
+      - name: Verify WKWebView persistence, popup return and logout
+        if: success() || failure()
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          for pass in seed read; do
+            WINDOW_RUN=4 WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
+          done

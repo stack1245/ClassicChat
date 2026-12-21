@@ -23,7 +23,98 @@ fn wait(label: &str, condition: impl Fn() -> bool) {
     panic!("Timeout: {label}");
 }
 
+fn js(window: &Window, script: &str) -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    window
+        .eval_with_callback(script, move |value| {
+            let _ = tx.send(value);
+        })
+        .unwrap();
+    rx.recv_timeout(Duration::from_secs(2))
+        .is_ok_and(|value| value == "true")
+}
+
+fn storage(window: &Window, write: bool) {
+    let id = std::env::var("GITHUB_RUN_ID")
+        .unwrap()
+        .parse::<u64>()
+        .unwrap();
+    let script = include_str!("../../tests/storage-probe.js")
+        .replace("__ID__", &id.to_string())
+        .replace("__WRITE__", if write { "true" } else { "false" });
+    wait(&format!("{} ChatGPT origin", window.label()), || {
+        js(
+            window,
+            "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
+        )
+    });
+    wait(
+        &format!(
+            "{} localStorage and IndexedDB write={write}",
+            window.label()
+        ),
+        || js(window, &script),
+    );
+}
+
+fn denied(window: &Window) {
+    window.eval("window.__TAURI__.core.invoke('get_settings').catch(e=>{window.__qaDenied=/denied|not allowed/i.test(String(e))})").unwrap();
+    wait(
+        &format!("{} remote settings denied", window.label()),
+        || js(window, "window.__qaDenied===true"),
+    );
+}
+
+fn check_storage(app: &AppHandle, write: bool) {
+    let main = app.get_webview_window("main").unwrap();
+    storage(&main, write);
+    denied(&main);
+    tray_click(app).unwrap();
+    let mini = app.get_webview_window("mini").unwrap();
+    storage(&mini, false);
+    denied(&mini);
+    if write {
+        return;
+    }
+    show(&main).unwrap();
+    main.eval("void window.open('https://auth.openai.com/','_blank')")
+        .unwrap();
+    wait("auth popup created", || {
+        app.get_webview_window("auth-1").is_some()
+    });
+    let popup = app.get_webview_window("auth-1").unwrap();
+    wait("authentication origin", || {
+        js(
+            &popup,
+            "location.origin==='https://auth.openai.com' && document.readyState!=='loading'",
+        )
+    });
+    denied(&popup);
+    // Only reproduce the return navigation; this does not perform authentication.
+    popup
+        .navigate("https://chatgpt.com/".parse().unwrap())
+        .unwrap();
+    storage(&popup, false);
+    main.hide().unwrap();
+    log_out(app).unwrap();
+    wait(
+        "logout restores main and closes popup and companion",
+        || {
+            main.is_visible().unwrap()
+                && !app
+                    .webview_windows()
+                    .keys()
+                    .any(|k| k == "mini" || k.starts_with("auth-"))
+        },
+    );
+}
+
 fn check(app: &AppHandle) {
+    match std::env::var("WINDOW_PASS").unwrap().as_str() {
+        "seed" => return check_storage(app, true),
+        "read" => return check_storage(app, false),
+        _ => {}
+    }
     let main = app.get_webview_window("main").unwrap();
     wait("main visible", || main.is_visible().unwrap());
     assert_eq!(snapshot(app).launcher_target, "mini");
