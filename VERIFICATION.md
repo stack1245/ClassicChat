@@ -2,6 +2,18 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 키 이름과 Windows 미니창 호출 (a912780)
+
+- [macOS 15 WKWebView 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50866051395)에서 실제 설정 HTML과 모의 IPC로 기본 Option+Space, 대체 Control+Option+Space와 Option+Command+J 기록 및 Alt+Super+J 저장 요청을 두 아키텍처에서 확인했다. 실제 전역 키 등록은 별도다. 로컬 JavaScript 10개와 Rust 15개 시험, Clippy 통과.
+- [이전 x64 패키지 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50866115220)에서 이전 실행 이력이 있을 때 최초 호출이 두 번 실패했다. [깨끗한 환경](https://github.com/Stack1245/ClassicChat/actions/runs/50867754586)에서는 통과했다. Windows 단축키 콜백에서 창을 만드는 대신 별도 스레드에서 요청을 순서대로 처리하도록 바꿨다. [x64 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/50869492418)는 기존 실행 순서와 별도 설치 환경 모두 통과했다. 최초 실패의 정확한 원인은 확정하지 못했다.
+- [Universal DMG](https://github.com/Stack1245/ClassicChat/actions/runs/50870699858)는 macOS 15 Intel 및 Apple Silicon에서 설치, 실행, 중복 실행과 숨김 시작 후 재호출을 통과했다. [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50870781070)는 설치 후 프로세스가 응답했지만 키보드 포커스와 알림 영역 검사가 실패했다. 독립 아이콘 등록도 실패했다.
+
+Windows 설치본은 미서명이다. dist/candidate-a912780/SHA256SUMS.txt의 파일 해시를 각 설치 시험 로그와 대조했다.
+
+    e0a8af206dfc1668813a9506e51390364c524d88d341b62bce2ef4620d340f04  ClassicChat_1.0.0_universal.dmg
+    fdd6d7ee589e6dfa02c5f429454190ce38b3b49be5918e567cce2516a4264c8b  ClassicChat-1.0.0-arm64.exe
+    a23ddd431287a184249011890c3d5efb30a473dc27f882ab4d15b8d25beb479c  ClassicChat-1.0.0-x64.exe
+
 ## Windows 첫 호출과 키보드 포커스 (54ab7da)
 
 a8a0f86 후보로 키보드와 트레이 검사를 분리했다. 키보드가 실패해도 트레이 검사를 실행하며 두 결과 모두 통과해야 한다.
