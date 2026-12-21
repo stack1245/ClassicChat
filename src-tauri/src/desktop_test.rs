@@ -127,6 +127,63 @@ fn live_draft(app: &AppHandle) {
         "original composer, draft, focus and selection restored",
         || js(&mini, intact),
     );
+    offline_handoff(&main, &mini);
+}
+
+fn offline_handoff(main: &Window, mini: &Window) {
+    use webview2_com::{take_pwstr, NavigationStartingEventHandler};
+    use windows::core::PWSTR;
+    main.navigate("http://tauri.localhost/offline.html".parse().unwrap())
+        .unwrap();
+    eventually("main displays local error page", || {
+        offline::local(&main.url().unwrap())
+            && js(
+                main,
+                "document.querySelector('h1')?.textContent==='Unable to connect'",
+            )
+    });
+    // Observe the actual main WebView request and cancel before network access.
+    let (tx, rx) = mpsc::channel();
+    let (ready, installed) = mpsc::channel();
+    main.with_webview(move |platform| {
+        let handler = NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            if let Some(args) = args {
+                unsafe {
+                    args.SetCancel(true)?;
+                    let mut uri = PWSTR::null();
+                    args.Uri(&mut uri)?;
+                    let _ = tx.send(take_pwstr(uri));
+                }
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        unsafe {
+            platform
+                .controller()
+                .CoreWebView2()
+                .unwrap()
+                .add_NavigationStarting(&handler, &mut token)
+                .unwrap();
+        }
+        ready.send(()).unwrap();
+    })
+    .unwrap();
+    installed.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(js(mini, "(()=>{history.replaceState(history.state,'','/g/g-test/c/qa-123/?temporary=1#selection');return true})()"));
+    eventually("companion route updated", || {
+        mini.url().unwrap().as_str()
+            == "https://chatgpt.com/g/g-test/c/qa-123/?temporary=1#selection"
+    });
+    assert!(hosted_keys(mini, &[0x11, 0x10, 0x4d]));
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(10)).unwrap(),
+        "https://chatgpt.com/g/g-test/c/qa-123"
+    );
+    eventually("offline handoff hides mini and focuses main", || {
+        !mini.is_visible().unwrap() && main.is_focused().unwrap()
+    });
+    println!("PASS sanitized saved chat navigation from offline main");
 }
 
 fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
