@@ -114,16 +114,7 @@ fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
     let outer = w.outer_size()?;
     let inner = w.inner_size()?;
     // Classic specifies outer bounds. Account for platform chrome and the native menu.
-    let client = |width: f64, height: f64| {
-        let mut size = tauri::LogicalSize::new(width, height).to_physical::<u32>(scale);
-        size.width = size
-            .width
-            .saturating_sub(outer.width.saturating_sub(inner.width));
-        size.height = size
-            .height
-            .saturating_sub(outer.height.saturating_sub(inner.height));
-        size
-    };
+    let client = |width, height| placement::client_size((width, height), scale, outer, inner);
     w.set_min_size(Some(client(360., if mini { 280. } else { 340. })))?;
     if first {
         let saved = std::fs::read(

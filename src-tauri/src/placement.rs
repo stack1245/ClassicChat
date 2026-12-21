@@ -5,7 +5,6 @@ use tauri::{LogicalSize, PhysicalPosition, PhysicalSize};
 struct Layout {
     limit: (f64, f64),
     size: (f64, f64),
-    offset: (f64, f64),
 }
 
 // Work in display-local logical units. Desktop coordinates can be negative and
@@ -19,15 +18,39 @@ fn layout(width: f64, height: f64, requested: (f64, f64)) -> Layout {
         requested.0.clamp(360., limit.0),
         requested.1.clamp(280., limit.1),
     );
-    let offset = (
-        ((width - size.0) / 2.).floor().max(0.),
-        (height - size.1 - 12.).floor().max(0.),
-    );
-    Layout {
-        limit,
-        size,
-        offset,
-    }
+    Layout { limit, size }
+}
+
+fn position(
+    origin: PhysicalPosition<i32>,
+    work: PhysicalSize<u32>,
+    plan: &Layout,
+    scale: f64,
+) -> PhysicalPosition<i32> {
+    // Subtract rounded physical extents directly. Converting the work area
+    // to logical units and back can shift a centered window by one pixel.
+    let size = LogicalSize::new(plan.size.0, plan.size.1).to_physical::<u32>(scale);
+    let gap = (12. * scale).round() as u32;
+    PhysicalPosition::new(
+        origin.x + (work.width.saturating_sub(size.width) / 2) as i32,
+        origin.y + work.height.saturating_sub(size.height + gap) as i32,
+    )
+}
+
+pub(super) fn client_size(
+    size: (f64, f64),
+    scale: f64,
+    outer: PhysicalSize<u32>,
+    inner: PhysicalSize<u32>,
+) -> PhysicalSize<u32> {
+    let mut pixels = LogicalSize::new(size.0, size.1).to_physical::<u32>(scale);
+    pixels.width = pixels
+        .width
+        .saturating_sub(outer.width.saturating_sub(inner.width));
+    pixels.height = pixels
+        .height
+        .saturating_sub(outer.height.saturating_sub(inner.height));
+    pixels
 }
 
 pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
@@ -50,7 +73,6 @@ pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
     let scale = m.scale_factor();
     let old_scale = w.scale_factor()?;
     let outer = w.outer_size()?.to_logical::<f64>(old_scale);
-    let inner = w.inner_size()?.to_logical::<f64>(old_scale);
     let work = area.size.to_logical::<f64>(scale);
     let requested = if initial {
         (440., 572.)
@@ -58,20 +80,18 @@ pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
         (outer.width.round(), outer.height.round())
     };
     let plan = layout(work.width, work.height, requested);
-    let client = |(width, height): (f64, f64)| -> PhysicalSize<u32> {
-        LogicalSize::new(
-            width - (outer.width - inner.width),
-            height - (outer.height - inner.height),
-        )
-        .to_physical(scale)
-    };
     if initial || moved {
-        let pos = PhysicalPosition::new(
-            area.position.x + (plan.offset.0 * scale).round() as i32,
-            area.position.y + (plan.offset.1 * scale).round() as i32,
-        );
-        w.set_position(pos)?;
+        w.set_position(position(area.position, area.size, &plan, scale))?;
     }
+    // Measure the actual frame after moving. Native menu and border pixels
+    // do not necessarily scale proportionally between monitors.
+    let outer = w.outer_size()?;
+    let inner = w.inner_size()?;
+    let client = |size| client_size(size, scale, outer, inner);
+    if moved {
+        w.set_max_size(None::<PhysicalSize<u32>>)?;
+    }
+    w.set_min_size(Some(client((360., 280.))))?;
     w.set_max_size(Some(client(plan.limit)))?;
     if initial || moved || plan.size != requested {
         w.set_size(client(plan.size))?;
@@ -81,19 +101,28 @@ pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
 
 #[test]
 fn companion_placement() {
+    let offset = |w: f64, h: f64, size| {
+        let p = position(
+            PhysicalPosition::new(0, 0),
+            PhysicalSize::new(w as u32, h as u32),
+            &layout(w, h, size),
+            1.,
+        );
+        (p.x as f64, p.y as f64)
+    };
+    assert_eq!(offset(1920., 1040., (440., 572.)), (740., 456.));
     assert_eq!(
         layout(1920., 1040., (440., 572.)),
         Layout {
             limit: (948., 1016.),
             size: (440., 572.),
-            offset: (740., 456.)
         }
     );
-    assert_eq!(layout(1535., 824., (440., 572.)).offset, (547., 240.));
+    assert_eq!(offset(1535., 824., (440., 572.)), (547., 240.));
     assert_eq!(layout(1535., 824., (900., 900.)).limit, (756., 800.));
-    assert_eq!(layout(960., 540., (440., 572.)).offset, (260., 12.));
+    assert_eq!(offset(960., 540., (440., 572.)), (260., 12.));
     assert_eq!(layout(700., 300., (440., 572.)).size, (360., 280.));
-    assert_eq!(layout(1920., 1040., (560., 420.)).offset, (680., 608.));
+    assert_eq!(offset(1920., 1040., (560., 420.)), (680., 608.));
 }
 
 pub(super) fn center(w: &Window) -> tauri::Result<()> {
@@ -142,4 +171,37 @@ fn title_bar_access_after_display_change() {
     assert!(!check(-1200, 1079));
     assert!(!check(-1200, 0));
     assert!(check(-2436, 400));
+}
+
+#[test]
+fn fractional_scale_keeps_companion_centered_and_bottom_aligned() {
+    for scale in [1.25, 1.5, 1.75] {
+        for width in 1200..5000 {
+            let height = 1032 + width % 3;
+            let origin = PhysicalPosition::new(-width, -200);
+            let area = PhysicalSize::new(width as u32, height as u32);
+            let work = area.to_logical::<f64>(scale);
+            let plan = layout(work.width, work.height, (440., 572.));
+            let pos = position(origin, area, &plan, scale);
+            assert_eq!(
+                pos.x - origin.x,
+                (width - (plan.size.0 * scale).round() as i32) / 2
+            );
+            assert_eq!(
+                origin.y + height - pos.y - (plan.size.1 * scale).round() as i32,
+                (12. * scale).round() as i32
+            );
+        }
+    }
+}
+
+#[test]
+fn target_frame_uses_native_pixel_dimensions() {
+    let outer = PhysicalSize::new(660, 858);
+    let inner = PhysicalSize::new(636, 768);
+    assert_eq!(client_size((440., 572.), 1.5, outer, inner), inner);
+    assert_eq!(
+        client_size((360., 280.), 1.5, outer, inner),
+        PhysicalSize::new(516, 330)
+    );
 }
