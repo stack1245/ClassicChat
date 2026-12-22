@@ -89,7 +89,32 @@ try {
         if (Test-Path $config) { throw 'Expected a clean runner' }
         # This is the interactive app under test on the disposable desktop.
         # SW_HIDE is not the startup state supplied by the installed shortcut.
-        $app = Start-Process $exe -WindowStyle Normal -PassThru
+        if ($env:RUNNER_ARCH -eq 'ARM64') {
+            # Reproduce an interactive launch from a foreground process, not
+            # a background CI worker racing the Windows Settings desktop.
+            Add-Type -AssemblyName System.Windows.Forms
+            $launcher = [Windows.Forms.Form]::new()
+            try {
+                $launcher.Text = 'ClassicChat launch test'
+                $launcher.Show()
+                $launcher.Activate()
+                for ($n=0;$n -lt 40;$n++) {
+                    [Windows.Forms.Application]::DoEvents()
+                    if ([Windows.Forms.Form]::ActiveForm -eq $launcher) { break }
+                    Start-Sleep -Milliseconds 100
+                }
+                if ($n -eq 40) { throw 'Test launcher did not receive foreground focus' }
+                $app = Start-Process $exe -WindowStyle Normal -PassThru
+                for ($n=0;$n -lt 100;$n++) {
+                    [Windows.Forms.Application]::DoEvents()
+                    $app.Refresh()
+                    if ($app.HasExited -or $app.MainWindowHandle -ne [IntPtr]::Zero) { break }
+                    Start-Sleep -Milliseconds 100
+                }
+            } finally { $launcher.Dispose() }
+        } else {
+            $app = Start-Process $exe -WindowStyle Normal -PassThru
+        }
         try {
             for ($attempt=0; $attempt -lt 60; $attempt++) {
                 Start-Sleep -Milliseconds 500
