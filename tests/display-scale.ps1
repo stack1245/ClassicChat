@@ -1,0 +1,32 @@
+using namespace System.Windows.Automation
+param([ValidateSet(125,150)][int]$Scale)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop only' }
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Start-Process 'ms-settings:display' -WindowStyle Hidden
+$condition = [PropertyCondition]::new([AutomationElement]::NameProperty,'Settings')
+$combo = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::ComboBox)
+for ($attempt=0;$attempt -lt 30;$attempt++) {
+    Start-Sleep -Milliseconds 700
+    $settings = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,$condition)
+    if (!$settings) { continue }
+    $boxes = @($settings.FindAll([TreeScope]::Descendants,$combo))
+    $picker = $boxes | Where-Object {
+        $_.Current.Name -match '^Scale$|Change the size of text' -or $_.Current.AutomationId -match 'Dpi|Scale'
+    } | Select-Object -First 1
+    if ($picker) { break }
+}
+if (!$picker) {
+    foreach ($box in $boxes) { Write-Host "Combo $($box.Current.Name) $($box.Current.AutomationId)" }
+    throw 'Missing display scale picker'
+}
+$picker.GetCurrentPattern([ExpandCollapsePattern]::Pattern).Expand()
+Start-Sleep 1
+$list = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::ListItem)
+$items = @($settings.FindAll([TreeScope]::Descendants,$list) | Where-Object { $_.Current.Name -match '^\d+%' })
+foreach ($item in $items) { Write-Host "Scale option $($item.Current.Name)" }
+$choice = @($items | Where-Object { $_.Current.Name -like "$Scale%*" })
+if ($choice.Count -ne 1) { throw "Missing unique $Scale% option" }
+$choice[0].GetCurrentPattern([SelectionItemPattern]::Pattern).Select()
+Start-Sleep 4
+$settings.GetCurrentPattern([WindowPattern]::Pattern).Close()

@@ -18,6 +18,7 @@ public interface IClassicAccessible {
     [DispId(-5018)] void Invoke([MarshalAs(UnmanagedType.Struct)] object id);
 }
 public static class ClassicTrayTest {
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
     [StructLayout(LayoutKind.Sequential)]
     struct Contrast { public uint size, flags; public IntPtr scheme; }
     [DllImport("user32.dll",SetLastError=true)]
@@ -286,6 +287,13 @@ function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
 }
 $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
 [ClassicTrayTest]::Main=$main
+if ($env:INTERACTION -match '^tray-(125|150)$') {
+    $scale = [int]$Matches[1] / 100
+    $dpi = [ClassicTrayTest]::GetDpiForWindow($main)
+    $frame = [Windows.Automation.AutomationElement]::FromHandle($main).Current.BoundingRectangle
+    Write-Host "Display DPI $dpi main $frame"
+    if ($dpi -ne 96*$scale) { throw 'Wrong effective DPI' }
+}
 if ($JumpList) {
     & "$PSScriptRoot/jumplist.ps1" -Owner $process
     return
