@@ -66,6 +66,13 @@ if action.hasPrefix("write-") || action.hasPrefix("read-") {
     guard AXUIElementSetAttributeValue(editor, "AXFocused" as CFString, kCFBooleanTrue) == .success else { fatalError("Cannot focus editor") }
     usleep(300_000)
     if action.hasPrefix("write-") {
+        command(0) // Replace any draft restored by the site.
+        if mini {
+            board.clearContents()
+            command(8)
+            print("Mini initially mirrors main: \(board.string(forType: .string) == "main draft 123")")
+            fflush(stdout)
+        }
         board.clearContents()
         board.setString(draft, forType: .string)
         command(9) // V
@@ -73,7 +80,8 @@ if action.hasPrefix("write-") || action.hasPrefix("read-") {
     board.clearContents()
     command(0) // A
     command(8) // C
-    guard board.string(forType: .string) == draft else { fatalError("Draft mismatch \(action)") }
+    let copied = board.string(forType: .string)
+    guard copied == draft else { fatalError("Draft mismatch \(action) length=\(copied?.count ?? -1) other=\(copied == (mini ? "main draft 123" : "mini draft 456"))") }
     print("PASS installed \(action) copy round trip")
     exit(0)
 }
