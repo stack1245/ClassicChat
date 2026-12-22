@@ -103,6 +103,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         } catch [ElementNotAvailableException] { continue }
     }
     if ($i -eq 80) {
+        [uint32]$other = 0
+        [void][DraftMouse]::GetWindowThreadProcessId([DraftMouse]::GetForegroundWindow(),[ref]$other)
+        $name = (Get-Process -Id $other -ErrorAction Ignore).ProcessName
+        Write-Host "::notice::Draft timeout foreground process $name, target owns foreground=$($other -eq $Owner.Id)"
         if ($window) {
             $docs = $window.FindAll([TreeScope]::Descendants,[PropertyCondition]::new(
                 [AutomationElement]::ControlTypeProperty,[ControlType]::Document))

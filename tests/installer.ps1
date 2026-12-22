@@ -114,17 +114,26 @@ public static class LaunchFocus {
                 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
                 $Form.Text = 'ClassicChat launch test'
                 $Form.StartPosition = 'CenterScreen'
+                $Form.TopMost = $true
                 $Form.Show()
                 $Form.Activate()
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
-                    if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) { return }
+                    if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) {
+                        $Form.TopMost = $false
+                        [Windows.Forms.Application]::DoEvents()
+                        if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) { return }
+                    }
                     if ($n % 10 -eq 9) {
                         $point = $Form.PointToScreen([Drawing.Point]::new(40,40))
                         [LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)
                     }
                     Start-Sleep -Milliseconds 100
                 }
+                [uint32]$other = 0
+                [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$other)
+                $name = (Get-Process -Id $other -ErrorAction Ignore).ProcessName
+                Write-Host "::error::Launcher not active, foreground process $name"
                 throw 'Test launcher did not receive foreground focus'
             }
             $launcher = [Windows.Forms.Form]::new()
