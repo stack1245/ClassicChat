@@ -308,6 +308,25 @@ function Invoke-ClassicMenu([int]$Index) {
         $hwnd = [ClassicTrayTest]::Menu($AppProcessId)
         if ($hwnd -eq [IntPtr]::Zero -or ![ClassicTrayTest]::IsWindowVisible($hwnd)) { continue }
         $menu = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
+        if ($env:TRAY_IMAGE -eq 'true' -and $Index -eq 2 -and !$attempt) {
+            Add-Type -AssemblyName System.Drawing
+            Start-Sleep -Milliseconds 450
+            $box = $menu.Current.BoundingRectangle
+            if ($box.IsEmpty -or $box.Width -lt 100 -or $box.Width -gt 600 -or
+                $box.Height -lt 80 -or $box.Height -gt 450 -or [ClassicTrayTest]::Menu($AppProcessId) -ne $hwnd) {
+                throw 'Unexpected menu bounds or owner'
+            }
+            $bitmap = [Drawing.Bitmap]::new($box.Width,$box.Height)
+            $graphics = [Drawing.Graphics]::FromImage($bitmap)
+            try {
+                $graphics.CopyFromScreen($box.X,$box.Y,0,0,$bitmap.Size)
+                $bitmap.Save((Join-Path $env:RUNNER_TEMP 'tray.png'),[Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Menu bounds $box background $($bitmap.GetPixel(8,8))"
+            } finally {
+                $graphics.Dispose()
+                $bitmap.Dispose()
+            }
+        }
         $items = $menu.FindAll([Windows.Automation.TreeScope]::Descendants,
             [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::MenuItem))
         if ($items.Count -eq $labels.Count) {

@@ -9,7 +9,7 @@ on:
       interaction:
         description: Installed shell interaction to verify
         type: choice
-        options: [tray, jump-light, jump-dark, login, draft]
+        options: [tray, tray-dark, jump-light, jump-dark, login, draft]
         default: tray
       run_id:
         description: Successful Windows ARM64 build run on main
@@ -58,12 +58,13 @@ jobs:
       - name: Prepare disposable ARM64 desktop
         run: ./tests/arm-desktop.ps1
       - name: Set taskbar theme on the disposable desktop
-        if: inputs.interaction == 'jump-light' || inputs.interaction == 'jump-dark'
+        if: inputs.interaction == 'jump-light' || inputs.interaction == 'jump-dark' || inputs.interaction == 'tray-dark'
         run: ./tests/set-shell-theme.ps1 -Mode ${{ inputs.interaction == 'jump-light' && '1' || '0' }}
       - name: Install and exercise candidate
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
           INTERACTION: ${{ inputs.interaction }}
+          TRAY_IMAGE: ${{ startsWith(inputs.interaction, 'tray') }}
           PIN_SHELL: ${{ inputs.pinned }}
           LOGIN_PROVIDER: ${{ matrix.provider }}
           LOGIN_WINDOW: ${{ matrix.window }}
@@ -73,9 +74,9 @@ jobs:
           if ($env:INTERACTION -eq 'draft') { $env:LOGIN_PROVIDER = 'Draft' }
           ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -PackageHash $env:PACKAGE_SHA -JumpList:$jump -LoginEntry:$login
       - uses: actions/upload-artifact@v4
-        if: always() && startsWith(inputs.interaction, 'jump-')
+        if: always() && (startsWith(inputs.interaction, 'jump-') || startsWith(inputs.interaction, 'tray'))
         with:
           name: taskbar-region
-          path: ${{ runner.temp }}/jump-*.png
+          path: ${{ runner.temp }}/${{ startsWith(inputs.interaction, 'tray') && 'tray.png' || 'jump-*.png' }}
           retention-days: 1
           if-no-files-found: ignore
