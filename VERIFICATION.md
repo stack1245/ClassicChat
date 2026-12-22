@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 Windows·macOS 캡처 수정 통합 후보
+
+[통합 빌드 및 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50970064202)가 통과했다. Windows x64·ARM64 EXE와 macOS Universal DMG 및 SHA256SUMS.txt를 같은 커밋으로 생성해 업로드 후 다시 대조했다. 후보 ZIP의 SHA-256은 `c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5`이다. [업그레이드 및 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50971418521)도 네 환경에서 통과했다. Windows ARM64는 같은 후보를 재설치했고 Windows x64와 macOS 15 Intel·Apple Silicon은 v0.1.0에서 업그레이드했다.
+
+macOS WKWebView에서 입력란 상위 요소의 숨김·비활성·읽기 전용 상태를 검사한다. 두 아키텍처에서 합성 PNG의 붙여넣기 거절, 상태 해제 후 재시도 거절, 새 선택 시 초안과 선택 문자열 유지를 확인했다. 이 검사는 대화 입력란에 붙여넣는 동작만 다룬다. macOS에서는 선택 이미지가 클립보드에 남을 수 있으며 실제 계정으로 업로드하지 않았다.
+
+[첫 통합 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50968768764)에서 Apple Silicon의 세 프로필 첫 실행·재시작 및 화면 이탈 복구 단계가 합산 3분을 초과했다. 프로필별 실행 쌍과 화면 이탈 복구에 각각 2분을 배정해 별도 단계로 재검사했다. 네 단계 모두 통과했으나 최초 지연 원인은 미확인이다.
+
 ## df10ab4 Windows 화면 캡처 첨부
 
 미리보기 중 대상 입력란이 숨겨지거나 비활성·읽기 전용으로 바뀌면 붙여넣기를 중단한다. 한 번 거절한 미리보기는 입력란이 다시 활성화돼도 재사용할 수 없다. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50967772088)에서 로컬 WebView2 편집기에 hidden, inert, aria-hidden, aria-disabled, aria-readonly를 차례로 적용해 거절과 재시도 방지를 확인했다. 새 미리보기에서 합성 PNG를 전달한 후 초안과 선택 문자열이 유지됐다. 로컬 Rust 18개, JavaScript 10개, Clippy와 attach.js 구문 검사도 통과했다. 실제 계정의 이미지 업로드는 확인하지 않았다. 아래 4f53da2 설치 파일은 이 수정 이전 버전이다.

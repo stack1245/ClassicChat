@@ -1,8 +1,5 @@
 name: Cross-platform candidate upgrades
 on:
-  push:
-    branches: [main]
-    paths: [.github/workflows/candidate-upgrade.yml]
   workflow_dispatch:
     inputs:
       run_id:
@@ -25,8 +22,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env:
-      SOURCE_RUN: ${{ inputs.run_id || '50970064202' }}
-      ZIP_SHA: ${{ inputs.archive_sha256 || 'c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5' }}
+      SOURCE_RUN: ${{ inputs.run_id }}
+      ZIP_SHA: ${{ inputs.archive_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
