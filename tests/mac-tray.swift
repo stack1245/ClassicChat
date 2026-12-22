@@ -26,10 +26,15 @@ guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
       AXValueGetValue(size as! AXValue, .cgSize, &extent) else { exit(1) }
 point.x += extent.width / 2
 point.y += extent.height / 2
+CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)!.post(tap: .cghidEventTap)
+usleep(400_000)
+var hit: AXUIElement?
+guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+      let target = hit, CFEqual(target, icon) else { fatalError("Status icon hit test failed") }
 for type in [CGEventType.rightMouseDown, .rightMouseUp] {
     let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .right)!
     event.setIntegerValueField(.mouseEventClickState, value: 1)
-    event.postToPid(pid)
+    event.post(tap: .cghidEventTap)
     usleep(100_000)
 }
 let expected = ["Copy app info: ClassicChat 1.0.0", "Reload", "Open ClassicChat window",
@@ -49,4 +54,5 @@ for _ in 0..<30 {
     print("PASS tray order and press \(action)")
     exit(0)
 }
-fatalError("No tray menu at \(point), icon children \(children(icon).count)")
+let roles = children(root).map { attribute($0, "AXRole") as? String ?? "" }
+fatalError("No tray menu at \(point), icon children \(children(icon).count), roles \(roles)")
