@@ -473,11 +473,12 @@ function Test-ClassicCompanionFrame([IntPtr]$Window) {
     }
 }
 function Test-ClassicKeys {
-    if ([ClassicTrayTest]::FocusedBrowser($main) -eq [IntPtr]::Zero) {
-        Write-Host '::notice::Initial main browser inactive, checking explicit main recall before keyboard input'
-        $recall = Start-Process -FilePath $Owner.Path -WindowStyle Hidden -PassThru
-        if (!$recall.WaitForExit(15000) -or $recall.ExitCode -ne 0) { throw 'Initial main recall failed' }
+    Wait-ClassicCondition 'first launch focuses the main browser without recall' {
+        [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
     }
+    Start-Sleep -Milliseconds 500
+    if ([ClassicTrayTest]::FocusedBrowser($main) -eq [IntPtr]::Zero) { throw 'Initial focus lost before minimize' }
+    Write-Host '::notice::Initial main WebView focused without recall'
     Test-ClassicRecall $main 'main'
     [ClassicTrayTest]::Launcher($main)
     $timer = [Diagnostics.Stopwatch]::StartNew()

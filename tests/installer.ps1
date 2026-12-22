@@ -87,7 +87,9 @@ try {
         $exe = Join-Path $dir 'classicchat.exe'
         $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
         if (Test-Path $config) { throw 'Expected a clean runner' }
-        $app = Start-Process $exe -WindowStyle Hidden -PassThru
+        # This is the interactive app under test on the disposable desktop.
+        # SW_HIDE is not the startup state supplied by the installed shortcut.
+        $app = Start-Process $exe -WindowStyle Normal -PassThru
         try {
             for ($attempt=0; $attempt -lt 60; $attempt++) {
                 Start-Sleep -Milliseconds 500
