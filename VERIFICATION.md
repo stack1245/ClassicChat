@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 Windows 로그인 취소 재검사
+
+Escape 입력 후 같은 프로세스와 창에서 로그인 양식이 사라지고 로그인 버튼이 복귀하는지 확인하도록 검사를 변경했다. [첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50979767822)은 6/8, [진단 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50980919253)은 5/8이었다. 진단 실행의 x64 네 조합은 모두 통과했다. ARM64에서는 초안 값이 맞아도 복사되지 않은 사례와 첫 창에 ChatGPT 문서가 나타나지 않은 사례가 있었다.
+
+[ARM64 추가 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50982185378)에서 복사 직전 선택 문자열까지 대조했다. 미니 창 두 조합은 통과했다. 메인 창 Google 작업에서는 ChatGPT 문서 대신 접근 확인 화면이 감지됐다. Apple 작업에서는 입력란 원문 대조 후 Ctrl+A 선택을 3초 내 확인하지 못했다. 두 실패 모두 제공자 버튼을 누르기 전이므로 제공자 인증 실패로 해석할 수 없다. 이전 실패가 모두 같은 원인인지는 미확인이다.
+
 ## 594d271 macOS 설치본 로그인 취소와 재진입
 
 [실행 50978901493](https://github.com/Stack1245/ClassicChat/actions/runs/50978901493)에서 통합 후보의 ZIP·DMG 해시를 검증하고 macOS 15 Intel·Apple Silicon에 설치했다. 메인 창과 미니 창에서 각각 Google·Apple 경로를 시험해 한 실행에서 8개 조합이 모두 통과했다. 각 시험에서 초안을 입력하고 로그인 양식을 Escape로 닫았다. 접근성 API로 원래 창에 입력란과 로그인 버튼이 다시 나타난 것을 확인하고 전체 초안의 복사값을 대조했다. 다시 로그인해 Google 또는 Apple의 HTTPS 호스트에서 활성화된 계정 입력란을 확인했다. 계정 정보 입력, 인증 완료, 세션 공유·복원 및 메시지 전송은 검사하지 않았다.
