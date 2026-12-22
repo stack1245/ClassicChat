@@ -273,6 +273,23 @@ jobs:
           "$probe" "$pid" focus
           "$probe" "$pid" visible | diff -u "$RUNNER_TEMP/initial.frame" -
           echo "PASS tray companion and main activation"
+          "$RUNNER_TEMP/tray" "$pid" "Copy app info: ClassicChat 1.0.0"
+          sleep 1
+          arch=$(uname -m)
+          if [[ "$arch" == arm64 ]]; then arch=aarch64; fi
+          printf 'name: ClassicChat\nversion: 1.0.0\nos_name: macOS\nos_version: %s\narch: %s' "$(sw_vers -productVersion)" "$arch" | cmp - <(pbpaste)
+          echo "PASS tray clipboard app info"
+          for key in alwaysOnTop classicMode; do
+            title="Classic Mode"
+            if [[ "$key" == alwaysOnTop ]]; then title="Main Window Always on Top"; fi
+            test "$(plutil -extract "$key" raw "$config")" = false
+            for value in true false; do
+              "$RUNNER_TEMP/tray" "$pid" "$title"
+              sleep 1
+              test "$(plutil -extract "$key" raw "$config")" = "$value"
+              echo "PASS tray $key=$value"
+            done
+          done
           check_background() {
             "$probe" "$pid" close
             sleep 2
@@ -326,14 +343,19 @@ jobs:
           }
           check_toggle "$RUNNER_TEMP/initial.frame"
           stop_app() {
-            "$RUNNER_TEMP/window" "$pid" terminate
+            if [[ "${1:-}" == tray ]]; then
+              "$RUNNER_TEMP/tray" "$pid" "Quit ClassicChat"
+            else
+              "$RUNNER_TEMP/window" "$pid" terminate
+            fi
             for attempt in {1..30}; do
               if ! kill -0 "$pid" 2>/dev/null; then break; fi
               sleep 1
             done
             ! pgrep -f "^$bin( |$)" || exit 1
           }
-          stop_app
+          stop_app tray
+          echo "PASS tray quit"
           state="$(dirname "$config")/.window-state.json"
           node - "$state" "$RUNNER_TEMP/initial.frame" <<'JS'
           const fs = require('node:fs');
