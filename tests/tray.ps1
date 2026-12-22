@@ -714,6 +714,10 @@ try {
     }
     Wait-ClassicCondition 'logout restarts the same executable once' { @(& $findReplacement).Count -eq 1 }
     $process = & $findReplacement
+    # Get-Process discovers the PID without retaining a waitable process
+    # handle. Open it while the replacement is alive to read its exit code.
+    $replacementHandle = $process.SafeHandle
+    if ($replacementHandle.IsInvalid) { throw 'Cannot observe replacement process exit' }
     $AppProcessId = $process.Id
     $main = $process.MainWindowHandle
     [ClassicTrayTest]::Main = $main
@@ -725,7 +729,15 @@ try {
     if ((Get-FileHash -LiteralPath $config).Hash -ne $settingsHash) { throw 'Logout changed native settings' }
     Write-Host '::notice::Logout restarted app with new PID, main window, tray and unchanged settings'
     Invoke-ClassicMenu 5
-    if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
+    if (!$process.WaitForExit(15000)) {
+        Write-Host '::error::Replacement still running 15 seconds after tray quit'
+        throw 'Replacement quit timed out'
+    }
+    if ($process.ExitCode -ne 0) {
+        Write-Host "::error::Replacement exited with code [$($process.ExitCode)]"
+        throw 'Replacement exit code was not zero'
+    }
+    Write-Host '::notice::Replacement exited with code 0 after tray quit'
     Write-Output 'PASS tray quit'
     if ($keyboardFailure) { throw $keyboardFailure }
 } finally {
