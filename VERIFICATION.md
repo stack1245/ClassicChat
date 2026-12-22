@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 Universal DMG 설치본과 최소 버전
+
+[통합 ZIP에서 꺼낸 DMG 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50973753526)가 macOS 15 Intel과 Apple Silicon에서 통과했다. 설치한 앱의 LSMinimumSystemVersion과 arm64·x86_64 각각의 Mach-O minos는 모두 14.0이었다. macOS 14 실기 검증은 남아 있다. 설치본에서 단일 인스턴스, Option+Space, 트레이 설정, Command-W, Dock 복귀, 재설치 후 창 위치·설정 유지와 숨김 시작을 검사했다. 두 환경 모두 앱의 화면 기록 권한이 없어 캡처 권한 안내만 확인했다.
+
+Intel [첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50971966485)과 [진단 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50972841012)이 실패했다. 진단 실행에서 앱 시작 전 Carbon 단축키 대조 검사 실패를 확인했다. 입력을 재전송하지 않고 0.4초 내에 이벤트가 완성되지 않을 때만 최대 2초까지 관측하도록 변경했다. 마지막 실행은 두 환경 각각 30회 모두 눌림·해제 한 쌍을 확인했고 지연 기록은 없었다. 이전 실패의 정확한 원인은 미확인이다.
+
 ## 594d271 Windows·macOS 캡처 수정 통합 후보
 
 [통합 빌드 및 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50970064202)가 통과했다. Windows x64·ARM64 EXE와 macOS Universal DMG 및 SHA256SUMS.txt를 같은 커밋으로 생성해 업로드 후 다시 대조했다. 후보 ZIP의 SHA-256은 `c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5`이다. [업그레이드 및 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50971418521)도 네 환경에서 통과했다. Windows ARM64는 같은 후보를 재설치했고 Windows x64와 macOS 15 Intel·Apple Silicon은 v0.1.0에서 업그레이드했다.

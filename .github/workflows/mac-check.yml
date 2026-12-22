@@ -1,8 +1,5 @@
 name: macOS package checks
 on:
-  push:
-    branches: [main]
-    paths: [.github/workflows/mac-check.yml]
   workflow_dispatch:
     inputs:
       combined:
@@ -34,12 +31,12 @@ jobs:
           persist-credentials: false
           sparse-checkout: tests
       - name: Fetch and verify combined candidate
-        if: inputs.combined || github.event_name == 'push'
+        if: inputs.combined
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN: ${{ inputs.run_id || '50970064202' }}
-          ZIP_SHA: ${{ inputs.sha256 || 'c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5' }}
+          SOURCE_RUN: ${{ inputs.run_id }}
+          ZIP_SHA: ${{ inputs.sha256 }}
         run: |
           ./tests/fetch-candidate.ps1
           Copy-Item dist/ClassicChat_1.0.0_universal.dmg .
