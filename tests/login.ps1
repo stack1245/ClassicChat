@@ -79,7 +79,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                     $email[0].SetFocus()
                     Start-Sleep -Milliseconds 300
                     if (!$email[0].Current.HasKeyboardFocus) { continue }
-                    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+                    [DraftMouse]::CancelLogin($Owner.Id,[IntPtr]$window)
                     $dismissed = $true
                     continue
                 }

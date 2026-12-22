@@ -12,6 +12,16 @@ public static class DraftMouse {
   }
   [DllImport("user32.dll")] static extern uint SendInput(uint count,Input64[] inputs,int size);
   [DllImport("user32.dll")] static extern System.IntPtr GetForegroundWindow();
+  public static void CancelLogin(int owner,System.IntPtr window) {
+      if (System.IntPtr.Size != 8 || window == System.IntPtr.Zero || window != GetForegroundWindow() ||
+          GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
+          throw new System.InvalidOperationException("Login window is not in the foreground");
+      var inputs = new Input64[] {
+          new Input64 { type=1, key=0x1b }, new Input64 { type=1, key=0x1b, flags=2 }
+      };
+      if (SendInput(2,inputs,Marshal.SizeOf<Input64>()) != 2)
+          throw new System.InvalidOperationException("Incomplete login cancellation input");
+  }
   public static void DraftShortcut(int owner,System.IntPtr window,ushort key) {
       if (System.IntPtr.Size != 8 || (key != 0x41 && key != 0x43 && key != 0x56))
           throw new System.InvalidOperationException("Unsupported draft shortcut");
