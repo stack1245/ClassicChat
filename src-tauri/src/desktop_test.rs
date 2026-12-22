@@ -191,6 +191,8 @@ fn context_commands(w: &Window, page: &str) {
     use windows::core::{Interface, PWSTR};
     let (tx, rx) = mpsc::channel();
     let (ready, installed) = mpsc::channel();
+    let spelling = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let check_spelling = spelling.clone();
     w.with_webview(move |platform| unsafe {
         let view: ICoreWebView2_11 = platform
             .controller()
@@ -204,6 +206,22 @@ fn context_commands(w: &Window, page: &str) {
         let copied = std::cell::Cell::new(false);
         let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
+                let spell = check_spelling.load(Ordering::SeqCst);
+                if spell {
+                    let raw = args.MenuItems()?;
+                    let mut n = 0;
+                    raw.Count(&mut n)?;
+                    let mut labels = Vec::new();
+                    for i in 0..n {
+                        let item = raw.GetValueAtIndex(i)?;
+                        let mut name = PWSTR::null();
+                        let mut label = PWSTR::null();
+                        item.Name(&mut name)?;
+                        item.Label(&mut label)?;
+                        labels.push(format!("{}={}", take_pwstr(name), take_pwstr(label)));
+                    }
+                    println!("::notice::Spelling source {}", labels.join(","));
+                }
                 context_menu::filter(&args, Some(&undo))?;
                 args.SetHandled(true)?;
                 let items = args.MenuItems()?;
@@ -233,7 +251,10 @@ fn context_commands(w: &Window, page: &str) {
                         name = "disabled-undo".into();
                     }
                     if (count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation"))
-                        || (name == "undo" && enabled.as_bool())
+                        || (!spell && name == "undo" && enabled.as_bool())
+                        || (spell
+                            && enabled.as_bool()
+                            && label.replace('&', "").eq_ignore_ascii_case("hello"))
                         || name == image_command
                     {
                         let mut id = 0;
@@ -258,6 +279,10 @@ fn context_commands(w: &Window, page: &str) {
     for (kind, html) in [
         ("editor", "<textarea>sample</textarea>"),
         ("edited", "<textarea>sample</textarea>"),
+        (
+            "spelling",
+            "<textarea lang=en-US spellcheck=true></textarea>",
+        ),
         ("blank", "<div tabindex=0>sample</div>"),
         ("text", "<p tabindex=0>sample</p>"),
         ("link", "<a href='https://example.org/'>example</a>"),
@@ -289,6 +314,19 @@ fn context_commands(w: &Window, page: &str) {
                     "document.images[0].naturalWidth===4 && document.images[0].naturalHeight===3",
                 )
             });
+        }
+        spelling.store(kind == "spelling", Ordering::SeqCst);
+        if kind == "spelling" {
+            for key in b"HELLLO " {
+                assert!(hosted_keys(w, &[u16::from(*key)]));
+            }
+            eventually("misspelling typed", || {
+                js(w, "document.activeElement.value==='helllo '")
+            });
+            thread::sleep(Duration::from_secs(2));
+            for _ in 0..4 {
+                assert!(hosted_keys(w, &[0x25]));
+            }
         }
         if kind == "edited" {
             assert!(hosted_keys(w, &[0x58]));
@@ -387,6 +425,12 @@ fn context_commands(w: &Window, page: &str) {
                     "selectAll"
                 ]
             ),
+            "spelling" => {
+                eventually(
+                    "native suggestion corrects the word and preserves trailing space",
+                    || js(w, "document.activeElement.value==='hello '"),
+                );
+            }
             "edited" => {
                 assert_eq!(commands.iter().filter(|s| s.as_str() == "undo").count(), 1);
                 assert!(!commands.iter().any(|s| s == "disabled-undo"));
