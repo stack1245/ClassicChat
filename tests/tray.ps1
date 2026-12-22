@@ -87,7 +87,7 @@ public static class ClassicTrayTest {
     public static void ReportFocus(IntPtr window) {
         GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
         bool available=GetGUIThreadInfo(0,ref info);
-        Console.WriteLine("Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
+        Console.WriteLine("::notice::Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
             available,IsWindowVisible(window),info.active==window,IsChild(window,info.focus),IsIconic(window));
     }
     public static IntPtr FocusedBrowser(IntPtr window) {
@@ -112,7 +112,10 @@ public static class ClassicTrayTest {
     [DllImport("user32.dll")]
     public static extern bool MoveWindow(IntPtr hwnd,int x,int y,int width,int height,bool repaint);
     public static void Launcher(IntPtr target) {
-        if(IntPtr.Size!=8 || FocusedBrowser(target)==IntPtr.Zero) throw new Exception("Launcher focus");
+        if(IntPtr.Size!=8 || FocusedBrowser(target)==IntPtr.Zero) {
+            ReportFocus(target);
+            throw new Exception("Launcher focus");
+        }
         SendLauncher();
     }
     public static bool EditorFocused(IntPtr form,IntPtr editor) {
@@ -441,8 +444,13 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
     if ($Label -eq 'mini') { $start.ArgumentList='--open-companion' }
     $second=Start-Process @start
     if (!$second.WaitForExit(15000) -or $second.ExitCode -ne 0) { throw 'Duplicate process failed to exit cleanly' }
-    Wait-ClassicCondition "$Label duplicate restored original window and browser focus" {
-        !$Owner.HasExited -and [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
+    # A single focus sample can catch the middle of the restore animation.
+    Wait-ClassicCondition "$Label duplicate restored stable original browser focus" {
+        foreach ($sample in 1..3) {
+            if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
+            if ($Owner.HasExited -or [ClassicTrayTest]::FocusedBrowser($Window) -ne $browser) { return $false }
+        }
+        return $true
     }
 }
 function Test-ClassicCompanionFrame([IntPtr]$Window) {
@@ -562,6 +570,9 @@ try {
     Test-ClassicKeys
 } catch {
     $keyboardFailure = $_
+    if ($_.Exception.GetBaseException().Message -in 'Launcher focus','Launcher input') {
+        Write-Host "::error::$($_.Exception.GetBaseException().Message)"
+    }
     [ClassicTrayTest]::ReportFocus($main)
     $process.Refresh()
     $prefs = Get-Content -LiteralPath $config -Raw | ConvertFrom-Json
