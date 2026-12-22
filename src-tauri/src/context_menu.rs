@@ -4,6 +4,56 @@ use webview2_com::{
 };
 use windows::core::{Interface, Result, BOOL, PWSTR};
 
+fn edit_commands(items: &ICoreWebView2ContextMenuItemCollection) -> Result<()> {
+    unsafe {
+        let mut count = 0;
+        items.Count(&mut count)?;
+        let mut remove = Vec::new();
+        let mut editing = false;
+        let mut separator = None;
+        for index in 0..count {
+            let item = items.GetValueAtIndex(index)?;
+            let mut kind = COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND::default();
+            item.Kind(&mut kind)?;
+            if kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR {
+                if index == 0 || separator.is_some() {
+                    remove.push(index);
+                } else {
+                    separator = Some(index);
+                }
+                continue;
+            }
+            let mut name = PWSTR::null();
+            item.Name(&mut name)?;
+            let name = take_pwstr(name);
+            // Preserve localized spelling suggestions before the edit group.
+            if matches!(
+                name.as_str(),
+                "emoji" | "undo" | "cut" | "copy" | "paste" | "selectAll"
+            ) {
+                editing = true;
+            } else if editing
+                || matches!(
+                    name.as_str(),
+                    "redo" | "pasteAndMatchStyle" | "print" | "moreTools" | "inspectElement"
+                )
+            {
+                remove.push(index);
+                continue;
+            }
+            separator = None;
+        }
+        if let Some(last) = separator {
+            remove.push(last);
+        }
+        remove.sort_unstable();
+        for index in remove.into_iter().rev() {
+            items.RemoveValueAtIndex(index)?;
+        }
+        Ok(())
+    }
+}
+
 fn copyable_link(raw: &str) -> bool {
     Url::parse(raw).is_ok_and(|url| {
         matches!(url.scheme(), "https" | "http" | "mailto")
@@ -25,7 +75,7 @@ pub(super) fn filter(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> Resul
         let mut editable = BOOL::default();
         target.IsEditable(&mut editable)?;
         if editable.as_bool() {
-            return Ok(());
+            return edit_commands(&args.MenuItems()?);
         }
         let mut selected = BOOL::default();
         let mut link = BOOL::default();

@@ -208,8 +208,15 @@ fn context_commands(w: &Window) {
                 let mut names = Vec::new();
                 for index in 0..count {
                     let mut name = PWSTR::null();
-                    items.GetValueAtIndex(index)?.Name(&mut name)?;
-                    names.push(take_pwstr(name));
+                    let item = items.GetValueAtIndex(index)?;
+                    item.Name(&mut name)?;
+                    let name = take_pwstr(name);
+                    if count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation") {
+                        let mut id = 0;
+                        item.CommandId(&mut id)?;
+                        args.SetSelectedCommandId(id)?;
+                    }
+                    names.push(name);
                 }
                 let _ = tx.send(names);
             }
@@ -248,8 +255,14 @@ fn context_commands(w: &Window) {
             "link" => assert_eq!(commands, ["copyLinkLocation"]),
             "text" => assert_eq!(commands, ["copy"]),
             "image" => assert_eq!(commands, ["copyImage", "saveImageAs"]),
-            "editor" => assert!(commands.iter().any(|name| name == "paste")),
+            "editor" => assert_eq!(commands, ["emoji", "other", "cut", "copy", "paste", "selectAll"]),
             _ => unreachable!(),
+        }
+        if matches!(kind, "text" | "link") {
+            let expected = if kind == "text" { "sample" } else { "https://example.org/" };
+            eventually("context command copied expected text", || {
+                clipboard_win::get_clipboard_string().is_ok_and(|value| value == expected)
+            });
         }
     }
     w.with_webview(move |platform| unsafe {
