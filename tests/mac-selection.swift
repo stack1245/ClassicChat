@@ -29,19 +29,17 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
         guard FileManager.default.fileExists(atPath: signal) else { return }
         guard window.isVisible, window.frame == frame else { fatalError("Fixture moved") }
         sent = true
-        let events: [(CGEventType, CGFloat, CGFloat)] = [
-            (.mouseMoved, 160, 180), (.leftMouseDown, 160, 180),
-            (.leftMouseDragged, 319, 299), (.leftMouseUp, 319, 299)
-        ]
+        var events: [(CGEventType, CGFloat, CGFloat)] = [
+            (.mouseMoved, 160, 180), (.leftMouseDown, 160, 180)]
+        for step in 0...40 {
+            events.append((.leftMouseDragged, CGFloat(160 + 4*step), CGFloat(180 + 3*step)))
+        }
+        events.append((.leftMouseUp, 320, 300))
         for (kind, x, y) in events {
             let event = CGEvent(mouseEventSource: nil, mouseType: kind,
                                 mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!
-            if kind == .leftMouseDragged {
-                event.setIntegerValueField(.mouseEventDeltaX, value: 159)
-                event.setIntegerValueField(.mouseEventDeltaY, value: 119)
-            }
             event.post(tap: .cghidEventTap)
-            usleep(150_000)
+            usleep(kind == .leftMouseDragged ? 20_000 : 150_000)
         }
         return
     }
