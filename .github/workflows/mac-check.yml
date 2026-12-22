@@ -246,6 +246,7 @@ jobs:
           SWIFT
           swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
           swiftc tests/mac-tray.swift -o "$RUNNER_TEMP/tray"
+          swiftc tests/mac-selection.swift -o "$RUNNER_TEMP/selection"
           probe="$RUNNER_TEMP/window"
           "$probe" control
           open "$app"
@@ -368,6 +369,20 @@ jobs:
           ! pgrep -P "$pid" -x screencapture || exit 1
           test "$(pbpaste)" = cancel-selection
           echo "PASS tray screenshot cancellation preserves clipboard"
+          "$probe" "$pid" close
+          sleep 2
+          "$probe" "$pid" hidden
+          signal="$RUNNER_TEMP/select-now"
+          "$RUNNER_TEMP/selection" "$signal" &
+          fixture=$!
+          sleep 2
+          kill -0 "$fixture"
+          "$tray" "$pid" "Take Screenshot…"
+          sleep 2
+          pgrep -P "$pid" -x screencapture
+          touch "$signal"
+          wait "$fixture"
+          ! pgrep -P "$pid" -x screencapture || exit 1
           stop_app() {
             if [[ "${1:-}" == tray ]]; then
               "$RUNNER_TEMP/tray" "$pid" "Quit ClassicChat"
