@@ -2,7 +2,7 @@ name: Windows candidate menus
 on:
   push:
     branches: [main]
-    paths: [tests/candidate.json]
+    paths: [tests/candidate.json, tests/installer.ps1, tests/tray.ps1]
   workflow_dispatch:
     inputs:
       run_id:

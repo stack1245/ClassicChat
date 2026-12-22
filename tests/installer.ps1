@@ -93,6 +93,14 @@ try {
             # Reproduce an interactive launch from a foreground process, not
             # a background CI worker racing the Windows Settings desktop.
             Add-Type -AssemblyName System.Windows.Forms
+            Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class LaunchFocus {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+}
+'@
             $launcher = [Windows.Forms.Form]::new()
             try {
                 $launcher.Text = 'ClassicChat launch test'
@@ -100,7 +108,7 @@ try {
                 $launcher.Activate()
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
-                    if ([Windows.Forms.Form]::ActiveForm -eq $launcher) { break }
+                    if ([LaunchFocus]::GetForegroundWindow() -eq $launcher.Handle) { break }
                     if ($n % 10 -eq 9) { $launcher.Activate() }
                     Start-Sleep -Milliseconds 100
                 }
@@ -110,11 +118,18 @@ try {
                     [Windows.Forms.Application]::DoEvents()
                     $app.Refresh()
                     if ($app.HasExited) { break }
-                    if ($app.MainWindowHandle -ne [IntPtr]::Zero -and [Windows.Forms.Form]::ActiveForm -ne $launcher) {
-                        Write-Host '::notice::Foreground handoff observed before launcher disposal'
+                    $front = [LaunchFocus]::GetForegroundWindow()
+                    [uint32]$frontId = 0
+                    [void][LaunchFocus]::GetWindowThreadProcessId($front,[ref]$frontId)
+                    if ($frontId -eq $app.Id -and $front -eq $app.MainWindowHandle -and $app.MainWindowTitle -eq 'ClassicChat') {
+                        Write-Host '::notice::Verified ClassicChat main window owns foreground before launcher disposal'
                         break
                     }
                     Start-Sleep -Milliseconds 100
+                }
+                if ($n -eq 100) {
+                    $frontName = (Get-Process -Id $frontId -ErrorAction Ignore).ProcessName
+                    throw "Application did not receive foreground from launcher (foreground process $frontName)"
                 }
             } finally { $launcher.Dispose() }
         } else {

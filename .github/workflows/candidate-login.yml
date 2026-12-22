@@ -2,7 +2,7 @@ name: Windows candidate login
 on:
   push:
     branches: [main]
-    paths: [tests/candidate.json, tests/draft-editor.ps1, tests/login.ps1]
+    paths: [tests/candidate.json, tests/draft-editor.ps1, tests/login.ps1, tests/installer.ps1]
   workflow_dispatch:
     inputs:
       run_id:
