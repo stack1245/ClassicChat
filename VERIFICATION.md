@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 6922929 첫 창과 확대 배율
+
+ARM64 [수정 전 125%](https://github.com/Stack1245/ClassicChat/actions/runs/50960632175)에서 첫 창이 1140×745로 화면을 넘었다. 저장한 위치와 크기가 없는 경우에만 작업 영역에 맞췄다. [125%](https://github.com/Stack1245/ClassicChat/actions/runs/50962428180)에서는 (0, 0)에 1024×708, [150%](https://github.com/Stack1245/ClassicChat/actions/runs/50962431464)에서는 1920×1008 영역의 (276, 57)에 1368×894로 표시됐다. 트레이 메뉴는 각각 331×222와 397×266이며 여섯 항목을 화면에서 확인했다. 150% 최초 검사에서 최소화 전 웹뷰 포커스 대기가 만료됐다. 같은 설치 파일로 재시도해 통과했으며 간헐적 실패 원인은 미확인이다. 작은 화면의 원본 창과 직접 대조는 남았다.
+
+[x64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50961382854), [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50961386204), [x64 업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50962434490), [ARM64 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50962437200)가 통과했다. Windows EXE 두 개와 기존 ee82452 Universal DMG로 SHA256SUMS.txt를 생성하고 대조했다.
+
 ## Windows 84ed238 고대비 트레이 수정
 
 c7397be에서는 고대비 전환 시 접근성 이름과 명령이 유지돼도 화면의 여섯 항목이 모두 사라졌다. 기존 그리기 방식을 유지하고 고대비에서는 Windows의 메뉴·선택 배경 및 글자색을 사용하도록 수정했다. [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50960080157)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50960083438)에서 실행 중 어두운 테마, 고대비, 해제 후 밝은 테마로 전환했다. 세 단계 모두 267×179픽셀과 각 행의 글자 픽셀을 검사하고 화면 6장을 직접 확인했다. 고대비에서 앱 정보 복사도 통과했다. 100% 배율에서 시험했으며 다른 배율은 미확인이다.
