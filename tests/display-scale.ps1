@@ -3,6 +3,32 @@ param([ValidateSet(125,150)][int]$Scale)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop only' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+if ($Scale -eq 150) {
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class TestDisplay {
+    [StructLayout(LayoutKind.Explicit, Size=220)]
+    struct Mode {
+        [FieldOffset(68)] public ushort size;
+        [FieldOffset(172)] public uint width;
+        [FieldOffset(176)] public uint height;
+    }
+    [DllImport("user32.dll")] static extern bool EnumDisplaySettingsW(IntPtr device, int index, ref Mode mode);
+    [DllImport("user32.dll")] static extern int ChangeDisplaySettingsW(ref Mode mode, uint flags);
+    public static void SelectResolution() {
+        var mode = new Mode { size=220 };
+        for(int i=0;EnumDisplaySettingsW(IntPtr.Zero,i,ref mode);i++){
+            if (mode.width==1920 && mode.height==1080 && ChangeDisplaySettingsW(ref mode,2)==0
+                && ChangeDisplaySettingsW(ref mode,0)==0) return;
+        }
+        throw new Exception("1920x1080 unavailable");
+    }
+}
+'@
+    [TestDisplay]::SelectResolution()
+    Start-Sleep 3
+}
 Start-Process 'ms-settings:display' -WindowStyle Hidden
 $condition = [PropertyCondition]::new([AutomationElement]::NameProperty,'Settings')
 $combo = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::ComboBox)
