@@ -637,19 +637,6 @@ if ($env:CHECK_CONTRAST -eq 'true') {
     Start-Sleep 3
 }
 Test-ClassicInfo
-if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
-    . "$PSScriptRoot/draft-editor.ps1"
-    $draft = 'companion draft 456'
-    $draftEditor = Test-Editor 'Mini Chat' $draft -WriteDraft -SelectSuffix
-    Test-DraftSelection $draftEditor '456'
-    [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
-    Wait-ClassicCondition 'hide companion with draft' { ![ClassicTrayTest]::IsWindowVisible($mini) }
-    Invoke-ClassicMenu 3
-    Wait-ClassicCondition 'restore companion with draft' { [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero }
-    Test-DraftSelection $draftEditor '456'
-    Test-Editor 'Mini Chat' $draft
-    Write-Host '::notice::Companion recall preserved draft and selection'
-}
 Wait-ClassicCondition 'both chat documents available before tray reload' {
     (Get-ChatDocumentId $main) -and (Get-ChatDocumentId $mini)
 }
@@ -667,8 +654,29 @@ Wait-ClassicCondition 'tray reload replaces both documents in their original win
 }
 Write-Host '::notice::Tray Reload replaced both documents without replacing their windows'
 if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
+    . "$PSScriptRoot/draft-editor.ps1"
+    $draft = 'companion draft 456'
+    $draftEditor = Test-Editor 'Mini Chat' $draft -WriteDraft -SelectSuffix
+    Test-DraftSelection $draftEditor '456'
+    [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
+    Wait-ClassicCondition 'hide companion with draft' { ![ClassicTrayTest]::IsWindowVisible($mini) }
+    Invoke-ClassicMenu 3
+    Wait-ClassicCondition 'restore companion with draft' { [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero }
+    Test-DraftSelection $draftEditor '456'
     Test-Editor 'Mini Chat' $draft
-    Write-Host '::notice::Reloaded companion retained the unsent draft'
+    Write-Host '::notice::Companion recall preserved draft and selection'
+    $draftEditor = Test-Editor 'Mini Chat' $draft -SelectSuffix
+    $mainBefore = Get-ChatDocumentId $main
+    $miniBefore = Get-ChatDocumentId $mini
+    if (!$mainBefore -or !$miniBefore) { throw 'Missing documents before draft test' }
+    Invoke-ClassicMenu 1
+    Wait-ClassicCondition 'reload keeps the active companion draft' {
+        $after = Get-ChatDocumentId $main
+        $after -and $after -ne $mainBefore -and (Get-ChatDocumentId $mini) -eq $miniBefore
+    }
+    Test-DraftSelection $draftEditor '456'
+    Test-Editor 'Mini Chat' $draft
+    Write-Host '::notice::Tray Reload preserved companion draft and selection'
 }
 try {
     if ($env:INTERACTION -match '^tray-(125|150|175)$') {

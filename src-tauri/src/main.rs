@@ -373,6 +373,28 @@ fn reload_chats(app: &AppHandle) {
         "main",
     ] {
         if let Some(window) = app.get_webview_window(label) {
+            #[cfg(windows)]
+            if label == "mini" && window.url().is_ok_and(|u| u.host_str() == Some(HOSTS[0])) {
+                // Ask only whether the companion can reload. Never copy the
+                // draft into native state or another conversation.
+                let mini = window.clone();
+                let idle = r#"(() => {
+                    if (location.origin !== 'https://chatgpt.com') return false;
+                    const editor = document.getElementById('prompt-textarea');
+                    if (editor && (editor.value ?? editor.textContent).length) return false;
+                    return !document.querySelector('[data-testid="stop-button"],[data-testid="remove-file-button"],[data-testid="composer-attachment"]');
+                })()"#;
+                if let Err(error) = window.eval_with_callback(idle, move |answer| {
+                    if answer == "true" {
+                        if let Err(error) = reload(&mini) {
+                            eprintln!("Reload companion: {error}");
+                        }
+                    }
+                }) {
+                    eprintln!("Check companion before reload: {error}");
+                }
+                continue;
+            }
             if let Err(error) = reload(&window) {
                 eprintln!("Reload {label}: {error}");
             }
