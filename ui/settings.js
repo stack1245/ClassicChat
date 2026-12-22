@@ -116,7 +116,7 @@ let recordingTimeout;
 let reservationRequested = false;
 let reservationQueue = Promise.resolve();
 function setRecording(active, message) {
-  const reserve = Boolean(active && saved?.windowsStartup && saved.activeShortcut !== "Alt+Space");
+  const reserve = Boolean(active && saved?.windowsStartup);
   if (reserve !== reservationRequested) {
     reservationRequested = reserve;
     reservationQueue = reservationQueue

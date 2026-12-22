@@ -533,26 +533,11 @@ fn foreground_window(w: &Window) -> bool {
 
 #[cfg(windows)]
 fn launch_shortcut(app: &AppHandle) -> tauri::Result<()> {
-    // Called from the launch worker, never block the WebView message loop.
+    // Only a live, focused recorder may consume a press. A normal launcher
+    // never depends on a reply from the settings WebView.
     if let Some(panel) = app.get_webview_window("settings").filter(foreground_window) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        panel.eval_with_callback(
-            "document.hasFocus() && window.recordLauncher?.() === true",
-            move |answer| {
-                let _ = tx.send(answer == "true");
-            },
-        )?;
-        match rx.recv_timeout(std::time::Duration::from_secs(5)) {
-            Ok(true) => return Ok(()),
-            Ok(false) => {}
-            Err(error) => {
-                // The recorder may already have consumed the key. Do not
-                // toggle a chat on top of it on a late or missing reply.
-                eprintln!("Shortcut recording response: {error}");
-                #[cfg(test)]
-                println!("::error::No recorder response: {error}");
-                return Ok(());
-            }
+        if recording::take(&panel) {
+            return panel.eval("document.hasFocus() && window.recordLauncher?.()");
         }
     }
     toggle(app, &snapshot(app).launcher_target)

@@ -163,8 +163,9 @@ fn record_launcher(app: &AppHandle) {
         })()"#,
         )
     });
+    eventually("native recorder ready", recording::ready);
     println!(
-        "::notice::Recording ready foreground={} focused={}",
+        "Recording ready foreground={} focused={}",
         foreground_window(&panel),
         panel.is_focused().unwrap()
     );

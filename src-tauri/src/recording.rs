@@ -15,18 +15,39 @@ use windows::Win32::{
 };
 
 const ID: usize = 0x4343;
+static ACTIVE: super::AtomicUsize = super::AtomicUsize::new(0);
+
+pub fn take(panel: &Window) -> bool {
+    let Ok(hwnd) = panel.hwnd() else { return false };
+    ACTIVE
+        .compare_exchange(
+            hwnd.0 as usize,
+            0,
+            super::Ordering::SeqCst,
+            super::Ordering::SeqCst,
+        )
+        .is_ok()
+}
+
+#[cfg(test)]
+pub fn ready() -> bool {
+    ACTIVE.load(super::Ordering::SeqCst) != 0
+}
 #[cfg(test)]
 pub(super) static RESERVED: super::AtomicBool = super::AtomicBool::new(false);
 thread_local! {
-    static PANEL: RefCell<Option<(usize, Window)>> = const { RefCell::new(None) };
+    static PANEL: RefCell<Option<(usize, Window, bool)>> = const { RefCell::new(None) };
 }
 
 fn release(hwnd: HWND) -> Option<Window> {
-    let (_, panel) =
-        PANEL.with_borrow_mut(|owner| owner.take_if(|(id, _)| *id == hwnd.0 as usize))?;
+    let (_, panel, reserved) =
+        PANEL.with_borrow_mut(|owner| owner.take_if(|(id, ..)| *id == hwnd.0 as usize))?;
+    ACTIVE.store(0, super::Ordering::SeqCst);
     unsafe {
         let _ = KillTimer(Some(hwnd), ID);
-        let _ = UnregisterHotKey(Some(hwnd), ID as i32);
+        if reserved {
+            let _ = UnregisterHotKey(Some(hwnd), ID as i32);
+        }
         let _ = RemoveWindowSubclass(hwnd, Some(event), ID);
     }
     #[cfg(test)]
@@ -82,24 +103,22 @@ pub fn set(panel: Window, active: bool) -> tauri::Result<()> {
         }
         unsafe {
             // Never unregister an existing app launcher or another app's binding.
-            if RegisterHotKey(
+            let reserved = RegisterHotKey(
                 Some(hwnd),
                 ID as i32,
                 MOD_ALT | MOD_NOREPEAT,
                 VK_SPACE.0.into(),
             )
-            .is_err()
-            {
-                return;
-            }
-            PANEL.set(Some((handle, panel)));
+            .is_ok();
+            PANEL.set(Some((handle, panel, reserved)));
             if !SetWindowSubclass(hwnd, Some(event), ID, 0).as_bool()
                 || SetTimer(Some(hwnd), ID, 15_000, None) == 0
             {
                 release(hwnd);
             } else {
+                ACTIVE.store(handle, super::Ordering::SeqCst);
                 #[cfg(test)]
-                RESERVED.store(true, super::Ordering::SeqCst);
+                RESERVED.store(reserved, super::Ordering::SeqCst);
             }
         }
     })
