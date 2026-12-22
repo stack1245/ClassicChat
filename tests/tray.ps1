@@ -316,7 +316,8 @@ function Invoke-ClassicMenu([int]$Index) {
                 $box.Height -lt 80 -or $box.Height -gt 450 -or [ClassicTrayTest]::Menu($AppProcessId) -ne $hwnd) {
                 throw 'Unexpected menu bounds or owner'
             }
-            $bitmap = [Drawing.Bitmap]::new($box.Width,$box.Height)
+            Write-Host "Menu bounds $box"
+            $bitmap = [Drawing.Bitmap]::new([int]$box.Width,[int]$box.Height)
             $graphics = [Drawing.Graphics]::FromImage($bitmap)
             try {
                 $graphics.CopyFromScreen($box.X,$box.Y,0,0,$bitmap.Size)
