@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## d97ea2b Windows 트레이 앱 정보 복사
+
+Windows 원본 1.2026.190.0의 배포 리소스에서 확인한 일곱 필드의 순서와 마지막 줄바꿈을 반영했다. 로캘에는 Windows 사용자 로캘을 사용하고 device_id에는 첫 복사 때 생성한 ClassicChat 전용 UUID를 사용한다. 원본 Electron 앱의 언어 선택과 Windows 지역 설정이 다르면 로캘 값이 달라질 수 있다. 다른 앱의 식별자나 하드웨어 번호를 읽지 않는다. macOS의 복사 형식은 변경하지 않았다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50988797728) 10개 중 9개 통과. Windows x64와 ARM64 설치본에서 트레이 복사 결과의 형식·로캘·아키텍처·로컬 UUID와 두 번째 복사의 동일성을 대조했다. EXE 두 개, Universal DMG, SHA256SUMS.txt 및 업로드 후 재검사가 통과했다. Apple Silicon의 로그인 제공자 입력란 검사 실패로 전체 실행은 미통과다. [첫 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50985801795)에서는 Apple Silicon 로그인 컨트롤, [두 번째](https://github.com/Stack1245/ClassicChat/actions/runs/50987235380)에서는 Apple Silicon 웹뷰 저장소·팝업·로그아웃 단계와 양쪽 Windows 트레이 단계가 실패했다. 로컬 Rust 18개, JavaScript 10개와 Clippy는 통과했다. 이전 594d271 검증은 새 설치본에 이월하지 않는다.
+
 ## 594d271 Windows 설치본 실제 입력란과 기본 키 입력
 
 [실행 50984170079](https://github.com/Stack1245/ClassicChat/actions/runs/50984170079)에서 설치본의 입력란 포커스, 전면 창과 PID를 확인한 뒤 SendInput으로 Ctrl+A·V·C를 전달했다. x64 네 조합, ARM64 메인 창 Google·Apple과 미니 창 Apple에서 초안 작성·선택·복사, 로그인 취소 후 원문 대조와 계정 입력란 재진입이 통과했다. ARM64 미니 창 Google 작업은 메인 창에서 접근 확인 화면이 감지돼 첫 입력 전에 실패했다. 전체 결과는 7/8이다. 이전 선택 실패가 입력 방식 때문인지는 확정되지 않았다. 이번 변경은 검사 도구에 한정된다.
