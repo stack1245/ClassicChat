@@ -2,6 +2,17 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 72f19c0 배율별 미니 창 복원과 설치본 재검증
+
+[첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51001052701)에서 Windows x64의 단축키 호출과 macOS 15의 미니 창 Google 로그인 진입이 실패했다. 후자는 사이트 추가 확인 화면이 관찰됐다. Windows 중복 실행 복원 후 기존 웹뷰의 포커스를 100ms 간격으로 세 번 확인하도록 시험을 수정했다. [재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51003006966)는 macOS 로그인 진입을 포함해 통과했다. 최초 실패의 재발 가능성은 남아 있다.
+
+Windows 11 ARM64 설치본에서 좌표 (65, 73)과 창 크기가 숨김 후 재호출 및 앱 재시작 후에도 유지됐다. 125%에서 481×451, 150%에서 577×541, 175%에서 673×631픽셀이다. 같은 배율에서의 복원 시험이며 물리 모니터 간 이동은 포함하지 않는다.
+
+통합 ZIP SHA-256은 `62b29fa11488ed12c456ebe3a5e86539f2bc9f30eb8f8a1cdc5f6c08f90d5eee`다. tests/candidate.json에 실행 번호와 해시를 지정했다. 아래 검사에서 ZIP과 SHA256SUMS.txt의 세 설치 파일 해시를 다시 확인했다.
+
+- [로그인 검사 8건](https://github.com/Stack1245/ClassicChat/actions/runs/51004818978) 통과. Windows x64·ARM64의 메인·미니 창에서 Google·Apple 로그인 진입, 취소, 초안 보존과 재진입을 확인했다. 실제 계정 인증과 세션 유지는 미검증이다.
+- [설치 검사 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51004819118) 통과. Windows x64와 macOS 15 Intel·Apple Silicon은 v0.1.0에서 업그레이드했고 Windows ARM64는 동일 후보를 재설치했다.
+
 ## 25afe69 Windows 이동 완료 시 미니 창 크기 제한
 
 [통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50999134713)와 [네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50999134878)가 통과했다. Windows 11 ARM64 설치본에서 이동 완료 메시지 WM_EXITSIZEMOVE를 보내고 좌표 (60, 60)과 크기 800×500이 유지됨을 확인했다. 이어 해상도를 낮추자 같은 창의 너비가 500픽셀로 줄었다. 단일 가상 화면 시험이므로 동일 배율의 물리 모니터 간 이동은 별도로 검증해야 한다.
