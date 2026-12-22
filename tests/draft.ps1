@@ -23,7 +23,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft) {
         if ($inputs.Count -eq 1) { break }
     }
     if ($i -eq 40) { throw "No unique editor in $title" }
-    $window.SetFocus()
+    Write-Host "Editor $title focusable=$($inputs[0].Current.IsKeyboardFocusable)"
     $inputs[0].SetFocus()
     Start-Sleep -Milliseconds 500
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
