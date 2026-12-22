@@ -702,8 +702,28 @@ try {
         }
         Write-Host "::notice::Companion retained $target on recall and restart at scale $ratio"
     }
+    $exePath = $process.MainModule.FileName
+    $oldId = $process.Id
+    $settingsHash = (Get-FileHash -LiteralPath $config).Hash
     Invoke-ClassicMenu 4
-    Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }
+    if (!$process.WaitForExit(20000) -or $process.ExitCode -ne 0) { throw 'Logout did not exit cleanly' }
+    $findReplacement = {
+        Get-Process -Name classicchat -ErrorAction SilentlyContinue | Where-Object {
+            $_.Id -ne $oldId -and $_.Path -eq $exePath -and $_.MainWindowTitle -eq 'ClassicChat'
+        }
+    }
+    Wait-ClassicCondition 'logout restarts the same executable once' { @(& $findReplacement).Count -eq 1 }
+    $process = & $findReplacement
+    $AppProcessId = $process.Id
+    $main = $process.MainWindowHandle
+    [ClassicTrayTest]::Main = $main
+    Wait-ClassicCondition 'new main and tray without companion' {
+        [ClassicTrayTest]::IsWindowVisible($main) -and (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and
+            (Find-ClassicWindow 'tray_icon_app') -ne [IntPtr]::Zero
+    }
+    $tray = Find-ClassicWindow 'tray_icon_app'
+    if ((Get-FileHash -LiteralPath $config).Hash -ne $settingsHash) { throw 'Logout changed native settings' }
+    Write-Host '::notice::Logout restarted app with new PID, main window, tray and unchanged settings'
     Invoke-ClassicMenu 5
     if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
     Write-Output 'PASS tray quit'

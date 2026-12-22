@@ -244,6 +244,19 @@ fn settings(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 fn log_out(app: &AppHandle) -> tauri::Result<()> {
+    #[cfg(windows)]
+    return end_session(app, |app| {
+        let _ = app.save_window_state(flags());
+        app.request_restart();
+    });
+    #[cfg(not(windows))]
+    end_session(app)
+}
+
+fn end_session(
+    app: &AppHandle,
+    #[cfg(windows)] cleared: impl Fn(&AppHandle) + Clone + Send + 'static,
+) -> tauri::Result<()> {
     let Some(main) = app.get_webview_window("main") else {
         return Ok(());
     };
@@ -268,6 +281,9 @@ fn log_out(app: &AppHandle) -> tauri::Result<()> {
         let finish = move |result: windows::core::Result<()>| {
             if let Err(error) = result {
                 eprintln!("Clear local web data: {error}");
+            } else {
+                cleared(main.app_handle());
+                return;
             }
             if let Err(error) = main.navigate("https://chatgpt.com/auth/logout".parse().unwrap()) {
                 eprintln!("Logout navigation: {error}");

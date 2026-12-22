@@ -776,13 +776,13 @@ fn popup_and_logout(app: &AppHandle) {
         js(&picker, "typeof choose==='function' && !!window.__TAURI__")
     });
     main.hide().unwrap();
-    let requests = observe_navigation(&main, false);
-    log_out(app).unwrap();
-    assert!(
-        requests.recv_timeout(Duration::from_secs(10)).unwrap()
-            == "https://chatgpt.com/auth/logout"
-    );
-    println!("PASS offline main starts service logout navigation");
+    let (done, cleared) = mpsc::channel();
+    end_session(app, move |_| {
+        done.send(()).unwrap();
+    })
+    .unwrap();
+    cleared.recv_timeout(Duration::from_secs(15)).unwrap();
+    println!("PASS offline logout completed local cleanup before restart");
     eventually(
         "logout restores main and closes companion, authentication popup and capture picker",
         || {
