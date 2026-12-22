@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 Dock 재호출과 창 포커스
+
+[최종 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50931417894)에서 Intel과 Apple Silicon의 새 설치 및 재설치 후 각각 두 경로로 Dock을 호출했다. 설치 번들 경로와 Dock 아이콘의 AXURL을 대조하고 좌표의 접근성 요소가 같은 아이콘인지 검사했다. 메인 창과 미니창을 닫은 뒤 아이콘의 AXPress를 호출했다. 이어서 메인 창을 다시 닫고 Finder로 전환한 뒤 Dock 프로세스에 아이콘 좌표의 마우스 누름·뗌을 전달했다.
+
+8건 모두 3초 후 기존 PID가 전경에 있었고 AXFocusedWindow가 존재했다. 화면에 표시된 메인 창의 위치와 크기도 닫기 전과 일치했다. [초기 전역 마우스 이벤트 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50929776324)에서는 창이 복원되지 않았다. 이번 결과는 Dock에 직접 전달한 합성 입력과 접근성 동작의 결과이며 물리 마우스 클릭과 채팅 입력란의 커서 위치는 확인하지 않았다.
+
 ## macOS 15 설치본 창 닫기와 백그라운드 호출
 
 [Intel·Apple Silicon 설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50928635889)에서 각 호스트의 최초 설치와 재설치 후 총 네 번 확인했다. 기본 상주 설정에서 활성 메인 창에 Command+W를 보내면 메인 창이 사라졌다. 같은 프로세스에 Option+Space로 440×572 미니창만 표시했고 Command+W로 다시 닫았다. macOS open 명령으로 앱을 재호출했을 때 기존 PID가 유지됐고 메인 창 좌표와 크기는 닫기 전과 같았다. Dock 아이콘 직접 클릭은 시험하지 않았다.
