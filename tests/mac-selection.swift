@@ -16,6 +16,7 @@ right.wantsLayer = true
 right.layer?.backgroundColor = NSColor.blue.cgColor
 window.contentView!.addSubview(right)
 window.orderFrontRegardless()
+CGWarpMouseCursorPosition(CGPoint(x: 160, y: 180))
 let board = NSPasteboard.general
 board.clearContents()
 board.setString("before-selection", forType: .string)
@@ -35,6 +36,8 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
             (.leftMouseUp, 320, 300)
         ]
         for (kind, x, y) in events {
+            print("Selection pointer before \(kind.rawValue): \(CGEvent(source: nil)!.location)")
+            fflush(stdout)
             let event = CGEvent(mouseEventSource: nil, mouseType: kind,
                                 mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!
             event.post(tap: .cghidEventTap)
@@ -45,13 +48,15 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
     guard board.changeCount != generation, let image = NSImage(pasteboard: board),
           let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else { return }
     let w = bitmap.pixelsWide, h = bitmap.pixelsHigh
-    guard w == 160 * scale, h == 120 * scale else { fatalError("Unexpected selection \(w)x\(h)") }
+    print("Selection dimensions \(w)x\(h) scale \(scale)")
+    fflush(stdout)
     for y in [h/4, h/2, 3*h/4] {
         let left = bitmap.colorAt(x: w/4, y: y)!.usingColorSpace(.sRGB)!
         let right = bitmap.colorAt(x: 3*w/4, y: y)!.usingColorSpace(.sRGB)!
         guard left.redComponent > 0.85, left.blueComponent < 0.15,
               right.blueComponent > 0.85, right.redComponent < 0.15 else { fatalError("Wrong colors") }
     }
+    guard w == 160 * scale, h == 120 * scale else { fatalError("Unexpected selection \(w)x\(h)") }
     board.clearContents()
     print("PASS selected fixture \(w)x\(h) with red and blue halves")
     exit(0)
