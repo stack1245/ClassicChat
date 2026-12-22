@@ -350,10 +350,16 @@ fn record_launcher(app: &AppHandle) {
     assert!(hosted_keys(&panel, &[0x12, 0x20]));
     eventually("Alt+Space resumes after recording", || {
         mini.is_visible().unwrap()
+            && focused_child(&mini).is_some()
+            && js(&mini, "document.hasFocus()")
     });
     println!("::notice::Registered Alt+Space recorded once then reopened companion");
     progress.send("switch launcher").unwrap();
     mini.hide().unwrap();
+    eventually(
+        "companion relinquished focus before launcher change",
+        || !mini.is_visible().unwrap() && !foreground_window(&mini),
+    );
     change(app, json!({"shortcut":"Ctrl+Shift+F9"})).unwrap();
     show(&panel).unwrap();
     eventually("alternate launcher registered", || {
@@ -404,6 +410,15 @@ fn record_launcher(app: &AppHandle) {
         match action {
             "capture" => {
                 assert!(hosted_keys(&panel, &[0x12, 0x20]));
+                eventually("temporary Alt+Space registration consumed", || {
+                    !recording::RESERVED.load(Ordering::SeqCst)
+                });
+                println!(
+                    "::notice::Recording focus lost={} foreground={} companion visible={}",
+                    js(&panel, "window.qaLostFocus === true"),
+                    foreground_window(&panel),
+                    mini.is_visible().unwrap()
+                );
                 eventually("reserved key recorded without opening mini", || {
                     !mini.is_visible().unwrap() && js(&panel, "document.activeElement.id==='apply' && document.getElementById('shortcut').value==='Alt+Space'")
                 });
