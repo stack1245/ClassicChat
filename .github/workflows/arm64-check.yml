@@ -65,6 +65,7 @@ jobs:
           PACKAGE_SHA: ${{ inputs.sha256 }}
           INTERACTION: ${{ inputs.interaction }}
           TRAY_IMAGE: ${{ startsWith(inputs.interaction, 'tray') }}
+          CHECK_CONTRAST: ${{ inputs.interaction == 'tray-dark' }}
           PIN_SHELL: ${{ inputs.pinned }}
           LOGIN_PROVIDER: ${{ matrix.provider }}
           LOGIN_WINDOW: ${{ matrix.window }}
@@ -77,6 +78,6 @@ jobs:
         if: always() && (startsWith(inputs.interaction, 'jump-') || startsWith(inputs.interaction, 'tray'))
         with:
           name: taskbar-region
-          path: ${{ runner.temp }}/${{ startsWith(inputs.interaction, 'tray') && 'tray.png' || 'jump-*.png' }}
+          path: ${{ runner.temp }}/${{ startsWith(inputs.interaction, 'tray') && 'tray*.png' || 'jump-*.png' }}
           retention-days: 1
           if-no-files-found: ignore

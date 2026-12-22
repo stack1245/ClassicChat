@@ -71,12 +71,13 @@ jobs:
           SWITCH_SHELL: ${{ inputs.switch_shell }}
           PIN_SHELL: ${{ inputs.pinned }}
           TRAY_IMAGE: ${{ inputs.tray }}
+          CHECK_CONTRAST: ${{ inputs.tray }}
           PACKAGE_SHA: ${{ inputs.sha256 }}
         run: ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-x64.exe -JumpList:($env:TRAY_IMAGE -ne 'true') -PackageHash $env:PACKAGE_SHA
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: taskbar-region
-          path: ${{ runner.temp }}/${{ inputs.tray && 'tray.png' || 'jump-*.png' }}
+          path: ${{ runner.temp }}/${{ inputs.tray && 'tray*.png' || 'jump-*.png' }}
           retention-days: 1
           if-no-files-found: warn

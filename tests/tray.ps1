@@ -18,6 +18,32 @@ public interface IClassicAccessible {
     [DispId(-5018)] void Invoke([MarshalAs(UnmanagedType.Struct)] object id);
 }
 public static class ClassicTrayTest {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Contrast { public uint size, flags; public IntPtr scheme; }
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern bool SystemParametersInfoW(uint action,uint size,ref Contrast value,uint options);
+    static Contrast ReadContrast() {
+        var value=new Contrast{size=(uint)Marshal.SizeOf<Contrast>()};
+        if(!SystemParametersInfoW(0x42,value.size,ref value,0)) throw new System.ComponentModel.Win32Exception();
+        return value;
+    }
+    public static bool HighContrast() => (ReadContrast().flags & 1)!=0;
+    public static void SetContrast(bool enabled) {
+        var value=ReadContrast();
+        value.scheme=IntPtr.Zero;
+        value.flags=enabled ? value.flags|1u : value.flags & ~1u;
+        if(!SystemParametersInfoW(0x43,value.size,ref value,2)) throw new System.ComponentModel.Win32Exception();
+    }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetMenuState(IntPtr menu,uint index,uint flags);
+    public static void VerifyDrawing(IntPtr hwnd,bool native) {
+        var menu=SendMessageW(hwnd,0x1e1,IntPtr.Zero,IntPtr.Zero);
+        for(uint i=0;i<6;i++) {
+            uint state=GetMenuState(menu,i,0x400);
+            if(state==uint.MaxValue || ((state & 0x100)!=0)==native)
+                throw new Exception("Unexpected drawing state "+state+" at "+i);
+        }
+    }
     [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd,uint objectId, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IClassicAccessible result);
     public static bool InvokeMenu(uint pid, string[] labels, int index) {
         IntPtr hwnd = Menu(pid);
@@ -308,7 +334,8 @@ function Invoke-ClassicMenu([int]$Index) {
         $hwnd = [ClassicTrayTest]::Menu($AppProcessId)
         if ($hwnd -eq [IntPtr]::Zero -or ![ClassicTrayTest]::IsWindowVisible($hwnd)) { continue }
         $menu = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
-        if ($env:TRAY_IMAGE -eq 'true' -and $Index -eq 2 -and !$attempt) {
+        if ($env:TRAY_IMAGE -eq 'true' -and !$attempt -and ($Index -eq 2 -or
+            ($env:CHECK_CONTRAST -eq 'true' -and $Index -in 0,1))) {
             Add-Type -AssemblyName System.Drawing
             Start-Sleep -Milliseconds 450
             $box = $menu.Current.BoundingRectangle
@@ -321,8 +348,13 @@ function Invoke-ClassicMenu([int]$Index) {
             $graphics = [Drawing.Graphics]::FromImage($bitmap)
             try {
                 $graphics.CopyFromScreen($box.X,$box.Y,0,0,$bitmap.Size)
-                $bitmap.Save((Join-Path $env:RUNNER_TEMP 'tray.png'),[Drawing.Imaging.ImageFormat]::Png)
+                $file = switch ($Index) { 0 {'tray-contrast.png'} 1 {'tray-restored.png'} 2 {'tray.png'} }
+                $bitmap.Save((Join-Path $env:RUNNER_TEMP $file),[Drawing.Imaging.ImageFormat]::Png)
                 Write-Host "Menu bounds $box background $($bitmap.GetPixel(8,8))"
+                if ($env:CHECK_CONTRAST -eq 'true') {
+                    [ClassicTrayTest]::VerifyDrawing($hwnd,($Index -eq 0))
+                    Write-Host "PASS contrast drawing $file"
+                }
             } finally {
                 $graphics.Dispose()
                 $bitmap.Dispose()
@@ -454,8 +486,22 @@ Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::
 [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 Test-ClassicRecall $mini 'mini'
+if ($env:CHECK_CONTRAST -eq 'true') {
+    if ([ClassicTrayTest]::HighContrast()) { throw 'Expected default desktop' }
+    try {
+        [ClassicTrayTest]::SetContrast($true)
+        Wait-ClassicCondition 'high contrast on' { [ClassicTrayTest]::HighContrast() }
+        Start-Sleep 3
+        Invoke-ClassicMenu 0
+        Wait-ClassicCondition 'copy in high contrast' { (Get-Clipboard -Raw) -match '^name: ClassicChat' }
+    } finally {
+        [ClassicTrayTest]::SetContrast($false)
+    }
+    Wait-ClassicCondition 'high contrast off' { ![ClassicTrayTest]::HighContrast() }
+    Start-Sleep 3
+}
 Invoke-ClassicMenu 1
-Invoke-ClassicMenu 0
+if ($env:CHECK_CONTRAST -ne 'true') { Invoke-ClassicMenu 0 }
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
 
 Invoke-ClassicMenu 4
