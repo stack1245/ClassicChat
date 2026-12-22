@@ -390,9 +390,12 @@ fn local_selection(app: &AppHandle) {
             .get_webview_window(label)
             .unwrap_or_else(|| chat(app, label).unwrap());
         w.navigate(offline::PAGE.parse().unwrap()).unwrap();
-        show(&w).unwrap();
         eventually("local selection test page", || {
-            js(&w, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete' && document.hasFocus()")
+            js(&w, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete'")
+        });
+        show(&w).unwrap();
+        eventually("local selection browser ready for input", || {
+            focused_child(&w).is_some() && js(&w, "document.hasFocus()")
         });
         if label == "mini" {
             let main = app.get_webview_window("main").unwrap();
