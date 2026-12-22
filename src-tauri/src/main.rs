@@ -4,6 +4,8 @@ mod app_info;
 mod capture;
 mod companion;
 #[cfg(windows)]
+mod context_menu;
+#[cfg(windows)]
 mod jumplist;
 #[cfg(all(target_os = "macos", mac_window_test))]
 mod mac_window_test;
@@ -198,6 +200,8 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     offline::install(&w)?;
     #[cfg(windows)]
     companion::bind(&w)?;
+    #[cfg(windows)]
+    context_menu::bind(&w)?;
     configure_bounds(app, &w)?;
     placement::recover(&w)?;
     Ok(w)

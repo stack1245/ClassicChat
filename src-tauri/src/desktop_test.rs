@@ -200,6 +200,7 @@ fn context_commands(w: &Window) {
             .unwrap();
         let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
+                context_menu::filter(&args)?;
                 args.SetHandled(true)?;
                 let items = args.MenuItems()?;
                 let mut count = 0;
@@ -221,11 +222,12 @@ fn context_commands(w: &Window) {
     .unwrap();
     let token = installed.recv_timeout(Duration::from_secs(5)).unwrap();
     for (kind, html) in [
+        ("editor","<textarea>sample</textarea>"),
         ("blank","<div tabindex=0>sample</div>"),
         ("text","<p tabindex=0>sample</p>"),
         ("link","<a href='https://example.org/'>example</a>"),
         ("image","<img tabindex=0 width=90 height=90 src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='>"),
-        ("editor","<textarea>sample</textarea>"),
+        ("internal","<a href='https://chatgpt.com/'>home</a>"),
     ] {
         let setup = format!(r#"(()=>{{
             if(location.href!=='http://tauri.localhost/offline.html')return false;
@@ -241,6 +243,14 @@ fn context_commands(w: &Window) {
         assert!(hosted_keys(w, &[0x5d]));
         let commands = rx.recv_timeout(Duration::from_secs(5)).expect(kind);
         println!("::notice::Context {kind} {}", commands.join(","));
+        match kind {
+            "blank" | "internal" => assert!(commands.is_empty()),
+            "link" => assert_eq!(commands, ["copyLinkLocation"]),
+            "text" => assert_eq!(commands, ["copy"]),
+            "image" => assert_eq!(commands, ["copyImage", "saveImageAs"]),
+            "editor" => assert!(commands.iter().any(|name| name == "paste")),
+            _ => unreachable!(),
+        }
     }
     w.with_webview(move |platform| unsafe {
         let view: ICoreWebView2_11 = platform

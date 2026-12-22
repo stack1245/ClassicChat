@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tests/installer.ps1, tests/tray.ps1, src-tauri/src/main.rs, src-tauri/src/companion.rs, src-tauri/src/mac_window_test.rs, src-tauri/src/placement.rs, src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, src-tauri/src/recording.rs, src-tauri/src/prefs.rs, ui/settings.js, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
+    paths: [tests/installer.ps1, tests/tray.ps1, src-tauri/src/main.rs, src-tauri/src/companion.rs, src-tauri/src/mac_window_test.rs, src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, src-tauri/src/recording.rs, src-tauri/src/prefs.rs, ui/settings.js, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
 permissions:
   contents: read
 jobs:
