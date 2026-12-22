@@ -57,7 +57,7 @@ public static class ImageDialogs {
         var actual = new System.Text.StringBuilder(path.Length+2);
         if (SendMessageTimeout(edit,0x000D,(IntPtr)actual.Capacity,actual,2,3000,out _)==IntPtr.Zero ||
             actual.ToString()!=path) throw new Exception("Save path mismatch");
-        if (!PostMessage(save,0x00F5,IntPtr.Zero,IntPtr.Zero)) throw new Exception("BM_CLICK failed");
+        if (!PostMessage(dialog,0x0111,(IntPtr)1,save)) throw new Exception("WM_COMMAND IDOK failed");
     }
     public static int Visible;
     public static IntPtr[] Owned(int app, int browser) {
@@ -88,6 +88,9 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
         Write-Host "::notice::Image picker title=$title native IDs=$($native.Keys -join ',')"
     }
     if ($native.ContainsKey(1001) -and $native.ContainsKey(1)) {
+        # The shell populates the initial file name asynchronously.
+        Start-Sleep -Milliseconds 1200
+        if ([ImageDialogs]::Owned($AppId,$BrowserId) -notcontains $owned[0]) { continue }
         [ImageDialogs]::Save($owned[0],$path)
         $submitted = $true
         break
@@ -110,11 +113,19 @@ if (!$submitted) {
     Write-Host "::error::Save dialog unavailable, title=$title native=$($native.Keys -join ',') visible=$([ImageDialogs]::Visible) owned=$($owned.Count) fileFields=$($file.Count) saveButtons=$($save.Count) downloadedPNG=$($png.Count)"
     exit 1
 }
+$image = $null
 for ($attempt=0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
-    if (Test-Path -LiteralPath $path -PathType Leaf) { break }
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+    try { $image = [Drawing.Bitmap]::new($path); break } catch { continue }
 }
-$image = [Drawing.Bitmap]::new($path)
+if (!$image) {
+    $length = (Get-Item -LiteralPath $path -ErrorAction Ignore).Length
+    $dialogs = [ImageDialogs]::Owned($AppId,$BrowserId) | ForEach-Object { [ImageDialogs]::Title($_) }
+    $files = @(Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Filter "classicchat-$($env:CLASSICCHAT_TEST_ID)*" | ForEach-Object Extension)
+    Write-Host "::error::PNG unreadable bytes=$length dialogs=$dialogs extensions=$files"
+    exit 1
+}
 try {
     if ($image.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Png.Guid -or
         $image.Width -ne 4 -or $image.Height -ne 3) { throw 'Expected original 4x3 PNG' }
