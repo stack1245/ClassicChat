@@ -124,6 +124,16 @@ jobs:
           }
           let pid = Int32(CommandLine.arguments[1])!
           let app = NSRunningApplication(processIdentifier: pid)!
+          if CommandLine.arguments[2] == "focus" {
+              guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+                  fatalError("ClassicChat is not frontmost after Dock reopen")
+              }
+              var window: CFTypeRef?
+              guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute as CFString, &window) == .success,
+                    window != nil else { fatalError("ClassicChat has no focused window") }
+              print("PASS Dock reopen foreground and focused window")
+              exit(0)
+          }
           if CommandLine.arguments[2].hasPrefix("dock") {
               guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
                     app.bundleIdentifier == "io.github.stack1245.classicchat",
@@ -257,6 +267,7 @@ jobs:
             "$probe" "$pid" hidden
             "$probe" "$pid" dock
             sleep 3
+            "$probe" "$pid" focus
             test "$(pgrep -f "^$bin( |$)")" = "$pid"
             "$probe" "$pid" visible | diff -u "$1" -
             echo "PASS Command-W background, companion-only launch, close and main reopen"
@@ -267,6 +278,7 @@ jobs:
             sleep 2
             "$probe" "$pid" dockMouse
             sleep 3
+            "$probe" "$pid" focus
             test "$(pgrep -f "^$bin( |$)")" = "$pid"
             "$probe" "$pid" visible | diff -u "$1" -
             echo "PASS Command-W and Dock mouse reopen from Finder"
