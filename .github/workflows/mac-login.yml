@@ -2,6 +2,10 @@ name: macOS installed login
 on:
   workflow_dispatch:
     inputs:
+      draft:
+        description: Test draft retention instead of provider entry
+        type: boolean
+        default: false
       run_id:
         description: Universal macOS build run ID
         required: true
@@ -19,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel]
-        provider: [Google, Apple]
-        window: [main, mini]
+        provider: ${{ fromJSON(inputs.draft && '["Draft"]' || '["Google","Apple"]') }}
+        window: ${{ fromJSON(inputs.draft && '["mini"]' || '["main","mini"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
@@ -83,6 +87,27 @@ jobs:
           open "$app"
           sleep 10
           pid=$(pgrep -f "^$bin( |$)")
+          tray="$RUNNER_TEMP/tray"
+          if [[ "${{ matrix.provider }}" == Draft ]]; then
+            "$tray" "$pid" write-main
+            "$tray" "$pid" "Open companion window"
+            sleep 8
+            "$tray" "$pid" write-mini
+            "$tray" "$pid" toggle
+            "$tray" "$pid" "Open ClassicChat window"
+            sleep 2
+            "$tray" "$pid" read-main
+            "$tray" "$pid" toggle
+            "$tray" "$pid" read-mini
+            "$tray" "$pid" "Classic Mode"
+            sleep 2
+            "$tray" "$pid" read-mini
+            "$tray" "$pid" "Classic Mode"
+            sleep 2
+            "$tray" "$pid" read-mini
+            "$tray" "$pid" "Quit ClassicChat"
+            exit 0
+          fi
           if [[ "${{ matrix.window }}" == mini ]]; then
             "$RUNNER_TEMP/tray" "$pid" "Open companion window"
             sleep 8

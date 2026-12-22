@@ -32,6 +32,51 @@ func chatControl() -> AXUIElement? {
           url.scheme == "https", url.host == "chatgpt.com" else { return nil }
     return find(web, role: "AXButton")
 }
+if action == "toggle" {
+    for down in [true,false] {
+        let key = CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: down)!
+        key.flags = .maskAlternate
+        key.post(tap: .cghidEventTap)
+        usleep(100_000)
+    }
+    sleep(2)
+    exit(0)
+}
+if action.hasPrefix("write-") || action.hasPrefix("read-") {
+    let mini = action.hasSuffix("-mini")
+    let draft = mini ? "mini draft 456" : "main draft 123"
+    guard let focus = attribute(root, "AXFocusedWindow"),
+          let bounds = attribute(focus as! AXUIElement, "AXSize"),
+          let web = focusedWeb(), let url = attribute(web, "AXURL") as? URL,
+          url.scheme == "https", url.host == "chatgpt.com",
+          let editor = find(web, role: "AXTextArea") else { fatalError("No focused ChatGPT editor in \(action)") }
+    var size = CGSize.zero
+    guard AXValueGetValue(bounds as! AXValue, .cgSize, &size),
+          size.width == (mini ? 440 : 912) else { fatalError("Unexpected window \(size)") }
+    func command(_ code: CGKeyCode) {
+        for down in [true,false] {
+            let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
+            key.flags = .maskCommand
+            key.postToPid(pid)
+            usleep(100_000)
+        }
+        usleep(400_000)
+    }
+    let board = NSPasteboard.general
+    guard AXUIElementSetAttributeValue(editor, "AXFocused" as CFString, kCFBooleanTrue) == .success else { fatalError("Cannot focus editor") }
+    usleep(300_000)
+    if action.hasPrefix("write-") {
+        board.clearContents()
+        board.setString(draft, forType: .string)
+        command(9) // V
+    }
+    board.clearContents()
+    command(0) // A
+    command(8) // C
+    guard board.string(forType: .string) == draft else { fatalError("Draft mismatch \(action)") }
+    print("PASS installed \(action) copy round trip")
+    exit(0)
+}
 if action == "login-Google" || action == "login-Apple" {
     let provider = String(action.dropFirst(6))
     let hosts = provider == "Google" ? ["accounts.google.com"] : ["appleid.apple.com", "account.apple.com"]
