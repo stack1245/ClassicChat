@@ -373,6 +373,20 @@ jobs:
             if pgrep -P "$pid" -x screencapture; then break; fi
             sleep 0.1
           done
+          if ! pgrep -P "$pid" -x screencapture; then
+            "$tray" "$pid" cancelPermission
+            sleep 1
+            test "$(pbpaste)" = cancel-selection
+            "$probe" "$pid" close
+            sleep 2
+            "$probe" "$pid" hidden
+            "$tray" "$pid" "Take Screenshot…"
+            sleep 2
+            "$tray" "$pid" cancelPermission
+            ! pgrep -P "$pid" -x screencapture || exit 1
+            test "$(pbpaste)" = cancel-selection
+            echo "::warning::No app screen access. Verified both permission prompts only. Selection remains unverified."
+          else
           pgrep -P "$pid" -x screencapture
           "$tray" "$pid" escape
           sleep 2
@@ -393,6 +407,7 @@ jobs:
           touch "$signal"
           wait "$fixture"
           ! pgrep -P "$pid" -x screencapture || exit 1
+          fi
           stop_app() {
             if [[ "${1:-}" == tray ]]; then
               "$RUNNER_TEMP/tray" "$pid" "Quit ClassicChat"

@@ -32,6 +32,27 @@ func chatControl() -> AXUIElement? {
           url.scheme == "https", url.host == "chatgpt.com" else { return nil }
     return find(web, role: "AXButton")
 }
+if action == "cancelPermission" {
+    func labeled(_ element: AXUIElement, _ label: String, depth: Int = 0) -> AXUIElement? {
+        if attribute(element, "AXTitle") as? String == label || attribute(element, "AXValue") as? String == label { return element }
+        if depth < 6 {
+            for child in children(element) {
+                if let match = labeled(child, label, depth: depth + 1) { return match }
+            }
+        }
+        return nil
+    }
+    guard let focus = attribute(root, "AXFocusedWindow") else { fatalError("Missing permission alert") }
+    let dialog = focus as! AXUIElement
+    guard labeled(dialog, "Screen recording permission required") != nil,
+          labeled(dialog, "Open System Settings") != nil,
+          let cancel = labeled(dialog, "Cancel"),
+          AXUIElementPerformAction(cancel, kAXPressAction as CFString) == .success else {
+        fatalError("Could not confirm and dismiss permission alert")
+    }
+    print("PASS capture permission alert and cancel")
+    exit(0)
+}
 if action == "escape" {
     for down in [true, false] {
         CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)!.post(tap: .cghidEventTap)
