@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## e94be9b 화면 사이 좌표와 f4bab3c 새로고침 검사
+
+Windows Classic은 커서에 가장 가까운 디스플레이를 선택한다. 화면 재배치 중 커서 좌표를 포함하는 모니터가 없을 때 물리 화면 경계까지의 거리로 대상을 정하도록 변경했다. 음수 원점, 서로 다른 해상도, 모서리와 빈 공간의 계산을 포함해 로컬 Rust 20건 및 Clippy가 통과했다. 물리 모니터 분리 실험은 포함하지 않는다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51146616347)에서 macOS 15 Intel·Apple Silicon 창과 WebKit, Windows x64와 ARM64 100·150% 설치, 세 설치 파일의 빌드 및 패키지 검증이 통과했다. ARM64 125·175%에서는 hosted-compute-agent가 테스트 실행기를 가려 클릭이 전달되지 않았다.
+
+[ARM64 CSS 갱신 시간 초과](https://github.com/Stack1245/ClassicChat/actions/runs/51146616394) 후 테스트 서버에서 사전 연결과 실제 요청을 독립 처리하고 응답 쓰기 오류를 검사했다. [Windows 네이티브 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51149234020)에서 x64와 ARM64 모두 일반 탐색에서 CSS 버전 1을 재사용하고 Reload에서 버전 2를 받았으며 총 CSS 요청은 두 번이었다. 최초 시간 초과의 원인은 확정하지 않았다.
+
 ## 4a731a4 Windows 미니 창 호출 경로
 
 Windows Classic 1.2026.190의 트레이 메뉴와 점프 목록은 기존 창을 복원하고 표시한다. 단축키와 트레이 왼쪽 클릭으로 표시할 때만 포인터 화면으로 이동하는 경로를 사용한다. ClassicChat도 메뉴의 명시적 열기와 표시 전환을 구분했다. 사라진 모니터의 창을 복구하는 동작은 유지했다.
