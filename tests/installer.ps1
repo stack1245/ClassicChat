@@ -110,10 +110,34 @@ public static class LaunchFocus {
     }
 }
 '@
+            function Wait-ClassicRunnerSetup {
+                if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
+                # Let runner provisioning finish before handing off keyboard focus.
+                # Never dismiss another process's prompt or send it input.
+                $deadline = [Diagnostics.Stopwatch]::StartNew()
+                $quiet = [Diagnostics.Stopwatch]::StartNew()
+                $last = ''
+                while ($quiet.ElapsedMilliseconds -lt 3000 -and $deadline.Elapsed.TotalSeconds -lt 90) {
+                    [uint32]$foregroundId = 0
+                    [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
+                    $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
+                    $pending = Get-Process -Name wsl -ErrorAction Ignore
+                    if ($pending -or $foregroundName -in 'wsl','WindowsTerminal') {
+                        $quiet.Restart()
+                        if ($last -ne $foregroundName) {
+                            Write-Host "::notice::Waiting for runner setup, foreground=$foregroundName WSL processes=$(@($pending).Count)"
+                            $last = $foregroundName
+                        }
+                    }
+                    Start-Sleep -Milliseconds 250
+                }
+            }
             function Show-ClassicTestLauncher([Windows.Forms.Form]$Form) {
                 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
                 $Form.Text = 'ClassicChat launch test'
-                $Form.StartPosition = 'CenterScreen'
+                $Form.StartPosition = 'Manual'
+                $Form.Location = [Drawing.Point]::new(8,8)
+                $Form.ClientSize = [Drawing.Size]::new(160,90)
                 $Form.TopMost = $true
                 $Form.Show()
                 $Form.Activate()
@@ -136,6 +160,7 @@ public static class LaunchFocus {
                 Write-Host "::error::Launcher not active, foreground process $name"
                 throw 'Test launcher did not receive foreground focus'
             }
+            Wait-ClassicRunnerSetup
             $launcher = [Windows.Forms.Form]::new()
             try {
                 Show-ClassicTestLauncher $launcher
