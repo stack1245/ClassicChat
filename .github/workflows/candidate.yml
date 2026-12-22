@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js, .github/workflows/mac-window.yml]
+    paths: [src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
 permissions:
   contents: read
 jobs:
@@ -11,6 +11,23 @@ jobs:
     uses: ./.github/workflows/windows-check.yml
   arm:
     uses: ./.github/workflows/arm64.yml
+  arm-installed:
+    needs: arm
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-arm64
+          path: dist
+      - run: ./tests/arm-desktop.ps1
+      - name: Exercise installed ARM64 tray and clipboard
+        run: |
+          $file = 'dist/ClassicChat-1.0.0-arm64.exe'
+          ./tests/installer.ps1 -Installer $file -PackageHash (Get-FileHash $file).Hash
   mac:
     uses: ./.github/workflows/macos.yml
   interaction:
