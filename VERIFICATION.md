@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 화면 기록 권한과 후보 ee82452
+
+[이전 후보 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50939013045)에서 기본 도구의 영역 선택은 통과했으나 설치본 경로에서 검은 이미지가 반환됐다. 이제 앱이 캡처를 시작하기 전 화면 기록 권한을 확인한다. 권한이 없으면 취소 또는 시스템 설정 열기를 제공한다.
+
+[Universal DMG 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50939663014), [설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50942722415), [업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50942725315), [WKWebView 및 합성 PNG](https://github.com/Stack1245/ClassicChat/actions/runs/50942727770)가 통과했다. macOS 15 Intel과 Apple Silicon에서 기본 도구로 160×120 영역의 두 색상을 확인했다. 두 호스트 모두 ClassicChat에는 권한이 없어 메인 창 표시 및 숨김 상태에서 안내창 취소와 클립보드 보존을 확인했다. 권한 허용 후 앱의 영역 선택, 실제 첨부와 설정 열기 경로는 미검증이다. stapler 종료 코드 65와 Gatekeeper 거부 3은 유지됐다.
+
+dist/candidate-ee82452/v1.0.0에 Windows 2566bdd 설치본 두 개와 새 DMG를 모아 SHA256SUMS.txt를 생성하고 세 복사본을 재검증했다. DMG SHA-256은 2797e1fa654d844ed51f22bacbef3c1f058be3c410a7d88eb505f0519f448569이다. Windows에서 fmt와 Clippy, Rust 17건(별도 시험 1건 제외), JavaScript 10건이 통과했다.
+
 ## macOS 15 설치본 메뉴 막대 전체 명령
 
 [Intel·Apple Silicon 설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50934459898)에서 두 환경 모두 기존 6개 명령과 아래 4개 명령을 실행했다. 각 명령을 선택할 때마다 상태 아이콘의 위치와 메뉴 10개 항목의 순서를 확인했다.
