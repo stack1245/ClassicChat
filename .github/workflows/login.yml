@@ -2,6 +2,10 @@ name: Windows installed login entry
 on:
   workflow_dispatch:
     inputs:
+      draft:
+        description: Test unsent drafts across restarts
+        type: boolean
+        default: false
       run_id:
         description: Successful Windows x64 build run on main
         required: true
@@ -18,8 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [Google, Apple]
-        window: [main, mini]
+        provider: ${{ fromJSON(inputs.draft && '["Draft"]' || '["Google","Apple"]') }}
+        window: ${{ fromJSON(inputs.draft && '["mini"]' || '["main","mini"]') }}
     runs-on: windows-latest
     timeout-minutes: 8
     steps:

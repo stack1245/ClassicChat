@@ -1,0 +1,66 @@
+using namespace System.Windows.Automation
+param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop only' }
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
+$exe = $Owner.Path
+function Invoke-InstanceCommand($command) {
+    $p = Start-Process $exe -ArgumentList $command -WindowStyle Hidden -PassThru
+    if (!$p.WaitForExit(10000) -or $p.ExitCode) { throw "Failed $command" }
+}
+function Test-Editor($title, $expected, [switch]$WriteDraft) {
+    $filter = [AndCondition]::new(
+        [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$Owner.Id),
+        [PropertyCondition]::new([AutomationElement]::NameProperty,$title))
+    $edit = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
+    for ($i=0;$i -lt 40;$i++) {
+        Start-Sleep -Milliseconds 500
+        $window = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,$filter)
+        if (!$window -or $window.Current.IsOffscreen) { continue }
+        $inputs = @($window.FindAll([TreeScope]::Descendants,$edit) | Where-Object {
+            !$_.Current.IsOffscreen -and !$_.Current.IsPassword -and $_.Current.IsEnabled
+        })
+        if ($inputs.Count -eq 1) { break }
+    }
+    if ($i -eq 40) { throw "No unique editor in $title" }
+    $window.SetFocus()
+    $inputs[0].SetFocus()
+    Start-Sleep -Milliseconds 500
+    if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
+    if ($WriteDraft) {
+        Set-Clipboard -Value $expected
+        [System.Windows.Forms.SendKeys]::SendWait('^a^v')
+        Start-Sleep -Seconds 2
+    }
+    Set-Clipboard -Value 'reset'
+    [System.Windows.Forms.SendKeys]::SendWait('^a^c')
+    Start-Sleep -Milliseconds 600
+    if ((Get-Clipboard -Raw) -cne $expected) { throw "Draft mismatch in $title" }
+    Write-Host "PASS draft $title write=$WriteDraft"
+}
+Start-Sleep -Seconds 10
+Test-Editor ClassicChat 'main draft 123' -WriteDraft
+Invoke-InstanceCommand '--open-companion'
+Start-Sleep -Seconds 8
+Test-Editor 'Mini Chat' 'mini draft 456' -WriteDraft
+[System.Windows.Forms.SendKeys]::SendWait('% ')
+Start-Sleep -Seconds 2
+Test-Editor ClassicChat 'main draft 123'
+Invoke-InstanceCommand '--open-companion'
+Test-Editor 'Mini Chat' 'mini draft 456'
+Invoke-InstanceCommand '--quit'
+if (!$Owner.WaitForExit(15000)) { throw 'Quit failed' }
+Set-Clipboard -Value 'reset'
+$Owner = Start-Process $exe -WindowStyle Hidden -PassThru
+try {
+    Start-Sleep -Seconds 10
+    Test-Editor ClassicChat 'mini draft 456'
+    Invoke-InstanceCommand '--open-companion'
+    Start-Sleep -Seconds 8
+    Test-Editor 'Mini Chat' 'mini draft 456'
+    Invoke-InstanceCommand '--quit'
+    if (!$Owner.WaitForExit(15000)) { throw 'Restarted process did not quit' }
+    Write-Host 'PASS draft restored in both windows after restart'
+} finally {
+    if (!$Owner.HasExited) { Stop-Process -InputObject $Owner; $Owner.WaitForExit() }
+}

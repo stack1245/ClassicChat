@@ -5,7 +5,7 @@ on:
       interaction:
         description: Installed shell interaction to verify
         type: choice
-        options: [tray, jump-light, jump-dark, login]
+        options: [tray, jump-light, jump-dark, login, draft]
         default: tray
       run_id:
         description: Successful Windows ARM64 build run on main
@@ -64,7 +64,8 @@ jobs:
           LOGIN_WINDOW: ${{ matrix.window }}
         run: |
           $jump = $env:INTERACTION -in 'jump-light','jump-dark'
-          $login = $env:INTERACTION -eq 'login'
+          $login = $env:INTERACTION -in 'login','draft'
+          if ($env:INTERACTION -eq 'draft') { $env:LOGIN_PROVIDER = 'Draft' }
           ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -PackageHash $env:PACKAGE_SHA -JumpList:$jump -LoginEntry:$login
       - uses: actions/upload-artifact@v4
         if: always() && startsWith(inputs.interaction, 'jump-')

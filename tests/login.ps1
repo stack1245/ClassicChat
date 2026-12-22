@@ -5,6 +5,10 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
     throw 'Requires a fresh hosted Windows desktop'
 }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+if ($env:LOGIN_PROVIDER -eq 'Draft') {
+    & "$PSScriptRoot/draft.ps1" -Owner $Owner
+    return
+}
 function Test-ProviderEntry($button, [string]$provider) {
     $windowFilter = [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$Owner.Id)
     $documents = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Document)
