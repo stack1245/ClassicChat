@@ -134,7 +134,7 @@ pub(super) fn dispatch(app: &AppHandle, action: &'static str) {
         let Some(mini) = app.get_webview_window("mini") else {
             return;
         };
-        if !mini.is_focused().unwrap_or(false) {
+        if !super::foreground_window(&mini) {
             return;
         }
         let result = match action {
@@ -212,7 +212,7 @@ pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
                         let _ = app.run_on_main_thread(move || {
                             if !owner
                                 .get_webview_window(label)
-                                .is_some_and(|w| w.is_focused().unwrap_or(false))
+                                .is_some_and(|w| super::foreground_window(&w))
                             {
                                 return;
                             }

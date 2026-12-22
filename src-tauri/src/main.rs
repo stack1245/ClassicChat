@@ -213,7 +213,11 @@ fn show(w: &Window) -> tauri::Result<()> {
 }
 fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(label) {
-        if w.is_visible()? && !w.is_minimized()? && (label == "mini" || w.is_focused()?) {
+        #[cfg(windows)]
+        let active = foreground_window(&w);
+        #[cfg(not(windows))]
+        let active = w.is_focused()?;
+        if w.is_visible()? && !w.is_minimized()? && (label == "mini" || active) {
             w.hide()
         } else {
             show(&w)

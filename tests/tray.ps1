@@ -473,11 +473,12 @@ function Test-ClassicCompanionFrame([IntPtr]$Window) {
     }
 }
 function Test-ClassicKeys {
-    Wait-ClassicCondition 'first launch focuses the main browser without recall' {
-        [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
+    Wait-ClassicCondition 'first launch stabilizes on the main browser without recall' {
+        $browser = [ClassicTrayTest]::FocusedBrowser($main)
+        if ($browser -eq [IntPtr]::Zero) { return $false }
+        Start-Sleep -Milliseconds 500
+        [ClassicTrayTest]::FocusedBrowser($main) -eq $browser
     }
-    Start-Sleep -Milliseconds 500
-    if ([ClassicTrayTest]::FocusedBrowser($main) -eq [IntPtr]::Zero) { throw 'Initial focus lost before minimize' }
     Write-Host '::notice::Initial main WebView focused without recall'
     Test-ClassicRecall $main 'main'
     [ClassicTrayTest]::Launcher($main)
