@@ -500,7 +500,8 @@ fn check_login(app: &AppHandle) {
                 if !provider.is_empty() {
                     let mut reached = false;
                     let mut found = false;
-                    for _ in 0..150 {
+                    let deadline = std::time::Instant::now() + Duration::from_secs(45);
+                    while std::time::Instant::now() < deadline {
                         found = app.webview_windows().values().any(|view| {
                             if !view.is_visible().unwrap_or(false)
                                 || !view.url().is_ok_and(|url| origins.contains(&url.origin().ascii_serialization().as_str())) {
@@ -529,6 +530,12 @@ fn check_login(app: &AppHandle) {
                                 _ => "other",
                             };
                             println!("::notice::Login stage {stage} visible={}", view.is_visible().unwrap_or(false));
+                            if stage == "auth" {
+                                let ready = js(view, "document.readyState==='complete'");
+                                let challenge = js(view, "/Just a moment|Access denied|Attention Required/i.test(document.title)");
+                                let form = js(view, "!!document.querySelector('input[type=email],input[autocomplete=username]')");
+                                println!("::notice::Auth page ready={ready} challenge={challenge} accountForm={form}");
+                            }
                         }
                         println!("::error::Account input unavailable window={label} provider={provider} reachedOrigin={reached}");
                         panic!("Provider account input unavailable");

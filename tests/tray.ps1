@@ -670,9 +670,13 @@ if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     $miniBefore = Get-ChatDocumentId $mini
     if (!$mainBefore -or !$miniBefore) { throw 'Missing documents before draft test' }
     Invoke-ClassicMenu 1
-    Wait-ClassicCondition 'reload keeps the active companion draft' {
+    Wait-ClassicCondition 'second reload replaces main document' {
         $after = Get-ChatDocumentId $main
-        $after -and $after -ne $mainBefore -and (Get-ChatDocumentId $mini) -eq $miniBefore
+        $after -and $after -ne $mainBefore
+    }
+    if ((Get-ChatDocumentId $mini) -ne $miniBefore) {
+        Write-Host '::error::Draft companion document changed on second reload'
+        throw 'Expected active companion document to remain'
     }
     Test-DraftSelection $draftEditor '456'
     Test-Editor 'Mini Chat' $draft

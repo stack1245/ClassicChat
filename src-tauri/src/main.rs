@@ -380,8 +380,11 @@ fn reload_chats(app: &AppHandle) {
                 let mini = window.clone();
                 let idle = r#"(() => {
                     if (location.origin !== 'https://chatgpt.com') return false;
-                    const editor = document.getElementById('prompt-textarea');
-                    if (editor && (editor.value ?? editor.textContent).length) return false;
+                    const editors = document.querySelectorAll('#prompt-textarea, textarea, [contenteditable=true], [role=textbox]');
+                    for (const editor of editors) {
+                        if ((editor.value ?? editor.textContent ?? '').length) return false;
+                    }
+                    if (getSelection()?.toString().length) return false;
                     return !document.querySelector('[data-testid="stop-button"],[data-testid="remove-file-button"],[data-testid="composer-attachment"]');
                 })()"#;
                 if let Err(error) = window.eval_with_callback(idle, move |answer| {
