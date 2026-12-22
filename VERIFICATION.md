@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 4217283 통합 후보
+
+[통합 실행 50994538345](https://github.com/Stack1245/ClassicChat/actions/runs/50994538345)가 통과했다. Windows x64·ARM64 설치본 트레이 검사, macOS 15 Intel·Apple Silicon의 네이티브 창과 WebKit 검사, 세 설치 파일의 SHA256SUMS.txt 생성과 다운로드 후 대조를 포함한다. ZIP SHA-256은 `24764e31cfc7579ac0e92cbadf7befd13dfd0bb6ed0104501bfe9f0c2b341bc2`다.
+
+[이전 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50990480548)에서 두 Mac의 로그인 입력란 검사는 통과했지만 Apple Silicon 저장소·팝업 단계가 실패했다. [후속 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50992034529)에서는 Intel 메인 창의 ChatGPT 페이지 대기와 Windows 창 숨김이 시간 초과됐다. 이후 Windows 검사에서 처음 확보한 메인 창 핸들과 소유 PID로 닫기 대상을 지정하고 Mac의 저장소 검사에서 페이지 준비 대기를 45초로 분리했다. 앱 제품 코드는 d97ea2b와 같다. 이전 실패의 직접 원인은 확정하지 못했다.
+
+Mac의 로그인 버튼과 양식은 별도 시간 한도로 검사했다. 저장소 검사는 시험용 localStorage·IndexedDB 값과 모의 팝업 복귀를 사용했다. 실제 계정 인증·세션 유지, 대화 전송과 첨부, 최소 지원 OS 실기 검증을 입증하지 않는다.
+
 ## d97ea2b Windows 트레이 앱 정보 복사
 
 Windows 원본 1.2026.190.0의 배포 리소스에서 확인한 일곱 필드의 순서와 마지막 줄바꿈을 반영했다. 로캘에는 Windows 사용자 로캘을 사용하고 device_id에는 첫 복사 때 생성한 ClassicChat 전용 UUID를 사용한다. 원본 Electron 앱의 언어 선택과 Windows 지역 설정이 다르면 로캘 값이 달라질 수 있다. 다른 앱의 식별자나 하드웨어 번호를 읽지 않는다. macOS의 복사 형식은 변경하지 않았다.
