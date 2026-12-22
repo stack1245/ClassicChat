@@ -33,10 +33,11 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
         sent = true
         var events: [(CGEventType, CGFloat, CGFloat)] = [
             (.mouseMoved, 160, 180), (.leftMouseDown, 160, 180)]
-        for step in 1...40 {
+        events.append((.leftMouseDragged, 161, 181))
+        for step in 1...20 {
             events.append((.leftMouseDragged, CGFloat(160 + 4*step), CGFloat(180 + 3*step)))
         }
-        events.append((.leftMouseUp, 320, 300))
+        events.append((.leftMouseUp, 240, 240))
         for (kind, x, y) in events {
             let event = CGEvent(mouseEventSource: nil, mouseType: kind,
                                 mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!

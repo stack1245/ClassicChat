@@ -247,6 +247,16 @@ jobs:
           swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
           swiftc tests/mac-tray.swift -o "$RUNNER_TEMP/tray"
           swiftc tests/mac-selection.swift -o "$RUNNER_TEMP/selection"
+          "$RUNNER_TEMP/selection" "$RUNNER_TEMP/control-now" &
+          control=$!
+          sleep 2
+          /usr/sbin/screencapture -i -c &
+          picker=$!
+          sleep 2
+          touch "$RUNNER_TEMP/control-now"
+          wait "$control"
+          wait "$picker"
+          echo "PASS native picker control"
           probe="$RUNNER_TEMP/window"
           "$probe" control
           open "$app"
