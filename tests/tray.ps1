@@ -351,7 +351,8 @@ function Invoke-ClassicMenu([int]$Index) {
         if ($hwnd -eq [IntPtr]::Zero -or ![ClassicTrayTest]::IsWindowVisible($hwnd)) { continue }
         $menu = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
         if ($env:TRAY_IMAGE -eq 'true' -and !$attempt -and ($Index -eq 2 -or
-            ($env:CHECK_CONTRAST -eq 'true' -and $Index -in 0,1))) {
+            ($env:CHECK_CONTRAST -eq 'true' -and ($Index -eq 1 -or
+                ($Index -eq 0 -and [ClassicTrayTest]::HighContrast()))))) {
             Add-Type -AssemblyName System.Drawing
             Start-Sleep -Milliseconds 450
             $box = $menu.Current.BoundingRectangle
@@ -562,6 +563,12 @@ if ($env:CHECK_CONTRAST -eq 'true') {
     Wait-ClassicCondition 'high contrast off' { ![ClassicTrayTest]::HighContrast() }
     Start-Sleep 3
 }
+if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
+    . "$PSScriptRoot/draft-editor.ps1"
+    $draft = 'companion draft 456'
+    $draftEditor = Test-Editor 'Mini Chat' $draft -WriteDraft -SelectSuffix
+    Test-DraftSelection $draftEditor '456'
+}
 Wait-ClassicCondition 'both chat documents available before tray reload' {
     (Get-ChatDocumentId $main) -and (Get-ChatDocumentId $mini)
 }
@@ -576,7 +583,12 @@ Wait-ClassicCondition 'tray reload replaces main document only' {
     $after -and $after -ne $mainBefore -and (Get-ChatDocumentId $mini) -eq $miniBefore -and
         (Find-ClassicWindow 'mini') -eq $mini -and !$process.HasExited
 }
-if ($env:CHECK_CONTRAST -ne 'true') { Invoke-ClassicMenu 0 }
+if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
+    Test-DraftSelection $draftEditor '456'
+    Test-Editor 'Mini Chat' $draft
+    Write-Host 'PASS tray reload preserved companion draft and selection'
+}
+if ($env:CHECK_CONTRAST -ne 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') { Invoke-ClassicMenu 0 }
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
 
 try {
