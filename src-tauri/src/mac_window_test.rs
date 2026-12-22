@@ -46,8 +46,16 @@ fn js(window: &Window, script: &str) -> bool {
             let _ = tx.send(value);
         })
         .unwrap();
-    rx.recv_timeout(Duration::from_secs(2))
-        .is_ok_and(|value| value == "true")
+    match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(value) => value == "true",
+        Err(error) => {
+            eprintln!(
+                "::warning::WebKit callback on {} failed ({error})",
+                window.label()
+            );
+            false
+        }
+    }
 }
 
 fn retry_offline_once(window: &Window, retried: &mut bool) {

@@ -86,17 +86,31 @@ jobs:
           path: ${{ steps.sums.outputs.folder }}/
           if-no-files-found: error
       - name: Verify downloaded candidate
+        id: download
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ steps.archive.outputs.artifact-id }}
           merge-multiple: true
           path: verify
+      - name: Wait for archive visibility
+        if: steps.download.outcome == 'failure'
+        shell: pwsh
+        run: Start-Sleep -Seconds 20
+      - name: Retry the same archive ID in a fresh directory
+        if: steps.download.outcome == 'failure'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.archive.outputs.artifact-id }}
+          merge-multiple: true
+          path: verify-retry
       - name: Check archived files
         shell: pwsh
         run: |
-          if ((Get-ChildItem verify -File).Count -ne 4) { throw 'Unexpected archive contents' }
+          $verified = if ('${{ steps.download.outcome }}' -eq 'success') { 'verify' } else { 'verify-retry' }
+          if ((Get-ChildItem $verified -File).Count -ne 4) { throw 'Unexpected archive contents' }
           foreach ($file in Get-ChildItem '${{ steps.sums.outputs.folder }}' -File) {
-            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash "verify/$($file.Name)").Hash) {
+            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash "$verified/$($file.Name)").Hash) {
               throw "Archive mismatch for $($file.Name)"
             }
           }

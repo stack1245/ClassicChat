@@ -11,7 +11,7 @@ public static class DraftMouse {
       [FieldOffset(12)] public uint flags;
   }
   [DllImport("user32.dll")] static extern uint SendInput(uint count,Input64[] inputs,int size);
-  [DllImport("user32.dll")] static extern System.IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
   public static void CancelLogin(int owner,System.IntPtr window) {
       if (System.IntPtr.Size != 8 || window == System.IntPtr.Zero || window != GetForegroundWindow() ||
           GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
@@ -80,7 +80,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             # A focused composer already receives keyboard input. Avoid
             # repositioning its caret or clicking through a transient overlay.
             $alreadyFocused = $inputs[0].Current.HasKeyboardFocus
-            if ($alreadyFocused) { break }
+            if ($alreadyFocused) {
+                if ([DraftMouse]::GetForegroundWindow() -ne [IntPtr]$window.Current.NativeWindowHandle) { continue }
+                break
+            }
             $point = $inputs[0].Current.BoundingRectangle.TopLeft
             if ($inputs[0].TryGetClickablePoint([ref]$point)) { break }
             # A WebView may expose only a nested text node at the default point.
@@ -131,7 +134,14 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     if ($WriteDraft) {
-        Set-Clipboard -Value $expected
+        for ($attempt=1; $attempt -le 5; $attempt++) {
+            try { Set-Clipboard -Value $expected -ErrorAction Stop; break }
+            catch {
+                if ($attempt -eq 5) { throw }
+                Start-Sleep -Milliseconds 200
+            }
+        }
+        if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before select all in $title" }
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
         Start-Sleep -Milliseconds 400
         if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before paste in $title" }
