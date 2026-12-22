@@ -203,6 +203,7 @@ fn record_launcher(app: &AppHandle) {
     for action in ["capture", "cancel", "timeout", "close"] {
         progress.send(action).unwrap();
         println!("Starting reservation test {action}");
+        let start = Instant::now();
         eventually("recorder ready for next input", || {
             js(
                 &panel,
@@ -229,16 +230,28 @@ fn record_launcher(app: &AppHandle) {
                     !mini.is_visible().unwrap() && js(&panel, "document.activeElement.id==='apply' && document.getElementById('shortcut').value==='Alt+Space'")
                 });
             }
-            "cancel" => assert!(hosted_keys(&panel, &[0x1b])),
+            "cancel" => {
+                assert!(hosted_keys(&panel, &[0x1b]));
+                eventually("Escape canceled recording", || {
+                    js(
+                        &panel,
+                        "document.getElementById('record').getAttribute('aria-pressed')==='false'",
+                    )
+                });
+            }
             "timeout" => {
-                let start = Instant::now();
                 eventually("recording timed out", || {
                     js(
                         &panel,
                         "document.getElementById('record').getAttribute('aria-pressed')==='false'",
                     )
                 });
-                assert!(start.elapsed() >= Duration::from_secs(13));
+                let elapsed = start.elapsed();
+                println!(
+                    "::notice::Recorder timeout observed at {} ms",
+                    elapsed.as_millis()
+                );
+                assert!(elapsed >= Duration::from_millis(14900));
             }
             "close" => panel.close().unwrap(),
             _ => unreachable!(),

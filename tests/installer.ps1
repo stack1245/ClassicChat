@@ -98,12 +98,13 @@ try {
                 $launcher.Text = 'ClassicChat launch test'
                 $launcher.Show()
                 $launcher.Activate()
-                for ($n=0;$n -lt 40;$n++) {
+                for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
                     if ([Windows.Forms.Form]::ActiveForm -eq $launcher) { break }
+                    if ($n % 10 -eq 9) { $launcher.Activate() }
                     Start-Sleep -Milliseconds 100
                 }
-                if ($n -eq 40) { throw 'Test launcher did not receive foreground focus' }
+                if ($n -eq 100) { throw 'Test launcher did not receive foreground focus' }
                 $app = Start-Process $exe -WindowStyle Normal -PassThru
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
