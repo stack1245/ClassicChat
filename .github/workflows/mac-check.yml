@@ -130,22 +130,35 @@ jobs:
                   return noErr
               }, 2, &kinds, nil, nil) == noErr else { exit(1) }
               var ref: EventHotKeyRef?
-              guard RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey),
-                  EventHotKeyID(signature: 0x43435141, id: 1), target, 0, &ref) == noErr else { exit(1) }
+              let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey),
+                  EventHotKeyID(signature: 0x43435141, id: 1), target, 0, &ref)
+              guard status == noErr else {
+                  print("::error::Carbon Option+Space registration failed: \(status)")
+                  exit(1)
+              }
+              let sender = DispatchQueue(label: "ClassicChat.Control", qos: .userInitiated)
               for duration: UInt32 in [100,25,0] {
                   var traces = [String]()
                   for _ in 0..<10 {
                       sequence = ""
-                      DispatchQueue.global().async { press(duration) }
-                      let deadline = Date(timeIntervalSinceNow: 0.4)
-                      while let event = NSApp.nextEvent(matching: .any, until: deadline, inMode: .default, dequeue: true) {
-                          NSApp.sendEvent(event)
-                          if Date() >= deadline { break }
+                      sender.async { press(duration) }
+                      let start = Date()
+                      for limit in [0.4, 2.0] {
+                          let deadline = start.addingTimeInterval(limit)
+                          while let event = NSApp.nextEvent(matching: .any, until: deadline, inMode: .default, dequeue: true) {
+                              NSApp.sendEvent(event)
+                              if Date() >= deadline { break }
+                          }
+                          if sequence == "DU" { break }
+                          print("::notice::Carbon hold=\(duration) sample=\(traces.count+1) after \(limit)s: [\(sequence)]")
                       }
                       traces.append(sequence.isEmpty ? "-" : sequence)
                   }
                   print("Carbon control hold=\(duration) traces=\(traces)")
-                  guard traces.allSatisfy({ $0 == "DU" }) else { exit(1) }
+                  guard traces.allSatisfy({ $0 == "DU" }) else {
+                      print("::error::Carbon hold=\(duration) traces=\(traces)")
+                      exit(1)
+                  }
               }
               exit(0)
           }
