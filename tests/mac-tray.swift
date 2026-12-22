@@ -32,6 +32,57 @@ func chatControl() -> AXUIElement? {
           url.scheme == "https", url.host == "chatgpt.com" else { return nil }
     return find(web, role: "AXButton")
 }
+if action == "login-Google" || action == "login-Apple" {
+    let provider = String(action.dropFirst(6))
+    let hosts = provider == "Google" ? ["accounts.google.com"] : ["appleid.apple.com", "account.apple.com"]
+    let mini = CommandLine.arguments[3] == "mini"
+    guard let focus = attribute(root, "AXFocusedWindow"),
+          let bounds = attribute(focus as! AXUIElement, "AXSize") else { fatalError("Missing window") }
+    var size = CGSize.zero
+    guard AXValueGetValue(bounds as! AXValue, .cgSize, &size),
+          size.width == (mini ? 440 : 912) else { fatalError("Unexpected window \(size)") }
+    func match(_ item: AXUIElement, _ labels: [String], _ depth: Int = 0) -> AXUIElement? {
+        let role = attribute(item, "AXRole") as? String
+        if labels.isEmpty && role == "AXTextField" {
+            guard attribute(item, "AXEnabled") as? Bool == true,
+                  attribute(item, "AXSubrole") as? String != "AXSecureTextField",
+                  let rect = attribute(item, "AXSize") else { return nil }
+            var field = CGSize.zero
+            if AXValueGetValue(rect as! AXValue, .cgSize, &field), field.width > 0, field.height > 0 { return item }
+        }
+        if role == "AXButton" || role == "AXLink" {
+            for key in ["AXTitle","AXDescription"] {
+                if let name = attribute(item, key) as? String,
+                   labels.contains(name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")) { return item }
+            }
+        }
+        if depth < 28 {
+            for child in children(item) {
+                if let found = match(child, labels, depth+1) { return found }
+            }
+        }
+        return nil
+    }
+    func waitFor(_ stage: String, _ domains: [String], _ labels: [String]) -> AXUIElement {
+        for _ in 0..<50 {
+            if let web = focusedWeb(), let url = attribute(web, "AXURL") as? URL,
+               url.scheme == "https", domains.contains(url.host ?? ""), let element = match(web, labels) {
+                return element
+            }
+            usleep(300_000)
+        }
+        fatalError("Missing \(stage)")
+    }
+    for labels in [["Log in","Log In"],[provider,"Continue with "+provider,"Sign in with "+provider]] {
+        let button = waitFor(labels[0], ["chatgpt.com"], labels)
+        guard AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else { exit(1) }
+        print("Pressed \(labels[0])")
+        usleep(800_000)
+    }
+    _ = waitFor("provider field", hosts, [])
+    print("PASS installed \(CommandLine.arguments[3]) \(provider) account input")
+    exit(0)
+}
 if action == "cancelPermission" {
     func labeled(_ element: AXUIElement, _ label: String, depth: Int = 0) -> AXUIElement? {
         if attribute(element, "AXTitle") as? String == label || attribute(element, "AXValue") as? String == label { return element }
