@@ -247,15 +247,61 @@ fn log_out(app: &AppHandle) -> tauri::Result<()> {
     let Some(main) = app.get_webview_window("main") else {
         return Ok(());
     };
-    // Use the service's sign-out flow. Never inspect cookies or erase the profile.
     show(&main)?;
-    main.navigate("https://chatgpt.com/auth/logout".parse().unwrap())?;
     for (label, window) in app.webview_windows() {
         if label == "mini" || label.starts_with("auth-") || label.starts_with("selection-") {
-            window.close()?;
+            if let Err(error) = window.close() {
+                eprintln!("Close during logout: {error}");
+            }
         }
     }
-    Ok(())
+    // Only explicit tray logout clears the app's shared web profile. Keep
+    // native settings and window state, including when the service is offline.
+    #[cfg(windows)]
+    {
+        use webview2_com::{
+            ClearBrowsingDataCompletedHandler,
+            Microsoft::Web::WebView2::Win32::{ICoreWebView2Profile2, ICoreWebView2_13},
+        };
+        use windows::core::Interface;
+        let window = main.clone();
+        let finish = move |result: windows::core::Result<()>| {
+            if let Err(error) = result {
+                eprintln!("Clear local web data: {error}");
+            }
+            if let Err(error) = main.navigate("https://chatgpt.com/auth/logout".parse().unwrap()) {
+                eprintln!("Logout navigation: {error}");
+            }
+        };
+
+        window.with_webview(move |platform| {
+            let fallback = finish.clone();
+            let done = ClearBrowsingDataCompletedHandler::create(Box::new(move |result| {
+                finish(result);
+                Ok(())
+            }));
+            let started = unsafe {
+                platform.controller().CoreWebView2().and_then(|view| {
+                    view.cast::<ICoreWebView2_13>()?
+                        .Profile()?
+                        .cast::<ICoreWebView2Profile2>()?
+                        .ClearBrowsingDataAll(&done)
+                })
+            };
+            if let Err(error) = started {
+                fallback(Err(error));
+            }
+        })
+    }
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn classicchat_logout(view: *mut std::ffi::c_void);
+        }
+        main.with_webview(|platform| unsafe { classicchat_logout(platform.inner()) })
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    main.navigate("https://chatgpt.com/auth/logout".parse().unwrap())
 }
 fn quit(app: &AppHandle) {
     let _ = app.save_window_state(flags());

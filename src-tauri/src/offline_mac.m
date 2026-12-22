@@ -1,6 +1,18 @@
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 
+void classicchat_logout(void *ptr) {
+    WKWebView *view = (__bridge WKWebView *)ptr;
+    WKWebsiteDataStore *store = view.configuration.websiteDataStore;
+    [view stopLoading];
+    [store removeDataOfTypes:WKWebsiteDataStore.allWebsiteDataTypes
+               modifiedSince:NSDate.distantPast
+           completionHandler:^{
+        NSURL *url = [NSURL URLWithString:@"https://chatgpt.com/auth/logout"];
+        [view loadRequest:[NSURLRequest requestWithURL:url]];
+    }];
+}
+
 // WKWebView holds a weak delegate. Wry owns the original policy delegate and
 // the view retains this adapter, which never retains the view.
 @interface ClassicChatRecovery : NSObject <WKNavigationDelegate>

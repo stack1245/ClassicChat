@@ -231,6 +231,21 @@ fn check_storage(app: &AppHandle, write: bool) {
     );
     assert!(auth_denied, "Missing auth origin popup denial");
     assert!(return_denied, "Missing return origin popup denial");
+    let fresh = chat(app, "mini").unwrap();
+    let probe = include_str!("../../tests/storage-cleared.js").replace(
+        "__ID__",
+        &std::env::var("GITHUB_RUN_ID")
+            .unwrap()
+            .parse::<u64>()
+            .unwrap()
+            .to_string(),
+    );
+    wait_attempts(
+        "logout clears shared localStorage and IndexedDB markers",
+        450,
+        || js(&fresh, &probe),
+    );
+    println!("::notice::Mac logout cleared both shared storage markers");
 }
 
 fn check_settings(app: &AppHandle, restart: bool) {

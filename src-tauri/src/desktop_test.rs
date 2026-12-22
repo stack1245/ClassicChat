@@ -793,6 +793,14 @@ fn popup_and_logout(app: &AppHandle) {
                 })
         },
     );
+    let fresh = chat(app, "mini").unwrap();
+    let probe = include_str!("../../tests/storage-cleared.js")
+        .replace("__ID__", &std::env::var("CLASSICCHAT_TEST_ID").unwrap());
+    eventually(
+        "reopened companion has no previous localStorage or IndexedDB marker",
+        || js(&fresh, &probe),
+    );
+    println!("::notice::Windows logout cleared both shared storage markers");
 }
 
 fn exercise(app: &AppHandle) {
