@@ -347,6 +347,17 @@ fn context_commands(w: &Window, page: &str) {
                 use std::os::windows::process::CommandExt;
                 assert!(hosted_keys(w, &[0x5d]));
                 assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), commands);
+                // A modal picker can prevent Tauri teardown after a failed probe.
+                let (finished, wait) = mpsc::channel::<()>();
+                thread::spawn(move || {
+                    if matches!(
+                        wait.recv_timeout(Duration::from_secs(65)),
+                        Err(mpsc::RecvTimeoutError::Timeout)
+                    ) {
+                        println!("::error::Image save probe did not return within 65 seconds");
+                        std::process::exit(1);
+                    }
+                });
                 let result = std::process::Command::new("pwsh.exe")
                     .creation_flags(0x08000000)
                     .args(["-NoProfile", "-NonInteractive", "-File"])
@@ -363,8 +374,9 @@ fn context_commands(w: &Window, page: &str) {
                     for line in String::from_utf8_lossy(&result.stderr).lines().take(8) {
                         println!("::error::Save dialog {line}");
                     }
-                    panic!("image save failed");
+                    std::process::exit(1);
                 }
+                drop(finished);
             }
             "editor" => assert_eq!(
                 commands,

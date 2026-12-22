@@ -55,7 +55,8 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
 }
 if (!$submitted) {
     $png = @(Get-ChildItem -LiteralPath "$HOME/Downloads" -Filter '*.png' -ErrorAction Ignore)
-    throw "Save dialog unavailable, visible=$([ImageDialogs]::Visible) owned=$($owned.Count) fileFields=$($file.Count) saveButtons=$($save.Count) downloadedPNG=$($png.Count)"
+    Write-Host "::error::Save dialog unavailable, visible=$([ImageDialogs]::Visible) owned=$($owned.Count) fileFields=$($file.Count) saveButtons=$($save.Count) downloadedPNG=$($png.Count)"
+    exit 1
 }
 for ($attempt=0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
