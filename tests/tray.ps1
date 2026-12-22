@@ -87,6 +87,11 @@ public static class ClassicTrayTest {
     public static void ReportFocus(IntPtr window) {
         GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
         bool available=GetGUIThreadInfo(0,ref info);
+        GetWindowThreadProcessId(GetForegroundWindow(),out var foregroundPid);
+        try {
+            using var process = System.Diagnostics.Process.GetProcessById((int)foregroundPid);
+            Console.WriteLine($"::notice::Focus probe foreground={process.ProcessName}");
+        } catch (ArgumentException) { Console.WriteLine("::notice::Foreground process gone"); }
         Console.WriteLine("::notice::Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
             available,IsWindowVisible(window),info.active==window,IsChild(window,info.focus),IsIconic(window));
     }
@@ -542,8 +547,22 @@ function Test-ClassicKeys {
     Wait-ClassicCondition 'Alt+Space restores same focused companion' {
         [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
     }
-    Start-Sleep -Milliseconds 400
-    if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
+    # Never send the next shortcut on a transient focus sample. A second
+    # toggle on key release is still a failure, even if the window reopens.
+    try {
+        Wait-ClassicCondition 'recalled companion retains browser focus' {
+            $focused = [ClassicTrayTest]::FocusedBrowser($mini)
+            foreach ($sample in 1..5) {
+                if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
+                if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
+                if ($focused -eq [IntPtr]::Zero -or [ClassicTrayTest]::FocusedBrowser($mini) -ne $focused) { return $false }
+            }
+            return $true
+        }
+    } catch {
+        [ClassicTrayTest]::ReportFocus($mini)
+        throw
+    }
     Test-ClassicCompanionFrame $mini
     Write-Output 'PASS companion has no native menu bar'
     # An editor owned by the isolated test host, outside the app and its WebViews.
