@@ -28,6 +28,37 @@ function Invoke-JumpClick($Element,[switch]$Right) {
     if ($Right) { return $rect }
 }
 $tasks = 'Open companion window','Reload','Quit ClassicChat'
+function Find-JumpOffset($Image,$Profiles,[int]$Shift) {
+    # The shell may move the entire popup horizontally while centering taskbar
+    # buttons. Require a single translation shared by all three text profiles.
+    $offsets = @(0)
+    foreach ($d in 1..48) { $offsets += $d,-$d }
+    for ($row=0;$row -lt 3;$row++) {
+        $y = 176+32*$row-$Shift
+        $columns = [int[]]::new(480)
+        foreach ($u in 87..358) {
+            foreach ($v in ($y-9)..($y+9)) {
+                if ($Image.GetPixel($u,$v).G -gt 135) { $columns[$u]++ }
+            }
+        }
+        $passing = @()
+        foreach ($dx in $offsets) {
+            $profile = if ($row -eq 0 -and $Image.GetPixel((332+$dx),$y).G -gt 50) { 3 } else { $row }
+            $reference = [Convert]::FromBase64String($Profiles[$profile])
+            $limit = 0.10 * ($reference | Measure-Object -Sum).Sum
+            $difference = 0
+            foreach ($u in 135..310) {
+                $difference += [Math]::Abs($columns[$u+$dx] - $reference[$u-135])
+                if ($difference -gt $limit) { break }
+            }
+            if ($limit -gt 0 -and $difference -le $limit) { $passing += $dx }
+        }
+        if (!$passing.Count) { throw "No aligned jump list text at row $row" }
+        $offsets = $passing
+    }
+    if ($offsets.Count -ne 1) { throw 'Ambiguous jump list location' }
+    return $offsets[0]
+}
 function Invoke-JumpTask([int]$Index) {
     $bar = [AutomationElement]::FromHandle([ClassicTrayTest]::Taskbar())
     $children = $bar.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition)
@@ -62,31 +93,16 @@ function Invoke-JumpTask([int]$Index) {
             # XAML jump lists may not expose UIA nodes. Match all three text
             # masks from the 100% hosted desktop before clicking any row.
             $expected = @('FUPIf8t7MG+Z6fs7f2mKhO2xE46iWTIwstmaOFtyJlE=','EL2DKZW4T3aPpI5r/i8tGZ4g99F8Lwfsnbjo2ayWHzs=','Esni1ssDvBpFQ05Jeq7vqJiW5TTrC3gF/nnMLkIPwqY=')
-            $match = $true
+            $match = $true; $dx = 0
             $shift = if ($env:PIN_SHELL -eq 'true') { 32 } else { 0 }
-            if ($dark) { $profiles = Get-Content "$PSScriptRoot/jumplist-dark-columns.txt" }
-            for ($row=0;$row -lt 3;$row++) {
+            if ($dark) {
+                $profiles = Get-Content "$PSScriptRoot/jumplist-dark-columns.txt"
+                $dx = Find-JumpOffset $image $profiles $shift
+                Write-Host "::notice::Jump task $Index aligned all three rows at horizontal offset $dx"
+                $x += $dx
+            }
+            for ($row=0;!$dark -and $row -lt 3;$row++) {
                 $y = 176+32*$row-$shift
-                if ($dark) {
-                    # Compare the vertical ink count in each column. The selected
-                    # background changes antialiasing along a few glyph edges.
-                    # Fourth profile is the first row highlighted after opening mini.
-                    $profile = if ($row -eq 0 -and $image.GetPixel(332,$y).G -gt 50) { 3 } else { $row }
-                    $reference = [Convert]::FromBase64String($profiles[$profile])
-                    $difference = 0
-                    $ink = 0
-                    foreach ($u in 135..310) {
-                        $count = 0
-                        foreach ($v in ($y-9)..($y+9)) {
-                            if ($image.GetPixel($u,$v).G -gt 135) { $count++ }
-                        }
-                        $difference += [Math]::Abs($count - $reference[$u-135])
-                        $ink += $reference[$u-135]
-                    }
-                    Write-Host "Dark row $row deviation $difference/$ink"
-                    if (!$ink -or $difference -gt 0.10*$ink) { $match = $false }
-                    continue
-                }
                 $mask = [Text.StringBuilder]::new()
                 foreach ($v in ($y-9)..($y+9)) {
                     foreach ($u in 135..310) {
@@ -105,7 +121,7 @@ function Invoke-JumpTask([int]$Index) {
                     $ink = 0
                     foreach ($u in 233..261) {
                         foreach ($v in (301-$shift)..(317-$shift)) {
-                            $green = $image.GetPixel($u,$v).G
+                            $green = $image.GetPixel(($u+$dx),$v).G
                             if (($dark -and $green -gt 135) -or (!$dark -and $green -lt 155)) { $ink++ }
                         }
                     }
