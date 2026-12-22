@@ -59,6 +59,11 @@ pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
         .cursor_position()
         .ok()
         .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    apply_layout(w, initial, target)
+}
+
+fn apply_layout(w: &Window, initial: bool, target: Option<tauri::Monitor>) -> tauri::Result<()> {
+    let app = w.app_handle();
     let current = w.current_monitor()?;
     let Some(m) = target
         .or_else(|| current.clone())
@@ -107,6 +112,76 @@ pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(windows)]
+pub(super) mod display {
+    use super::*;
+    use windows::Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        UI::{
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::{
+                KillTimer, SetTimer, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_NCDESTROY,
+                WM_SETTINGCHANGE, WM_TIMER,
+            },
+        },
+    };
+    const TIMER: usize = 0x43434d49;
+    thread_local! {
+        static OWNER: std::cell::RefCell<Option<crate::AppHandle>> = const { std::cell::RefCell::new(None) };
+    }
+
+    pub fn watch(w: &Window) -> tauri::Result<()> {
+        let handle = w.hwnd()?.0 as usize;
+        let app = w.app_handle().clone();
+        w.run_on_main_thread(move || {
+            let hwnd = HWND(handle as _);
+            if unsafe { SetWindowSubclass(hwnd, Some(event), TIMER, 0) }.as_bool() {
+                OWNER.set(Some(app));
+            } else {
+                eprintln!("Unable to monitor companion display changes");
+            }
+        })
+    }
+
+    unsafe extern "system" fn event(
+        hwnd: HWND,
+        msg: u32,
+        wp: WPARAM,
+        lp: LPARAM,
+        key: usize,
+        _: usize,
+    ) -> LRESULT {
+        match msg {
+            WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {
+                // Reset the same timer for every notification in a display transition.
+                unsafe { SetTimer(Some(hwnd), TIMER, 100, None) };
+            }
+            WM_TIMER if wp.0 == TIMER => {
+                let _ = unsafe { KillTimer(Some(hwnd), TIMER) };
+                let app = OWNER.with_borrow(Clone::clone);
+                if let Some(w) = app.and_then(|a| a.get_webview_window("mini")) {
+                    if w.hwnd().is_ok_and(|h| h.0 == hwnd.0)
+                        && matches!(w.is_minimized(), Ok(false))
+                    {
+                        // Keep the current monitor even when the pointer is elsewhere.
+                        if let Err(e) = apply_layout(&w, false, None).and_then(|_| recover(&w)) {
+                            eprintln!("Companion display update: {e}");
+                        }
+                    }
+                }
+                return LRESULT(0);
+            }
+            WM_NCDESTROY => {
+                let _ = unsafe { KillTimer(Some(hwnd), TIMER) };
+                let _ = unsafe { RemoveWindowSubclass(hwnd, Some(event), key) };
+                OWNER.set(None);
+            }
+            _ => {}
+        }
+        unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
+    }
 }
 
 #[test]

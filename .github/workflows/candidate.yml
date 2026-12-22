@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
+    paths: [src-tauri/src/placement.rs, src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
 permissions:
   contents: read
 jobs:
@@ -26,6 +26,7 @@ jobs:
       - run: ./tests/arm-desktop.ps1
       - name: Exercise installed ARM64 tray and clipboard
         env:
+          CHECK_DISPLAY_CHANGE: 'true'
           PACKAGE_SHA: ${{ needs.arm.outputs.sha256 }}
         run: |
           $file = 'dist/ClassicChat-1.0.0-arm64.exe'

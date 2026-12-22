@@ -582,6 +582,19 @@ Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::
 [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
 Test-ClassicRecall $mini 'mini'
+if ($env:CHECK_DISPLAY_CHANGE -eq 'true') {
+    & "$PSScriptRoot/display-scale.ps1" -ResolutionOnly
+    if (![ClassicTrayTest]::MoveWindow($mini,60,60,800,500,$true)) { throw 'Resize failed' }
+    Wait-ClassicCondition 'expanded companion at Full HD' {
+        [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle.Width -eq 800
+    }
+    [TestDisplay]::SelectResolution(1024,768)
+    Wait-ClassicCondition 'visible companion fits new work area without recall' {
+        (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($mini) -and
+            [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle.Width -eq 500
+    }
+    Write-Host '::notice::Display change 1920x1080 to 1024x768 resized visible companion from 800 to 500'
+}
 if ($env:CHECK_CONTRAST -eq 'true') {
     if ([ClassicTrayTest]::HighContrast()) { throw 'Expected default desktop' }
     try {

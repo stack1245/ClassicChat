@@ -183,6 +183,10 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     }
     let w = b.build()?;
     #[cfg(windows)]
+    if label == "mini" {
+        placement::display::watch(&w)?;
+    }
+    #[cfg(windows)]
     capture::track(&w)?;
     #[cfg(any(windows, target_os = "macos"))]
     offline::install(&w)?;
