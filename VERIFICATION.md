@@ -2,6 +2,10 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## df10ab4 Windows 화면 캡처 첨부
+
+미리보기 중 대상 입력란이 숨겨지거나 비활성·읽기 전용으로 바뀌면 붙여넣기를 중단한다. 한 번 거절한 미리보기는 입력란이 다시 활성화돼도 재사용할 수 없다. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50967772088)에서 로컬 WebView2 편집기에 hidden, inert, aria-hidden, aria-disabled, aria-readonly를 차례로 적용해 거절과 재시도 방지를 확인했다. 새 미리보기에서 합성 PNG를 전달한 후 초안과 선택 문자열이 유지됐다. 로컬 Rust 18개, JavaScript 10개, Clippy와 attach.js 구문 검사도 통과했다. 실제 계정의 이미지 업로드는 확인하지 않았다. 아래 4f53da2 설치 파일은 이 수정 이전 버전이다.
+
 ## 4f53da2 통합 후보 업그레이드
 
 [실행 50967210390](https://github.com/Stack1245/ClassicChat/actions/runs/50967210390)의 네 환경에서 빌드 50965789281의 출처, ZIP 해시와 SHA256SUMS.txt의 세 항목을 확인하고 설치 검사를 통과했다.
