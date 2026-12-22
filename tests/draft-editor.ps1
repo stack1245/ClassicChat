@@ -4,6 +4,27 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class DraftMouse {
+  [StructLayout(LayoutKind.Explicit, Size=40)]
+  struct Input64 {
+      [FieldOffset(0)] public uint type;
+      [FieldOffset(8)] public ushort key;
+      [FieldOffset(12)] public uint flags;
+  }
+  [DllImport("user32.dll")] static extern uint SendInput(uint count,Input64[] inputs,int size);
+  [DllImport("user32.dll")] static extern System.IntPtr GetForegroundWindow();
+  public static void DraftShortcut(int owner,System.IntPtr window,ushort key) {
+      if (System.IntPtr.Size != 8 || (key != 0x41 && key != 0x43 && key != 0x56))
+          throw new System.InvalidOperationException("Unsupported draft shortcut");
+      if (window == System.IntPtr.Zero || window != GetForegroundWindow() ||
+          GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
+          throw new System.InvalidOperationException("Draft window is not in the foreground");
+      var inputs = new Input64[] {
+          new Input64 { type=1, key=0x11 }, new Input64 { type=1, key=key },
+          new Input64 { type=1, key=key, flags=2 }, new Input64 { type=1, key=0x11, flags=2 }
+      };
+      if (SendInput(4,inputs,Marshal.SizeOf<Input64>()) != 4)
+          throw new System.InvalidOperationException("Incomplete draft shortcut");
+  }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string cls,string title);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hwnd,out uint pid);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr hwnd);
@@ -55,11 +76,13 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     [DraftMouse]::mouse_event(4,0,0,0,0)
     Start-Sleep -Milliseconds 500
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
+    $handle = [IntPtr]$window.Current.NativeWindowHandle
     if ($WriteDraft) {
         Set-Clipboard -Value $expected
-        [System.Windows.Forms.SendKeys]::SendWait('^a')
+        [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
         Start-Sleep -Milliseconds 400
-        [System.Windows.Forms.SendKeys]::SendWait('^v')
+        if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before paste in $title" }
+        [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x56)
         Start-Sleep -Seconds 2
     }
     if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
@@ -72,7 +95,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     }
     Set-Clipboard -Value 'reset'
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before copy in $title" }
-    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
     if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
         for ($n=0;$n -lt 20;$n++) {
             Start-Sleep -Milliseconds 150
@@ -82,7 +105,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         if ($n -eq 20) { throw "Draft selection not confirmed in $title" }
     } else { Start-Sleep -Milliseconds 400 }
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost selection focus in $title" }
-    [System.Windows.Forms.SendKeys]::SendWait('^c')
+    [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x43)
     for ($n=0;$n -lt 30;$n++) {
         Start-Sleep -Milliseconds 200
         $actual = Get-Clipboard -Raw
