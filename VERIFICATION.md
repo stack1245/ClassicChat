@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 2ab1024 Windows Alt+Space 임시 예약
+
+[네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51081362353)에서 x64와 ARM64 모두 기본 Alt+Space 기록 후 두 번째 입력이 미니 창을 다시 열었다. 호출 키를 Ctrl+Shift+F9로 변경하고 기록 중 별도 스레드에서 Alt+Space 등록이 거부되는지 확인했다. 입력 완료, Escape 취소, 15초 만료, 설정 창 종료 뒤에는 모두 등록할 수 있었고 기존 호출 키도 유지됐다. [이전 x64 시험](https://github.com/Stack1245/ClassicChat/actions/runs/51075149199)에서 일반 호출이 웹뷰 응답을 기다리다 누락돼, 활성 창에 귀속된 기록 상태를 한 번만 소비하도록 수정했다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51081362665)에서 업로드한 파일 ID로 통합 ZIP을 다운로드해 원본과 대조했다. ZIP SHA-256은 `d3670efe74dc54813eee5f21aaea0569ffa226310b30fd6aee0b91bdad24e99f`다. 같은 ZIP 및 설치 파일 3종의 체크섬을 확인한 [메뉴 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51083675843), [업그레이드 및 재설치 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51083676099), [로그인 진입 및 취소 8건](https://github.com/Stack1245/ClassicChat/actions/runs/51085417864)이 통과했다. [최초 로그인 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51083675863) 중 ARM64에서 이미 포커스를 받은 편집기의 클릭 지점 확인이 실패해 중복 클릭을 생략했다. 실제 계정 정보는 입력하지 않았다.
+
 ## 95ab876 Windows 단축키 기록과 실제 활성 창 판정
 
 [첫 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51049222422)는 설정 창 포커스 대기 중 실패했다. [진단 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51051192513)에서 x64·ARM64 모두 설정 창이 Windows 활성 창이고 문서에 포커스가 있어도 창 라이브러리의 is_focused 값은 false였다. Windows 단축키 처리에서 활성 창 핸들을 확인하도록 변경했다.
