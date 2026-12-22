@@ -131,6 +131,10 @@ public static class ClassicTrayTest {
         if(SendInput(4,events,Marshal.SizeOf<Input>())!=4) throw new Exception("Launcher input");
     }
     public static IntPtr Main;
+    public static bool CloseChatMain(uint pid) {
+        return Main != IntPtr.Zero && GetWindowThreadProcessId(Main,out var owner) != 0 &&
+               owner == pid && IsWindowVisible(Main) && PostMessage(Main,0x10,IntPtr.Zero,IntPtr.Zero);
+    }
     [StructLayout(LayoutKind.Sequential)] struct NotifyID { public int size;public IntPtr hwnd; public uint id; public Guid guid; }
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
     [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref NotifyID icon,out Rect rect);
@@ -541,7 +545,7 @@ if (![ClassicTrayTest]::HasTray()) {
 Start-Sleep 3
 $tray = Find-ClassicWindow 'tray_icon_app'
 [ClassicTrayTest]::Probe($tray)
-if (!$process.CloseMainWindow()) { throw 'Initial close failed' }
+if (![ClassicTrayTest]::CloseChatMain($AppProcessId)) { throw 'Initial close failed' }
 Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
 Invoke-ClassicMenu 2
 Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }

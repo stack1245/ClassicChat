@@ -58,12 +58,26 @@ fn storage(window: &Window, write: bool) {
     let script = include_str!("../../tests/storage-probe.js")
         .replace("__ID__", &id.to_string())
         .replace("__WRITE__", if write { "true" } else { "false" });
-    wait_attempts(&format!("{} ChatGPT origin", window.label()), 300, || {
-        js(
-            window,
-            "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
-        )
-    });
+    let deadline = std::time::Instant::now() + Duration::from_secs(45);
+    while !js(
+        window,
+        "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
+    ) {
+        if std::time::Instant::now() >= deadline {
+            let state = match window.url() {
+                Ok(url) if offline::local(&url) => "offline",
+                Ok(url) if url.origin().ascii_serialization() == "https://chatgpt.com" => "loading",
+                Ok(_) => "other origin",
+                Err(_) => "unavailable",
+            };
+            println!(
+                "::error::Storage page unavailable window={} write={write} state={state}",
+                window.label()
+            );
+            panic!("Storage origin unavailable");
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
     wait(
         &format!(
             "{} localStorage and IndexedDB write={write}",

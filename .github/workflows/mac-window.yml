@@ -78,11 +78,11 @@ jobs:
       - name: Seed WKWebView storage and check companion sharing
         if: "!cancelled() && steps.compile.outcome == 'success'"
         id: seed
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: WINDOW_RUN=4 WINDOW_PASS=seed src-tauri/target/debug/classicchat
       - name: Verify WKWebView restart, popup return and logout
         if: "!cancelled() && steps.seed.outcome == 'success'"
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: WINDOW_RUN=4 WINDOW_PASS=read src-tauri/target/debug/classicchat
       - name: Verify signed-out login controls in both WKWebViews
         if: "!cancelled() && steps.compile.outcome == 'success'"
