@@ -79,6 +79,7 @@ jobs:
             "    $line" >> $env:GITHUB_STEP_SUMMARY
           }
       - name: Upload verified installers and checksums
+        id: archive
         uses: actions/upload-artifact@v4
         with:
           name: ClassicChat-candidate-${{ github.sha }}
@@ -87,7 +88,8 @@ jobs:
       - name: Verify downloaded candidate
         uses: actions/download-artifact@v4
         with:
-          name: ClassicChat-candidate-${{ github.sha }}
+          artifact-ids: ${{ steps.archive.outputs.artifact-id }}
+          merge-multiple: true
           path: verify
       - name: Check archived files
         shell: pwsh

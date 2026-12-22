@@ -15,6 +15,8 @@ use windows::Win32::{
 };
 
 const ID: usize = 0x4343;
+#[cfg(test)]
+pub(super) static RESERVED: super::AtomicBool = super::AtomicBool::new(false);
 thread_local! {
     static PANEL: RefCell<Option<(usize, Window)>> = const { RefCell::new(None) };
 }
@@ -27,6 +29,8 @@ fn release(hwnd: HWND) -> Option<Window> {
         let _ = UnregisterHotKey(Some(hwnd), ID as i32);
         let _ = RemoveWindowSubclass(hwnd, Some(event), ID);
     }
+    #[cfg(test)]
+    RESERVED.store(false, super::Ordering::SeqCst);
     Some(panel)
 }
 
@@ -85,6 +89,9 @@ pub fn set(panel: Window, active: bool) -> tauri::Result<()> {
                 || SetTimer(Some(hwnd), ID, 15_000, None) == 0
             {
                 release(hwnd);
+            } else {
+                #[cfg(test)]
+                RESERVED.store(true, super::Ordering::SeqCst);
             }
         }
     })

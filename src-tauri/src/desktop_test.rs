@@ -181,7 +181,10 @@ fn record_launcher(app: &AppHandle) {
     assert!(available());
     for action in ["capture", "cancel", "timeout", "close"] {
         assert!(js(&panel, "(()=>{document.getElementById('shortcut').value='Ctrl+F8';document.getElementById('record').click();return document.activeElement.id==='record'})()"));
-        eventually("Alt+Space temporarily reserved", || !available());
+        eventually("Alt+Space temporarily reserved", || {
+            recording::RESERVED.load(Ordering::SeqCst)
+        });
+        assert!(!available());
         match action {
             "capture" => {
                 assert!(hosted_keys(&panel, &[0x12, 0x20]));
@@ -203,7 +206,10 @@ fn record_launcher(app: &AppHandle) {
             "close" => panel.close().unwrap(),
             _ => unreachable!(),
         }
-        eventually("Alt+Space released", available);
+        eventually("Alt+Space released", || {
+            !recording::RESERVED.load(Ordering::SeqCst)
+        });
+        assert!(available());
         assert!(app.global_shortcut().is_registered("Ctrl+Shift+F9"));
         println!("::notice::Alt+Space released after {action} with custom launcher intact");
     }
