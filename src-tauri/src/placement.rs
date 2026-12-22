@@ -122,8 +122,8 @@ pub(super) mod display {
         UI::{
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
-                KillTimer, SetTimer, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_NCDESTROY,
-                WM_SETTINGCHANGE, WM_TIMER,
+                KillTimer, SetTimer, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_EXITSIZEMOVE,
+                WM_NCDESTROY, WM_SETTINGCHANGE, WM_TIMER,
             },
         },
     };
@@ -158,20 +158,34 @@ pub(super) mod display {
                 // Reset the same timer for every notification in a display transition.
                 unsafe { SetTimer(Some(hwnd), TIMER, 100, None) };
             }
-            WM_TIMER if wp.0 == TIMER => {
-                let _ = unsafe { KillTimer(Some(hwnd), TIMER) };
+            WM_EXITSIZEMOVE | WM_TIMER if msg == WM_EXITSIZEMOVE || wp.0 == TIMER => {
+                // A drag between displays at the same DPI emits no DPI change.
+                // Let the native window finish the move before querying its monitor.
+                let result = if msg == WM_EXITSIZEMOVE {
+                    unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
+                } else {
+                    let _ = unsafe { KillTimer(Some(hwnd), TIMER) };
+                    LRESULT(0)
+                };
                 let app = OWNER.with_borrow(Clone::clone);
                 if let Some(w) = app.and_then(|a| a.get_webview_window("mini")) {
                     if w.hwnd().is_ok_and(|h| h.0 == hwnd.0)
                         && matches!(w.is_minimized(), Ok(false))
                     {
                         // Keep the current monitor even when the pointer is elsewhere.
-                        if let Err(e) = apply_layout(&w, false, None).and_then(|_| recover(&w)) {
+                        let layout = apply_layout(&w, false, None);
+                        // Respect deliberate partial off-screen placement after dragging.
+                        let update = if msg == WM_TIMER {
+                            layout.and_then(|_| recover(&w))
+                        } else {
+                            layout
+                        };
+                        if let Err(e) = update {
                             eprintln!("Companion display update: {e}");
                         }
                     }
                 }
-                return LRESULT(0);
+                return result;
             }
             WM_NCDESTROY => {
                 let _ = unsafe { KillTimer(Some(hwnd), TIMER) };

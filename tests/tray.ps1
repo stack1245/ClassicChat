@@ -20,6 +20,12 @@ public interface IClassicAccessible {
 }
 public static class ClassicTrayTest {
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out UIntPtr result);
+    public static void FinishMove(IntPtr hwnd) {
+        UIntPtr result;
+        if (SendMessageTimeoutW(hwnd,0x232,IntPtr.Zero,IntPtr.Zero,2,5000,out result)==IntPtr.Zero)
+            throw new Exception("Companion did not finish WM_EXITSIZEMOVE");
+    }
     [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")]
     static extern bool GetWorkArea(uint action,uint size,out Rect rect,uint options);
     public static int[] WorkArea() {
@@ -588,6 +594,10 @@ if ($env:CHECK_DISPLAY_CHANGE -eq 'true') {
     Wait-ClassicCondition 'expanded companion at Full HD' {
         [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle.Width -eq 800
     }
+    [ClassicTrayTest]::FinishMove($mini)
+    $frame = [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle
+    if ($frame -ne [Windows.Rect]::new(60,60,800,500)) { throw "Move completion shifted companion to $frame" }
+    Write-Host '::notice::Companion kept 60,60 800x500 after WM_EXITSIZEMOVE'
     [TestDisplay]::SelectResolution(1024,768)
     Wait-ClassicCondition 'visible companion fits new work area without recall' {
         (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($mini) -and
