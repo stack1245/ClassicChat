@@ -374,18 +374,21 @@ fn check_login(app: &AppHandle) {
                     &window,
                     r#"(() => {
                     if (location.origin !== 'https://chatgpt.com' || document.readyState !== 'complete') return false;
-                    const buttons = [...document.querySelectorAll('button,a')].filter(b => b.getClientRects().length && !b.disabled);
+                    const buttons = [...document.querySelectorAll('button,a,[role=button]')].filter(b => b.getClientRects().length && !b.disabled && !b.closest('[inert],[aria-disabled=true]'));
                     const reject = buttons.find(b => /^(Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.innerText.trim()));
                     if (reject) { reject.click(); return false; }
                     const login = buttons.find(b => {
-                        if (b.innerText.trim() !== 'Log in') return false;
+                        if (!/^log in$/i.test((b.getAttribute('aria-label') || b.innerText).trim())) return false;
                         const r = b.getBoundingClientRect();
                         return r.width > 0 && r.height > 0 &&
                             b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
                     });
-                    if (!login) return false;
-                    if (window.__loginCandidate !== login) {
-                        window.__loginCandidate = login;
+                    if (!login) { window.__loginCandidate = null; return false; }
+                    // A rerender may replace a button at the same clickable position.
+                    const rect = login.getBoundingClientRect();
+                    const target = [rect.x,rect.y,rect.width,rect.height].map(Math.round).join(',');
+                    if (window.__loginCandidate !== target) {
+                        window.__loginCandidate = target;
                         window.__loginSince = performance.now();
                         return false;
                     }
@@ -409,7 +412,12 @@ fn check_login(app: &AppHandle) {
                 &window,
                 "location.origin==='https://chatgpt.com' && document.readyState==='complete'",
             );
-            println!("::error::Login entry unavailable window={label} provider={provider} ready={ready} challenge={challenge}");
+            let present = js(
+                &window,
+                r#"[...document.querySelectorAll('button,a,[role=button]')].some(b=>/^log in$/i.test((b.getAttribute('aria-label')||b.innerText).trim()))"#,
+            );
+            let clickable = js(&window, "!!window.__loginCandidate");
+            println!("::error::Login entry unavailable window={label} provider={provider} ready={ready} challenge={challenge} present={present} clickable={clickable}");
             panic!("Login entry unavailable");
         }
         for attempt in 0..100 {
