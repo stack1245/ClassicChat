@@ -226,6 +226,7 @@ fn context_commands(w: &Window) {
                     }
                     if (count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation"))
                         || (name == "undo" && enabled.as_bool())
+                        || name == "copyImage"
                     {
                         let mut id = 0;
                         item.CommandId(&mut id)?;
@@ -244,27 +245,46 @@ fn context_commands(w: &Window) {
     .unwrap();
     let token = installed.recv_timeout(Duration::from_secs(5)).unwrap();
     for (kind, html) in [
-        ("editor","<textarea>sample</textarea>"),
-        ("edited","<textarea>sample</textarea>"),
-        ("blank","<div tabindex=0>sample</div>"),
-        ("text","<p tabindex=0>sample</p>"),
-        ("link","<a href='https://example.org/'>example</a>"),
-        ("image","<img tabindex=0 width=90 height=90 src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='>"),
-        ("internal","<a href='https://chatgpt.com/'>home</a>"),
+        ("editor", "<textarea>sample</textarea>"),
+        ("edited", "<textarea>sample</textarea>"),
+        ("blank", "<div tabindex=0>sample</div>"),
+        ("text", "<p tabindex=0>sample</p>"),
+        ("link", "<a href='https://example.org/'>example</a>"),
+        ("image", "<img tabindex=0 width=90 height=90>"),
+        ("internal", "<a href='https://chatgpt.com/'>home</a>"),
     ] {
-        let setup = format!(r#"(()=>{{
+        let setup = format!(
+            r#"(()=>{{
             if(location.href!=='http://tauri.localhost/offline.html')return false;
             document.body.innerHTML="{html}";
             const el=document.body.firstChild;
+            if(el.tagName==='IMG'){{
+                const canvas=document.createElement('canvas');
+                canvas.width=4;canvas.height=3;
+                const ctx=canvas.getContext('2d');
+                ctx.fillStyle='#123456';ctx.fillRect(0,0,4,3);
+                el.src=canvas.toDataURL();
+            }}
             el.focus(); getSelection().removeAllRanges();
             if(el.tagName==='P')getSelection().selectAllChildren(el);
             if(el.tagName==='TEXTAREA')el.select();
             return document.activeElement===el;
-        }})()"#);
+        }})()"#
+        );
         assert!(js(w, &setup));
+        if kind == "image" {
+            eventually("original image decoded before context copy", || {
+                js(
+                    w,
+                    "document.images[0].naturalWidth===4 && document.images[0].naturalHeight===3",
+                )
+            });
+        }
         if kind == "edited" {
             assert!(hosted_keys(w, &[0x58]));
-            eventually("typed replacement before Undo", || js(w, "document.activeElement.value==='x'"));
+            eventually("typed replacement before Undo", || {
+                js(w, "document.activeElement.value==='x'")
+            });
         }
         thread::sleep(Duration::from_millis(150));
         assert!(hosted_keys(w, &[0x5d]));
@@ -274,17 +294,71 @@ fn context_commands(w: &Window) {
             "blank" | "internal" => assert!(commands.is_empty()),
             "link" => assert_eq!(commands, ["copyLinkLocation"]),
             "text" => assert_eq!(commands, ["copy"]),
-            "image" => assert_eq!(commands, ["copyImage", "saveImageAs"]),
-            "editor" => assert_eq!(commands, ["emoji", "separator", "disabled-undo", "separator", "cut", "copy", "paste", "selectAll"]),
+            "image" => {
+                assert_eq!(commands, ["copyImage", "saveImageAs"]);
+                eventually("copied original image pixels", || {
+                    use clipboard_win::{
+                        formats::{RawData, CF_DIB},
+                        get_clipboard,
+                    };
+                    let Ok(dib) = get_clipboard::<Vec<u8>, _>(RawData(CF_DIB)) else {
+                        return false;
+                    };
+                    if dib.len() < 40 {
+                        return false;
+                    }
+                    let field = |i| u32::from_le_bytes(dib[i..i + 4].try_into().unwrap());
+                    let stride = match dib[14] {
+                        24 => 3,
+                        32 => 4,
+                        _ => return false,
+                    };
+                    let offset = field(0) as usize
+                        + if field(0) == 40 && field(16) == 3 {
+                            12
+                        } else {
+                            0
+                        };
+                    field(4) == 4
+                        && (field(8) as i32).unsigned_abs() == 3
+                        && dib.get(offset..offset + 12 * stride).is_some_and(|pixels| {
+                            pixels
+                                .chunks_exact(stride)
+                                .all(|p| p[..3] == [0x56, 0x34, 0x12])
+                        })
+                });
+                println!(
+                    "::notice::Copy image preserved all 4x3 source pixels at 90x90 display size"
+                );
+            }
+            "editor" => assert_eq!(
+                commands,
+                [
+                    "emoji",
+                    "separator",
+                    "disabled-undo",
+                    "separator",
+                    "cut",
+                    "copy",
+                    "paste",
+                    "selectAll"
+                ]
+            ),
             "edited" => {
-                assert_eq!(commands.iter().filter(|s| s.as_str()=="undo").count(),1);
-                assert!(!commands.iter().any(|s| s=="disabled-undo"));
-                eventually("Undo restores original text", || js(w, "document.activeElement.value==='sample'"));
+                assert_eq!(commands.iter().filter(|s| s.as_str() == "undo").count(), 1);
+                assert!(!commands.iter().any(|s| s == "disabled-undo"));
+                eventually("Undo restores original text", || {
+                    js(w, "document.activeElement.value==='sample'")
+                });
             }
             _ => unreachable!(),
         }
         if matches!(kind, "text" | "link") {
-            let expected = if kind == "text" { "sample" } else { "https://example.org/" };
+            let expected = if kind == "text" {
+                "sample"
+            } else {
+                "https://example.org/"
+            };
             eventually("context command copied expected text", || {
                 clipboard_win::get_clipboard_string().is_ok_and(|value| value == expected)
             });
