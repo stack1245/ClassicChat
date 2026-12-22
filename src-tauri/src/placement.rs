@@ -113,11 +113,54 @@ pub(super) fn recall(w: &Window, target: DisplayTarget) -> tauri::Result<()> {
 
 pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
     let app = w.app_handle();
-    let target = app
-        .cursor_position()
-        .ok()
-        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    let target = app.cursor_position().ok().and_then(|p| {
+        app.monitor_from_point(p.x, p.y).ok().flatten().or_else(|| {
+            // A topology change can put the sampled cursor in a gap. Compare
+            // physical screen bounds, including taskbars, before using work areas.
+            app.available_monitors().ok()?.into_iter().min_by(|a, b| {
+                screen_distance(p, *a.position(), *a.size()).total_cmp(&screen_distance(
+                    p,
+                    *b.position(),
+                    *b.size(),
+                ))
+            })
+        })
+    });
     apply_layout(w, initial, target)
+}
+
+fn screen_distance(
+    point: PhysicalPosition<f64>,
+    origin: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+) -> f64 {
+    if size.width == 0 || size.height == 0 {
+        return f64::INFINITY;
+    }
+    let delta = |v: f64, start: i32, extent: u32| {
+        let first = f64::from(start);
+        v - v.clamp(first, first + f64::from(extent - 1))
+    };
+    delta(point.x, origin.x, size.width).hypot(delta(point.y, origin.y, size.height))
+}
+
+#[test]
+fn nearest_screen_in_desktop_gap_uses_edges_and_negative_origins() {
+    let left = |p| {
+        screen_distance(
+            p,
+            PhysicalPosition::new(-3840, -1080),
+            PhysicalSize::new(3840, 2160),
+        )
+    };
+    let right = |p| screen_distance(p, PhysicalPosition::new(0, 0), PhysicalSize::new(1280, 720));
+    let p = PhysicalPosition::new(9., -80.);
+    assert_eq!(left(p), 10.);
+    assert_eq!(right(p), 80.);
+    let p = PhysicalPosition::new(300., -10.);
+    assert!(right(p) < left(p));
+    assert_eq!(left(PhysicalPosition::new(-1., 1079.)), 0.);
+    assert_eq!(right(PhysicalPosition::new(1282., 723.)), 5.);
 }
 
 fn apply_layout(w: &Window, initial: bool, target: Option<tauri::Monitor>) -> tauri::Result<()> {
