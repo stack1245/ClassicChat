@@ -7,6 +7,23 @@ on:
 permissions:
   contents: read
 jobs:
+  selection:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.os == 'windows-11-arm'
+        run: |
+          rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+          rustup default stable-aarch64-pc-windows-msvc
+          ./tests/arm-desktop.ps1
+      - run: ./tests/native.ps1 -SelectionOnly
   native:
     runs-on: windows-latest
     timeout-minutes: 25

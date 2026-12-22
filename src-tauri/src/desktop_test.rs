@@ -71,6 +71,57 @@ fn js(window: &Window, script: &str) -> bool {
         .is_ok_and(|v| v == "true")
 }
 
+fn local_selection(app: &AppHandle) {
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert_eq!(std::env::var("GITHUB_ACTIONS").as_deref(), Ok("true"));
+    for label in ["main", "mini"] {
+        let w = app
+            .get_webview_window(label)
+            .unwrap_or_else(|| chat(app, label).unwrap());
+        w.navigate(offline::PAGE.parse().unwrap()).unwrap();
+        show(&w).unwrap();
+        eventually("local selection test page", || {
+            js(&w, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete' && document.hasFocus()")
+        });
+        for tag in ["textarea", "div"] {
+            for pass in 1..=5 {
+                let sample = format!("한글 초안 {label} {tag} {pass} 📎");
+                let script = r#"(()=>{
+                    if(location.href!=='http://tauri.localhost/offline.html')return false;
+                    const el=document.createElement('TAG');
+                    el.id='prompt-textarea';
+                    if(el.tagName==='TEXTAREA')el.value='SAMPLE';
+                    else { el.contentEditable='true'; el.textContent='SAMPLE'; }
+                    document.body.replaceChildren(el);
+                    el.focus();
+                    return document.activeElement===el;
+                })()"#
+                    .replace("TAG", tag)
+                    .replace("SAMPLE", &sample);
+                assert!(js(&w, &script));
+                clipboard_win::set_clipboard_string("reset").unwrap();
+                assert!(hosted_keys(&w, &[0x11, 0x41]));
+                eventually("Ctrl+A selected complete draft", || {
+                    js(&w, &r#"(()=>{
+                    const el=document.activeElement;
+                    if(el.id!=='prompt-textarea')return false;
+                    return (el.tagName==='TEXTAREA' ? el.value.slice(el.selectionStart,el.selectionEnd) :
+                        getSelection().toString())==='SAMPLE';
+                })()"#.replace("SAMPLE",&sample))
+                });
+                assert!(hosted_keys(&w, &[0x11, 0x43]));
+                eventually("Ctrl+C copied complete draft", || {
+                    clipboard_win::get_clipboard_string().is_ok_and(|s| s == sample)
+                });
+            }
+            println!("PASS {label} {tag} selection and copy x5");
+        }
+    }
+}
+
 fn live_draft(app: &AppHandle) {
     assert_eq!(
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
@@ -1001,7 +1052,9 @@ fn native_windows() {
             thread::spawn(move || {
                 let b = a.clone();
                 let ok = thread::spawn(move || {
-                    if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("1"){
+                    if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("selection"){
+                        local_selection(&b);
+                    } else if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("1"){
                         live_draft(&b);
                     } else if std::env::var_os("CLASSICCHAT_CHECK_BROWSER").is_some() {
                         external_link(&b);

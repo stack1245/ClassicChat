@@ -1,6 +1,6 @@
-param([switch]$DraftOnly)
+param([switch]$DraftOnly,[switch]$SelectionOnly)
 $ErrorActionPreference = 'Stop'
-if ($DraftOnly -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true')) {
+if (($DraftOnly -or $SelectionOnly) -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true')) {
     throw 'Draft test requires a hosted desktop'
 }
 $env:CLASSICCHAT_TEST_ID = [guid]::NewGuid().ToString('N')
@@ -17,8 +17,9 @@ try {
     $oldArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
     $oldData = $env:WEBVIEW2_USER_DATA_FOLDER
     $env:WEBVIEW2_USER_DATA_FOLDER = $profiles[1]
-    $passes = if ($DraftOnly) { 0 } else { 1..6 }
+    $passes = if ($SelectionOnly) { -1 } elseif ($DraftOnly) { 0 } else { 1..6 }
     foreach ($pass in $passes) {
+        if ($pass -eq -1) { $env:CLASSICCHAT_DRAFT_TEST = 'selection' }
         if ($pass -eq 0) { $env:CLASSICCHAT_DRAFT_TEST = '1' }
         $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
         if ($pass -eq 2) { $env:CLASSICCHAT_TEST_RESTART = '1' }
