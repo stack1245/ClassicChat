@@ -59,10 +59,29 @@ fn storage(window: &Window, write: bool) {
         .replace("__ID__", &id.to_string())
         .replace("__WRITE__", if write { "true" } else { "false" });
     let deadline = std::time::Instant::now() + Duration::from_secs(45);
+    let mut retried = false;
     while !js(
         window,
         "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
     ) {
+        if !retried
+            && window.url().is_ok_and(|url| offline::local(&url))
+            && js(
+                window,
+                r#"(()=>{
+                const retry=document.querySelector('a[href="https://chatgpt.com/"]');
+                if (location.protocol==='https:' || !retry || retry.textContent!=='Try again') return false;
+                setTimeout(()=>retry.click(),100);
+                return true;
+            })()"#,
+            )
+        {
+            retried = true;
+            println!(
+                "::notice::Storage probe clicked Try again once on {}",
+                window.label()
+            );
+        }
         if std::time::Instant::now() >= deadline {
             let state = match window.url() {
                 Ok(url) if offline::local(&url) => "offline",
