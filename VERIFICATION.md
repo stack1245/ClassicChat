@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 설치본의 초안과 복사
+
+[Intel·Apple Silicon 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50944709970)에서 ee82452 DMG를 각각 새 환경에 설치하고 로그인 없이 chatgpt.com의 입력란을 사용했다. 두 환경 모두 메인 창에 시험 문구를 붙여넣은 뒤 트레이로 미니창을 처음 열자 같은 문구가 표시됐다. [첫 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50944452961)은 빈 입력란을 가정해 미니창 복사 결과가 달랐다.
+
+미니창의 기존 문구를 전체 선택해 다른 시험 문구로 교체했다. Option+Space로 미니창을 숨기고 트레이에서 메인 창을 호출한 뒤 미니창을 다시 열었다. 각 입력란을 Command+A와 Command+C로 복사한 값이 해당 창에 입력한 문구와 일치했다. Classic Mode를 켠 뒤와 끈 뒤에도 미니창의 문구를 다시 복사해 확인했다. 메시지는 전송하지 않았다. 로그인 상태의 대화와 재시작 후 초안 복원은 이번 시험 범위에 포함되지 않는다.
+
 ## macOS 배포 후보 설치본의 로그인 진입
 
 [8개 독립 설치 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50943824177)에서 ee82452 Universal DMG의 해시와 서명을 검사하고 macOS 15 Intel·Apple Silicon에 설치했다. 두 환경에서 각각 메인 창과 트레이로 연 미니창의 포커스 및 너비(912·440)를 확인했다. 접근성 API로 chatgpt.com의 Log in과 Google 또는 Apple 버튼을 선택했다. 해당 제공자의 HTTPS 호스트에서 활성화된 비밀번호 이외의 텍스트 입력란이 양수 크기로 노출되는 것을 8건 모두 확인했다.
