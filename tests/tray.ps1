@@ -426,6 +426,25 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
         !$Owner.HasExited -and [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
     }
 }
+function Test-ClassicCompanionFrame([IntPtr]$Window) {
+    if ($env:INTERACTION -notmatch '^tray-(125|150)$') { return }
+    $ratio = [int]$Matches[1] / 100
+    $left,$top,$workWidth,$workHeight = [ClassicTrayTest]::WorkArea()
+    $frame = [Windows.Automation.AutomationElement]::FromHandle($Window).Current.BoundingRectangle
+    $actualDpi = [ClassicTrayTest]::GetDpiForWindow($Window)
+    Write-Host "Companion DPI $actualDpi frame $frame"
+    # Round logical limits before scaling, then center using whole device pixels.
+    $logicalWidth = [Math]::Min(440.0,[Math]::Floor($workWidth/(2*$ratio)-12+0.5))
+    $logicalHeight = [Math]::Min(572.0,[Math]::Floor($workHeight/$ratio-24+0.5))
+    $expectedWidth = [Math]::Floor($logicalWidth*$ratio+0.5)
+    $expectedHeight = [Math]::Floor($logicalHeight*$ratio+0.5)
+    if ($actualDpi -ne 96*$ratio -or $frame.Width -ne $expectedWidth -or
+        $frame.Height -ne $expectedHeight -or
+        $frame.X -ne $left+[Math]::Floor(($workWidth-$expectedWidth)/2) -or
+        $frame.Bottom -ne $top+$workHeight-12*$ratio) {
+        throw "Unexpected companion geometry $frame at $actualDpi DPI"
+    }
+}
 function Test-ClassicKeys {
     Test-ClassicRecall $main 'main'
     [ClassicTrayTest]::Launcher($main)
@@ -433,6 +452,7 @@ function Test-ClassicKeys {
     $mini = Find-ClassicWindow 'mini'
     if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
     Test-ClassicRecall $mini 'mini'
+    Test-ClassicCompanionFrame $mini
     [ClassicTrayTest]::Launcher($mini)
     Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
         ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
@@ -445,6 +465,7 @@ function Test-ClassicKeys {
     }
     Start-Sleep -Milliseconds 400
     if (![ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion hidden on key release' }
+    Test-ClassicCompanionFrame $mini
     Write-Output 'PASS companion has no native menu bar'
     # An editor owned by the isolated test host, outside the app and its WebViews.
     [ClassicTrayTest]::Launcher($mini)
