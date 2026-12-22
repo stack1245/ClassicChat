@@ -31,10 +31,13 @@ static BOOL eligible(WKWebView *view, NSURL *original) {
         view.window.isVisible;
 }
 
-// Only inspect focus. Image bytes never enter an evaluated script.
+// Inspect the focused editor without passing image bytes into a script.
 static NSString *const composer =
     @"document.activeElement?.id === 'prompt-textarea' && "
-     "document.activeElement.matches('textarea:not(:disabled):not([readonly]),[contenteditable=true]')";
+     "document.activeElement.matches('textarea:enabled:not([readonly]),[contenteditable=true]') && "
+     "!document.activeElement.closest('[inert],[hidden],[aria-hidden=true],[aria-disabled=true],[aria-readonly=true]') && "
+     "document.activeElement.getClientRects().length > 0 && "
+     "getComputedStyle(document.activeElement).visibility === 'visible'";
 
 // A private world keeps the identity check independent of page scripts. The
 // weak set neither retains a detached editor nor survives a document reload.

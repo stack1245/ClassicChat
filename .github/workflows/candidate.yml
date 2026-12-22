@@ -1,6 +1,9 @@
 name: Cross-platform candidate
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js]
 permissions:
   contents: read
 jobs:
@@ -12,6 +15,8 @@ jobs:
     uses: ./.github/workflows/macos.yml
   interaction:
     uses: ./.github/workflows/mac-window.yml
+  webkit:
+    uses: ./.github/workflows/strict.yml
   package:
     needs: [windows, arm, mac]
     runs-on: windows-latest

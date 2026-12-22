@@ -83,10 +83,30 @@ int main(void) {
         spin(.5);
         assert([js(web, @"count") intValue] == 0);
         NSLog(@"PASS reloaded composer refused at same URL");
+        for (NSString *attribute in @[@"aria-disabled", @"aria-readonly", @"aria-hidden", @"hidden", @"inert"]) {
+            beginSelection(web);
+            js(web, [NSString stringWithFormat:
+                @"document.body.setAttribute('%@','true'); true", attribute]);
+            assert(![js(web, composer) boolValue]);
+            attach(web, web.URL, png, board.changeCount);
+            spin(.5);
+            assert([js(web, @"count") intValue] == 0);
+            js(web, [NSString stringWithFormat:
+                @"document.body.removeAttribute('%@'); document.querySelector('div').focus(); true", attribute]);
+            assert([js(web, composer) boolValue]);
+            attach(web, web.URL, png, board.changeCount);
+            spin(.5);
+            assert([js(web, @"count") intValue] == 0);
+            NSLog(@"PASS unavailable composer and stale retry refused for %@", attribute);
+        }
+        js(web, @"const text=document.querySelector('div').firstChild;"
+                "getSelection().setBaseAndExtent(text,1,text,4); true");
+        assert([js(web, @"getSelection().toString()==='raf'") boolValue]);
         beginSelection(web);
         attach(web, web.URL, png, board.changeCount);
         spin(1);
         assert([js(web, @"count===1 && document.querySelector('div').innerText==='draft'") boolValue]);
+        assert([js(web, @"getSelection().toString()==='raf'") boolValue]);
         NSLog(@"PASS one PNG, draft retained, cancelled and mismatched targets skipped");
     }
 }
