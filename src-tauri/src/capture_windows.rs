@@ -172,7 +172,7 @@ pub async fn finish(window: Window, image: String) -> Result<(), String> {
     .await
     .map_err(|_| CHANGED)?;
     if !ok {
-        return Err("Attachment not confirmed. Check the chat before trying again.".into());
+        return Err("Attachment not confirmed. Close this preview and check the chat before taking another screenshot.".into());
     }
     window.close().map_err(|_| CHANGED)?;
     show(&target).map_err(|_| CHANGED.into())

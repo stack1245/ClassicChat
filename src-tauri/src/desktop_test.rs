@@ -402,7 +402,55 @@ fn synthetic_capture(app: &AppHandle) {
     assert!(js(&picker, &begin));
     assert!(js(&picker,"(()=>{const old=document.querySelector('textarea');old.replaceWith(old.cloneNode());return true})()"));
     assert!(!js(&picker, &finish));
-    println!("PASS synthetic PNG paste, retained draft, replay and replaced editor denied");
+    assert!(js(
+        &picker,
+        r#"(()=>{
+        const editor=document.createElement('div');
+        editor.contentEditable='true';
+        editor.id='prompt-textarea';
+        editor.textContent='sample draft';
+        document.querySelector('textarea').replaceWith(editor);
+        editor.onpaste=e=>{
+            e.preventDefault();
+            if(e.clipboardData.files[0]?.type==='image/png') received++;
+        };
+        return true;
+    })()"#
+    ));
+    for attr in [
+        "hidden",
+        "inert",
+        "aria-hidden",
+        "aria-disabled",
+        "aria-readonly",
+    ] {
+        assert!(js(&picker, &begin));
+        assert!(js(
+            &picker,
+            &format!(
+                "(document.getElementById('prompt-textarea').setAttribute('{attr}','true'),true)"
+            )
+        ));
+        assert!(!js(&picker, &finish));
+        assert!(js(
+            &picker,
+            &format!("(document.getElementById('prompt-textarea').removeAttribute('{attr}'),true)")
+        ));
+        assert!(!js(&picker, &finish));
+    }
+    assert!(js(
+        &picker,
+        r#"(()=>{
+        const editor=document.getElementById('prompt-textarea');
+        editor.focus();
+        getSelection().setBaseAndExtent(editor.firstChild,7,editor.firstChild,12);
+        return received===1 && getSelection().toString()==='draft';
+    })()"#
+    ));
+    assert!(js(&picker, &begin));
+    assert!(js(&picker, &finish));
+    assert!(js(&picker, "received===2 && getSelection().toString()==='draft' && document.getElementById('prompt-textarea').textContent==='sample draft'"));
+    println!("PASS synthetic PNG paste, retained draft and selection, unavailable editor denied");
     picker
         .eval("document.getElementById('cancel').click()")
         .unwrap();
