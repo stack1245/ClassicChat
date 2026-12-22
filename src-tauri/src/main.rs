@@ -542,11 +542,17 @@ fn launch_shortcut(app: &AppHandle) -> tauri::Result<()> {
                 let _ = tx.send(answer == "true");
             },
         )?;
-        if !matches!(
-            rx.recv_timeout(std::time::Duration::from_secs(1)),
-            Ok(false)
-        ) {
-            return Ok(());
+        match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(error) => {
+                // The recorder may already have consumed the key. Do not
+                // toggle a chat on top of it on a late or missing reply.
+                eprintln!("Shortcut recording response: {error}");
+                #[cfg(test)]
+                println!("::error::No recorder response: {error}");
+                return Ok(());
+            }
         }
     }
     toggle(app, &snapshot(app).launcher_target)

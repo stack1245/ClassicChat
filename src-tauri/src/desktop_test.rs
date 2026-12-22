@@ -1272,7 +1272,10 @@ fn native_windows() {
                         && std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref() == Ok("selection")
                     {
                         let app = app.clone();
-                        thread::spawn(move || launch_shortcut(&app).unwrap());
+                        thread::spawn(move || {
+                            println!("::notice::Received Windows shortcut press");
+                            launch_shortcut(&app).unwrap();
+                        });
                     }
                 })
                 .build(),
