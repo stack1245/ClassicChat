@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 1d191ea 작업 표시줄 및 트레이 회귀 시험
+
+[x64 밝게](https://github.com/Stack1245/ClassicChat/actions/runs/50951020812), [어둡게](https://github.com/Stack1245/ClassicChat/actions/runs/50951024002), [실행 중 모드 전환](https://github.com/Stack1245/ClassicChat/actions/runs/50951026828), [ARM64 밝게](https://github.com/Stack1245/ClassicChat/actions/runs/50951029770), [어둡게](https://github.com/Stack1245/ClassicChat/actions/runs/50951032634) 모두 통과했다. 실제 작업 표시줄 메뉴에서 Reload로 같은 메인 창의 ChatGPT 문서 교체, Open companion window로 미니창 표시, Quit ClassicChat으로 종료를 확인했다. [ARM64 트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50951035617)도 통과했다.
+
+두 아키텍처의 밝은 화면과 어두운 화면을 dist 아래 실행 번호별 PNG로 보존했다. 사용자 제공 기준 화면과 비교해 작업 세 항목의 순서와 아이콘 배치를 확인했다. 앱 이름과 제품 아이콘은 ClassicChat 고유 표시다. 시험 호스트는 영어·작업 표시줄 미고정 상태여서 한국어·고정 상태인 기준 화면과 시스템 항목이 다르다. 픽셀 단위 일치와 최소 OS 검증은 이 결과로 입증되지 않는다.
+
 ## Windows 1d191ea 재시작 후 명령줄 호출
 
 --open-companion을 받는 동기 WM_COPYDATA 처리 중 WebView2를 만들지 않도록 단축키와 같은 직렬 작업 큐에 표시 요청을 전달한다. 이미 열려 있으면 숨기지 않고 다시 표시한다. [x64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50948907986), [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50948911341), [x64 업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50950065405), [ARM64 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50950068745) 통과. 로컬 fmt, Clippy, Rust 17건(1건 제외), JavaScript 10건 통과.
