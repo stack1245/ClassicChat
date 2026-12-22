@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 Windows 설치본의 트레이와 고정 작업 표시줄
+
+[실행 50974919843](https://github.com/Stack1245/ClassicChat/actions/runs/50974919843)에서 통합 ZIP과 설치 파일의 해시를 검사하고 x64와 ARM64 각각 트레이와 점프 목록을 시험했다. 네 작업 모두 통과했다. 트레이 여섯 항목의 순서와 명령 실행, 고대비 전환을 확인했다. 두 창을 연 상태에서 트레이 Reload 실행 후 메인 창의 ChatGPT 접근성 문서 ID가 바뀌고 미니 창의 핸들과 문서 ID가 유지됐다. 미니 창의 대화 내용까지 비교한 검사는 아니다.
+
+고정한 작업 표시줄에서 Open companion window, Reload, Quit ClassicChat 순서와 각 셸 링크의 실행 인수 및 아이콘 경로를 확인했다. 실제 메뉴로 새로 고침, 미니 창 호출, 정상 종료를 검사했다. Windows 시스템 항목의 언어와 원본 앱의 이름·아이콘까지 동일함을 입증하지 않는다.
+
 ## 594d271 Universal DMG 설치본과 최소 버전
 
 [통합 ZIP에서 꺼낸 DMG 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50973753526)가 macOS 15 Intel과 Apple Silicon에서 통과했다. 설치한 앱의 LSMinimumSystemVersion과 arm64·x86_64 각각의 Mach-O minos는 모두 14.0이었다. macOS 14 실기 검증은 남아 있다. 설치본에서 단일 인스턴스, Option+Space, 트레이 설정, Command-W, Dock 복귀, 재설치 후 창 위치·설정 유지와 숨김 시작을 검사했다. 두 환경 모두 앱의 화면 기록 권한이 없어 캡처 권한 안내만 확인했다.
