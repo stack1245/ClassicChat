@@ -17,6 +17,32 @@ public static class ImageDialogs {
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    delegate bool Visit(IntPtr child, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Visit visit, IntPtr data);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr child);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetClassName(IntPtr child, System.Text.StringBuilder name, int size);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr child, System.Text.StringBuilder name, int size);
+    public static string Title(IntPtr hwnd) {
+        var name = new System.Text.StringBuilder(80);
+        GetWindowText(hwnd,name,name.Capacity);
+        return name.ToString();
+    }
+    public static Dictionary<int,IntPtr> Controls(IntPtr hwnd) {
+        var found = new Dictionary<int,IntPtr>();
+        EnumChildWindows(hwnd,(child,data)=>{
+            if (!IsWindowVisible(child)) return true;
+            int id=GetDlgCtrlID(child);
+            var name=new System.Text.StringBuilder(80);
+            GetClassName(child,name,name.Capacity);
+            if ((id==1001 && name.ToString()=="Edit") ||
+                (id==1 && name.ToString()=="Button" && Title(child).Replace("&","")=="Save"))
+                found[id]=child;
+            return true;
+        },IntPtr.Zero);
+        return found;
+    }
     public static int Visible;
     public static IntPtr[] Owned(int app, int browser) {
         var result=new List<IntPtr>();
@@ -40,11 +66,22 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
     $owned = [ImageDialogs]::Owned($AppId,$BrowserId)
     if ($owned.Count -ne 1) { continue }
+    $native = [ImageDialogs]::Controls($owned[0])
+    $title = [ImageDialogs]::Title($owned[0])
+    if ($attempt % 10 -eq 0) {
+        Write-Host "::notice::Image picker title=$title native IDs=$($native.Keys -join ',')"
+    }
     $dialog = [AutomationElement]::FromHandle($owned[0])
     $file = @($dialog.FindAll([TreeScope]::Descendants,$edits) |
         Where-Object { $_.Current.AutomationId -eq '1001' -and $_.Current.IsEnabled })
     $save = @($dialog.FindAll([TreeScope]::Descendants,$buttons) |
         Where-Object { $_.Current.AutomationId -eq '1' -and $_.Current.Name -eq 'Save' })
+    if ($file.Count -eq 0 -and $native.ContainsKey(1001)) {
+        $file = @([AutomationElement]::FromHandle($native[1001]))
+    }
+    if ($save.Count -eq 0 -and $native.ContainsKey(1)) {
+        $save = @([AutomationElement]::FromHandle($native[1]))
+    }
     if ($file.Count -ne 1 -or $save.Count -ne 1) { continue }
     $value = $file[0].GetCurrentPattern([ValuePattern]::Pattern)
     $value.SetValue($path)
@@ -55,7 +92,7 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
 }
 if (!$submitted) {
     $png = @(Get-ChildItem -LiteralPath "$HOME/Downloads" -Filter '*.png' -ErrorAction Ignore)
-    Write-Host "::error::Save dialog unavailable, visible=$([ImageDialogs]::Visible) owned=$($owned.Count) fileFields=$($file.Count) saveButtons=$($save.Count) downloadedPNG=$($png.Count)"
+    Write-Host "::error::Save dialog unavailable, title=$title native=$($native.Keys -join ',') visible=$([ImageDialogs]::Visible) owned=$($owned.Count) fileFields=$($file.Count) saveButtons=$($save.Count) downloadedPNG=$($png.Count)"
     exit 1
 }
 for ($attempt=0; $attempt -lt 80; $attempt++) {
