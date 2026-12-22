@@ -293,7 +293,16 @@ fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
         #[cfg(not(windows))]
         let active = w.is_focused()?;
         if w.is_visible()? && !w.is_minimized()? && (label == "mini" || active) {
-            w.hide()
+            w.hide()?;
+            #[cfg(windows)]
+            if label == "mini" && active {
+                // Windows chooses the previous foreground window. If it chooses
+                // our main frame, finish the handoff without activating it.
+                if let Some(main) = app.get_webview_window("main") {
+                    check_restored_focus(main);
+                }
+            }
+            Ok(())
         } else {
             show(&w)
         }

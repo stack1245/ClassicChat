@@ -527,8 +527,14 @@ function Test-ClassicKeys {
     Test-ClassicRecall $mini 'mini' 'shortcut'
     Test-ClassicCompanionFrame $mini
     [ClassicTrayTest]::Launcher($mini)
-    Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
-        ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
+    try {
+        Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
+            ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::FocusedBrowser($main) -ne [IntPtr]::Zero
+        }
+    } catch {
+        Write-Host "::error::After Alt+Space companion visible=$([ClassicTrayTest]::IsWindowVisible($mini))"
+        [ClassicTrayTest]::ReportFocus($main)
+        throw
     }
     Start-Sleep -Milliseconds 400
     if ([ClassicTrayTest]::IsWindowVisible($mini)) { throw 'Companion reopened on key release' }
