@@ -184,6 +184,76 @@ fn check_frame_repair(window: &Window, background: Option<Window>) {
     );
 }
 
+fn context_commands(w: &Window) {
+    use webview2_com::{
+        take_pwstr, ContextMenuRequestedEventHandler, Microsoft::Web::WebView2::Win32::*,
+    };
+    use windows::core::{Interface, PWSTR};
+    let (tx, rx) = mpsc::channel();
+    let (ready, installed) = mpsc::channel();
+    w.with_webview(move |platform| unsafe {
+        let view: ICoreWebView2_11 = platform
+            .controller()
+            .CoreWebView2()
+            .unwrap()
+            .cast()
+            .unwrap();
+        let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
+            if let Some(args) = args {
+                args.SetHandled(true)?;
+                let items = args.MenuItems()?;
+                let mut count = 0;
+                items.Count(&mut count)?;
+                let mut names = Vec::new();
+                for index in 0..count {
+                    let mut name = PWSTR::null();
+                    items.GetValueAtIndex(index)?.Name(&mut name)?;
+                    names.push(take_pwstr(name));
+                }
+                let _ = tx.send(names);
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        view.add_ContextMenuRequested(&handler, &mut token).unwrap();
+        ready.send(token).unwrap();
+    })
+    .unwrap();
+    let token = installed.recv_timeout(Duration::from_secs(5)).unwrap();
+    for (kind, html) in [
+        ("blank","<div tabindex=0>sample</div>"),
+        ("text","<p tabindex=0>sample</p>"),
+        ("link","<a href='https://example.org/'>example</a>"),
+        ("image","<img tabindex=0 width=90 height=90 src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='>"),
+        ("editor","<textarea>sample</textarea>"),
+    ] {
+        let setup = format!(r#"(()=>{{
+            if(location.href!=='http://tauri.localhost/offline.html')return false;
+            document.body.innerHTML="{html}";
+            const el=document.body.firstChild;
+            el.focus(); getSelection().removeAllRanges();
+            if(el.tagName==='P')getSelection().selectAllChildren(el);
+            if(el.tagName==='TEXTAREA')el.select();
+            return document.activeElement===el;
+        }})()"#);
+        assert!(js(w, &setup));
+        thread::sleep(Duration::from_millis(150));
+        assert!(hosted_keys(w, &[0x5d]));
+        let commands = rx.recv_timeout(Duration::from_secs(5)).expect(kind);
+        println!("::notice::Context {kind} {}", commands.join(","));
+    }
+    w.with_webview(move |platform| unsafe {
+        let view: ICoreWebView2_11 = platform
+            .controller()
+            .CoreWebView2()
+            .unwrap()
+            .cast()
+            .unwrap();
+        view.remove_ContextMenuRequested(token).unwrap();
+    })
+    .unwrap();
+}
+
 fn local_selection(app: &AppHandle) {
     assert_eq!(
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
@@ -285,6 +355,7 @@ fn local_selection(app: &AppHandle) {
             println!("::notice::{label} {tag} selection and copy x5");
         }
         if label == "main" {
+            context_commands(&w);
             assert!(hosted_keys(&w, &[0x11, 0xbb]));
             eventually("main zoom before companion creation", || {
                 js(
