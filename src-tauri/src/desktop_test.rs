@@ -198,9 +198,10 @@ fn context_commands(w: &Window) {
             .unwrap()
             .cast()
             .unwrap();
+        let undo = context_menu::UndoPlaceholder::new(&view).unwrap();
         let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
-                context_menu::filter(&args)?;
+                context_menu::filter(&args, Some(&undo))?;
                 args.SetHandled(true)?;
                 let items = args.MenuItems()?;
                 let mut count = 0;
@@ -210,8 +211,22 @@ fn context_commands(w: &Window) {
                     let mut name = PWSTR::null();
                     let item = items.GetValueAtIndex(index)?;
                     item.Name(&mut name)?;
-                    let name = take_pwstr(name);
-                    if count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation") {
+                    let mut name = take_pwstr(name);
+                    let mut label = PWSTR::null();
+                    item.Label(&mut label)?;
+                    let label = take_pwstr(label);
+                    let mut enabled = windows::core::BOOL::default();
+                    item.IsEnabled(&mut enabled)?;
+                    let mut kind = COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND::default();
+                    item.Kind(&mut kind)?;
+                    if kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR {
+                        name = "separator".into();
+                    } else if label == "Undo" && !enabled.as_bool() {
+                        name = "disabled-undo".into();
+                    }
+                    if (count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation"))
+                        || (name == "undo" && enabled.as_bool())
+                    {
                         let mut id = 0;
                         item.CommandId(&mut id)?;
                         args.SetSelectedCommandId(id)?;
@@ -230,6 +245,7 @@ fn context_commands(w: &Window) {
     let token = installed.recv_timeout(Duration::from_secs(5)).unwrap();
     for (kind, html) in [
         ("editor","<textarea>sample</textarea>"),
+        ("edited","<textarea>sample</textarea>"),
         ("blank","<div tabindex=0>sample</div>"),
         ("text","<p tabindex=0>sample</p>"),
         ("link","<a href='https://example.org/'>example</a>"),
@@ -246,6 +262,10 @@ fn context_commands(w: &Window) {
             return document.activeElement===el;
         }})()"#);
         assert!(js(w, &setup));
+        if kind == "edited" {
+            assert!(hosted_keys(w, &[0x58]));
+            eventually("typed replacement before Undo", || js(w, "document.activeElement.value==='x'"));
+        }
         thread::sleep(Duration::from_millis(150));
         assert!(hosted_keys(w, &[0x5d]));
         let commands = rx.recv_timeout(Duration::from_secs(5)).expect(kind);
@@ -255,7 +275,12 @@ fn context_commands(w: &Window) {
             "link" => assert_eq!(commands, ["copyLinkLocation"]),
             "text" => assert_eq!(commands, ["copy"]),
             "image" => assert_eq!(commands, ["copyImage", "saveImageAs"]),
-            "editor" => assert_eq!(commands, ["emoji", "other", "cut", "copy", "paste", "selectAll"]),
+            "editor" => assert_eq!(commands, ["emoji", "separator", "disabled-undo", "separator", "cut", "copy", "paste", "selectAll"]),
+            "edited" => {
+                assert_eq!(commands.iter().filter(|s| s.as_str()=="undo").count(),1);
+                assert!(!commands.iter().any(|s| s=="disabled-undo"));
+                eventually("Undo restores original text", || js(w, "document.activeElement.value==='sample'"));
+            }
             _ => unreachable!(),
         }
         if matches!(kind, "text" | "link") {

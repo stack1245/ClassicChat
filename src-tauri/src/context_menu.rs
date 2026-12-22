@@ -4,12 +4,42 @@ use webview2_com::{
 };
 use windows::core::{Interface, Result, BOOL, PWSTR};
 
-fn edit_commands(items: &ICoreWebView2ContextMenuItemCollection) -> Result<()> {
+pub(super) struct UndoPlaceholder {
+    command: ICoreWebView2ContextMenuItem,
+    separator: ICoreWebView2ContextMenuItem,
+}
+
+impl UndoPlaceholder {
+    pub(super) fn new(view: &ICoreWebView2_11) -> Result<Self> {
+        unsafe {
+            let env: ICoreWebView2Environment9 = view.Environment()?.cast()?;
+            let command = env.CreateContextMenuItem(
+                windows::core::w!("Undo"),
+                None,
+                COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+            )?;
+            command.SetIsEnabled(false)?;
+            let separator = env.CreateContextMenuItem(
+                windows::core::w!(""),
+                None,
+                COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR,
+            )?;
+            Ok(Self { command, separator })
+        }
+    }
+}
+
+fn edit_commands(
+    items: &ICoreWebView2ContextMenuItemCollection,
+    undo: Option<&UndoPlaceholder>,
+) -> Result<()> {
     unsafe {
         let mut count = 0;
         items.Count(&mut count)?;
         let mut remove = Vec::new();
         let mut editing = false;
+        let mut native_undo = false;
+        let mut clipboard = None;
         let mut separator = None;
         for index in 0..count {
             let item = items.GetValueAtIndex(index)?;
@@ -26,6 +56,11 @@ fn edit_commands(items: &ICoreWebView2ContextMenuItemCollection) -> Result<()> {
             let mut name = PWSTR::null();
             item.Name(&mut name)?;
             let name = take_pwstr(name);
+            if name == "undo" {
+                native_undo = true;
+            } else if matches!(name.as_str(), "cut" | "copy" | "paste" | "selectAll") {
+                clipboard.get_or_insert(index - remove.len() as u32);
+            }
             // Preserve localized spelling suggestions before the edit group.
             if matches!(
                 name.as_str(),
@@ -50,6 +85,12 @@ fn edit_commands(items: &ICoreWebView2ContextMenuItemCollection) -> Result<()> {
         for index in remove.into_iter().rev() {
             items.RemoveValueAtIndex(index)?;
         }
+        // WebView2 omits Undo entirely for a pristine editor. Retain the real
+        // browser command whenever an edit history exists.
+        if let (false, Some(index), Some(undo)) = (native_undo, clipboard, undo) {
+            items.InsertValueAtIndex(index, &undo.command)?;
+            items.InsertValueAtIndex(index + 1, &undo.separator)?;
+        }
         Ok(())
     }
 }
@@ -69,13 +110,16 @@ fn copyable_link(raw: &str) -> bool {
     })
 }
 
-pub(super) fn filter(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> Result<()> {
+pub(super) fn filter(
+    args: &ICoreWebView2ContextMenuRequestedEventArgs,
+    undo: Option<&UndoPlaceholder>,
+) -> Result<()> {
     unsafe {
         let target = args.ContextMenuTarget()?;
         let mut editable = BOOL::default();
         target.IsEditable(&mut editable)?;
         if editable.as_bool() {
-            return edit_commands(&args.MenuItems()?);
+            return edit_commands(&args.MenuItems()?, undo);
         }
         let mut selected = BOOL::default();
         let mut link = BOOL::default();
@@ -136,7 +180,8 @@ pub(super) fn bind(w: &Window) -> tauri::Result<()> {
         else {
             return;
         };
-        let handler = ContextMenuRequestedEventHandler::create(Box::new(|_, args| {
+        let undo = UndoPlaceholder::new(&view).ok();
+        let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
                 let target = args.ContextMenuTarget()?;
                 let mut uri = PWSTR::null();
@@ -144,7 +189,7 @@ pub(super) fn bind(w: &Window) -> tauri::Result<()> {
                 if Url::parse(&take_pwstr(uri))
                     .is_ok_and(|url| url.origin().ascii_serialization() == "https://chatgpt.com")
                 {
-                    filter(&args)?;
+                    filter(&args, undo.as_ref())?;
                 }
             }
             Ok(())
