@@ -54,7 +54,10 @@ fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
 fn eventually(name: &str, mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(20);
     while !condition() {
-        assert!(Instant::now() < deadline, "timeout: {name}");
+        if Instant::now() >= deadline {
+            println!("::error::Windows native timeout: {name}");
+            panic!("timeout: {name}");
+        }
         thread::sleep(Duration::from_millis(200));
     }
     println!("PASS {name}");
@@ -102,7 +105,9 @@ fn local_selection(app: &AppHandle) {
                     .replace("TAG", tag)
                     .replace("SAMPLE", &sample);
                 assert!(js(&w, &script));
-                clipboard_win::set_clipboard_string("reset").unwrap();
+                eventually("clipboard ready for selection test", || {
+                    clipboard_win::set_clipboard_string("reset").is_ok()
+                });
                 assert!(hosted_keys(&w, &[0x11, 0x41]));
                 eventually("Ctrl+A selected complete draft", || {
                     js(&w, &r#"(()=>{
@@ -117,7 +122,7 @@ fn local_selection(app: &AppHandle) {
                     clipboard_win::get_clipboard_string().is_ok_and(|s| s == sample)
                 });
             }
-            println!("PASS {label} {tag} selection and copy x5");
+            println!("::notice::{label} {tag} selection and copy x5");
         }
     }
 }
@@ -1143,8 +1148,8 @@ fn native_windows() {
                 let b = a.clone();
                 let ok = thread::spawn(move || {
                     if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("selection"){
-                        reload_cache(&b);
                         local_selection(&b);
+                        reload_cache(&b);
                     } else if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("1"){
                         live_draft(&b);
                     } else if std::env::var_os("CLASSICCHAT_CHECK_BROWSER").is_some() {
