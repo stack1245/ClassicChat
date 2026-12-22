@@ -1170,11 +1170,28 @@ fn synthetic_capture(app: &AppHandle) {
     }
     assert!(js(
         &picker,
+        "received===1 && document.getElementById('prompt-textarea').textContent==='sample draft'"
+    ));
+    eventually(
+        "capture editor focusable after restoring attributes",
+        || {
+            js(
+                &picker,
+                r#"(()=>{
+            const editor=document.getElementById('prompt-textarea');
+            if (!editor.isContentEditable || !editor.getClientRects().length) return false;
+            editor.focus();
+            return document.activeElement===editor;
+        })()"#,
+            )
+        },
+    );
+    assert!(js(
+        &picker,
         r#"(()=>{
-        const editor=document.getElementById('prompt-textarea');
-        editor.focus();
-        getSelection().setBaseAndExtent(editor.firstChild,7,editor.firstChild,12);
-        return received===1 && getSelection().toString()==='draft';
+        const text=document.getElementById('prompt-textarea').firstChild;
+        getSelection().setBaseAndExtent(text,7,text,12);
+        return getSelection().toString()==='draft';
     })()"#
     ));
     assert!(js(&picker, &begin));
