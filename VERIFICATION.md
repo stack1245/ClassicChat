@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 5a9f6cb 설치 후보 메뉴와 최초 실행 환경
+
+bf01d28의 같은 ZIP으로 [Windows 메뉴 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51114926212), [로그인 진입·취소 8건](https://github.com/Stack1245/ClassicChat/actions/runs/51112242157), [업그레이드·재설치 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51101070511)이 통과했다. 실제 계정 인증과 세션 유지는 포함하지 않는다.
+
+ARM64 테스트 실행기가 활성화되기 전에는 중복 실행을 시작하지 않으며, 실행기를 닫기 전후에 같은 웹뷰의 포커스를 확인한다. 초기화 중 Windows Terminal과 wsl이 활성 창이었던 사례를 확인해 첫 실행 전 대기를 추가했다. 어두운 점프 목록은 세 행에 동일한 가로 이동량이 유일하게 성립할 때만 클릭한다. 두 아키텍처의 실제 메뉴 8회 중 한 번은 -1px, 나머지는 0px였다. 로컬 합성 검사에서는 0, ±48, +22px 이동을 인식했고 +65px와 서로 다른 행 이동을 거부했다.
+
+[별도 통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51112242201)에서 Windows x64 설치 검사와 ARM64 125·175%가 실패했다. 미니 창 복원 후 포커스 불안정과 hosted-compute-agent가 활성 창인 상태에서 테스트 실행기 활성화 실패를 구분해 추적한다. 설치 후보의 메뉴 통과만으로 반복 실행 안정성을 판정하지 않는다.
+
 ## bf01d28 시작 단축키 충돌과 중복 실행
 
 Windows Classic 1.2026.190의 단축키 등록 경로와 대조해 시작 시 임의의 다른 조합을 등록하던 동작을 제거했다. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51088305075)에서 x64·ARM64 모두 별도 스레드가 Alt+Space를 점유하면 설정은 보존되고 활성 단축키는 비어 있으며 오류가 표시용 상태에 남았다. 점유 해제 후 같은 키를 다시 적용하고 실제 호출을 확인했다. 메인 창 재호출은 미니 창과 같이 중복 실행 메시지 처리와 분리했다. 로컬 Rust 테스트 18건 통과, 전용 데스크톱 검사 1건 제외, fmt와 Clippy 통과.
