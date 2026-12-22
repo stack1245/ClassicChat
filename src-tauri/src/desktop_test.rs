@@ -128,6 +128,7 @@ fn local_selection(app: &AppHandle) {
         eventually("local selection test page", || {
             js(&w, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete' && document.hasFocus()")
         });
+        check_recall(app, &w);
         for tag in ["textarea", "div"] {
             for pass in 1..=5 {
                 let sample = format!("한글 초안 {label} {tag} {pass} 📎");
@@ -240,7 +241,10 @@ fn record_launcher(app: &AppHandle) {
         true
     };
     assert!(available());
-    for action in ["capture", "cancel", "timeout", "close"] {
+    let mut actions =
+        std::collections::VecDeque::from(["capture", "cancel", "blur", "timeout", "close"]);
+    let mut interrupted = false;
+    while let Some(action) = actions.pop_front() {
         progress.send(action).unwrap();
         println!("Starting reservation test {action}");
         let start = Instant::now();
@@ -251,6 +255,8 @@ fn record_launcher(app: &AppHandle) {
                 const button = document.getElementById('record');
                 if (!document.hasFocus() || !button || button.matches(':disabled')) return false;
                 if (button.getAttribute('aria-pressed') !== 'true') {
+                    window.qaLostFocus = false;
+                    window.addEventListener('blur', () => { window.qaLostFocus = true; }, {once:true});
                     document.getElementById('shortcut').value='Ctrl+F8';
                     button.focus();
                     button.click();
@@ -279,6 +285,12 @@ fn record_launcher(app: &AppHandle) {
                     )
                 });
             }
+            "blur" => {
+                show(&app.get_webview_window("main").unwrap()).unwrap();
+                eventually("focus loss cancels recording without editing", || {
+                    js(&panel, "window.qaLostFocus && !document.hasFocus() && document.getElementById('record').getAttribute('aria-pressed')==='false' && document.getElementById('shortcut').value==='Ctrl+F8'")
+                });
+            }
             "timeout" => {
                 eventually("recording timed out", || {
                     js(
@@ -291,7 +303,19 @@ fn record_launcher(app: &AppHandle) {
                     "::notice::Recorder timeout observed at {} ms",
                     elapsed.as_millis()
                 );
-                assert!(elapsed >= Duration::from_millis(14900));
+                if js(&panel, "window.qaLostFocus === true") {
+                    assert!(
+                        !interrupted,
+                        "recorder lost focus twice during timeout check"
+                    );
+                    interrupted = true;
+                    actions.push_front("timeout");
+                    println!(
+                        "::notice::Window blur interrupted timeout, requiring a full new interval"
+                    );
+                } else {
+                    assert!(elapsed >= Duration::from_millis(14900));
+                }
             }
             "close" => panel.close().unwrap(),
             _ => unreachable!(),
@@ -301,6 +325,9 @@ fn record_launcher(app: &AppHandle) {
         });
         assert!(available());
         assert!(app.global_shortcut().is_registered("Ctrl+Shift+F9"));
+        if action == "blur" || (action == "timeout" && actions.front() == Some(&"timeout")) {
+            show(&panel).unwrap();
+        }
         println!("Alt+Space released after {action} with custom launcher intact");
     }
     println!("::notice::Custom launcher retained and Alt+Space released after capture, cancel, timeout and close");
