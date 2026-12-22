@@ -93,6 +93,9 @@ try {
             # Reproduce an interactive launch from a foreground process, not
             # a background CI worker racing the Windows Settings desktop.
             Add-Type -AssemblyName System.Windows.Forms
+            # Match the installed app's coordinate system after changing scale.
+            $dpiMode = [Windows.Forms.Application]::SetHighDpiMode([Windows.Forms.HighDpiMode]::PerMonitorV2)
+            Write-Host "::notice::Launcher requested per-monitor DPI mode=$dpiMode"
             Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -177,6 +180,7 @@ public static class LaunchFocus {
                 $result = 'no attempt'
                 $Form.Show()
                 $Form.Activate()
+                Write-Host "::notice::Launcher DPI=$($Form.DeviceDpi) bounds=$($Form.Bounds)"
                 $stable = 0
                 for ($n=0;$n -lt 600;$n++) {
                     [Windows.Forms.Application]::DoEvents()
