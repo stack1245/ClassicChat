@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 1d67513 Windows 맞춤법 제안과 교정
+
+[Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51191092186)에서 x64와 ARM64 모두 영어 입력란에 키보드로 `helllo `를 입력하고 단어 안으로 커서를 이동했다. 앱의 메뉴 필터를 거친 후 맞춤법 명령 세 개가 편집 명령 앞에 남았다. WebView2가 표시한 메뉴에서 Home과 Enter로 첫 제안을 선택한 결과 입력값은 끝 공백을 포함한 `hello `와 일치했다. 두 환경 모두 `Spelling unchanged=false corrected=true`를 기록했다.
+
+표시 전 제안 문구가 비어 있어 명령 번호만 지정한 이전 실험에서는 교정되지 않았다. 이번 검증은 격리된 Windows 환경의 영문 예제에 한정하며 한국어 사전, 로그인 후 실제 대화 입력란, 원본 앱과 메뉴 외관 비교는 포함하지 않는다. 제품 메뉴 코드는 그대로 유지했다. 로컬 Clippy 경고 0건, Rust 검사 22건 통과, 네이티브 전용 1건은 로컬에서 제외했다.
+
 ## 9bbf37a Windows 원본 이미지 저장
 
 [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51187978084)에서 x64와 ARM64의 선택·복사·저장 검사 및 일반 네이티브 검사가 모두 통과했다. 로컬 HTTP 서버에서 제공한 4×3 PNG를 90×90으로 표시한 뒤 WebView2 메뉴의 이미지 복사와 다른 이름으로 저장 명령을 실행했다. 클립보드와 디스크에 저장된 PNG 모두 원본 크기와 12개 픽셀의 RGB 값이 일치했다.
