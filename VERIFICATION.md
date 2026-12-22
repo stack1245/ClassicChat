@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 95ab876 Windows 단축키 기록과 실제 활성 창 판정
+
+[첫 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51049222422)는 설정 창 포커스 대기 중 실패했다. [진단 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51051192513)에서 x64·ARM64 모두 설정 창이 Windows 활성 창이고 문서에 포커스가 있어도 창 라이브러리의 is_focused 값은 false였다. Windows 단축키 처리에서 활성 창 핸들을 확인하도록 변경했다.
+
+[네이티브 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51053341814)에서 두 아키텍처 모두 설정 창의 기록 버튼을 누르고 SendInput으로 Alt+Space를 입력하면 미니 창이 열리지 않고 조합이 기록됐다. 두 번째 입력은 미니 창을 열었다. JavaScript 검사 11건에서 15초 만료와 명시적 적용 전 설정 보존도 확인했다. 다른 조합이 등록된 동안 원본처럼 Alt+Space를 별도 예약하는 동작은 아직 구현하지 않았다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51053239778)에서 Windows x64·ARM64, macOS Universal 설치 파일 및 SHA256SUMS.txt 대조가 통과했다. ZIP SHA-256은 `bbfb2c04e29d9e8cd1ecf7b00c4fa7a6b1333aff14ae951798d803186e243c41`이다. 최초 실행 확인은 재호출 없이 같은 브라우저가 500ms 간격의 두 관측에서 포커스를 갖는지 제한 시간 내 검사한다.
+
 ## 5c78890 Windows Reload 캐시 재요청 확인
 
 [네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51047139127)에서 x64와 ARM64 각각 임시 루프백 서버의 두 페이지에 동일한 CSS 주소를 연결했다. 캐시 수명은 3600초다. 첫 페이지와 두 번째 페이지의 계산된 CSS 값은 모두 1이었고 제품의 Reload 함수 호출 뒤에만 2가 됐다. 서버에서 집계한 CSS 요청은 정확히 두 번이었다. WebView2의 하위 리소스 재요청을 확인한 범위이며 ChatGPT 서버의 캐시 정책까지 확인한 것은 아니다.
