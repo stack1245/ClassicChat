@@ -136,7 +136,7 @@ public static class LaunchFocus {
                 $deadline = [Diagnostics.Stopwatch]::StartNew()
                 $quiet = [Diagnostics.Stopwatch]::StartNew()
                 $last = ''
-                while ($quiet.Elapsed.TotalSeconds -lt 10 -and $deadline.Elapsed.TotalSeconds -lt 150) {
+                while ($quiet.Elapsed.TotalSeconds -lt 10 -and $deadline.Elapsed.TotalSeconds -lt 240) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
@@ -159,7 +159,10 @@ public static class LaunchFocus {
                     Start-Sleep -Milliseconds 250
                 }
                 Write-Host "::notice::Setup wait $([int]$deadline.Elapsed.TotalSeconds)s, stable $([int]$quiet.Elapsed.TotalSeconds)s, foreground=$last"
-                if ($quiet.Elapsed.TotalSeconds -lt 10) { throw 'Runner setup still owns the desktop' }
+                if ($quiet.Elapsed.TotalSeconds -lt 10) {
+                    Write-Host "::error::Desktop setup timeout foreground=$last visible prompts=$($pending.Count)"
+                    throw 'Runner setup still owns the desktop'
+                }
             }
             function Show-ClassicTestLauncher([Windows.Forms.Form]$Form) {
                 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
@@ -175,7 +178,7 @@ public static class LaunchFocus {
                 $Form.Show()
                 $Form.Activate()
                 $stable = 0
-                for ($n=0;$n -lt 200;$n++) {
+                for ($n=0;$n -lt 600;$n++) {
                     [Windows.Forms.Application]::DoEvents()
                     if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) {
                         $Form.TopMost = $false
@@ -188,6 +191,11 @@ public static class LaunchFocus {
                     if (!$stable -and $n % 10 -eq 9) {
                         # Reinsert our form above other topmost windows. Reassigning
                         # true alone is a no-op when the runner covers it.
+                        if ($n % 200 -eq 199 -and !$sent) {
+                            $Form.Hide()
+                            [Windows.Forms.Application]::DoEvents()
+                            $Form.Show()
+                        }
                         $Form.TopMost = $false
                         $Form.TopMost = $true
                         $Form.BringToFront()
@@ -196,8 +204,8 @@ public static class LaunchFocus {
                         if ($n % 50 -eq 49) {
                             $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
                             $Form.Location = [Drawing.Point]::new(
-                                $(if ($n -in 49,149) { $area.Right-$Form.Width-8 } else { 8 }),
-                                $(if ($n -in 99,149) { $area.Bottom-$Form.Height-8 } else { 8 }))
+                                $(if (($n % 200) -in 49,149) { $area.Right-$Form.Width-8 } else { 8 }),
+                                $(if (($n % 200) -in 99,149) { $area.Bottom-$Form.Height-8 } else { 8 }))
                             [Windows.Forms.Application]::DoEvents()
                         }
                         $point = $Form.PointToScreen([Drawing.Point]::new(40,40))
