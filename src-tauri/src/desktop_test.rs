@@ -164,6 +164,49 @@ fn record_launcher(app: &AppHandle) {
         mini.is_visible().unwrap()
     });
     println!("::notice::Registered Alt+Space recorded once then reopened companion");
+    mini.hide().unwrap();
+    change(app, json!({"shortcut":"Ctrl+Shift+F9"})).unwrap();
+    show(&panel).unwrap();
+    eventually("alternate launcher registered", || {
+        js(&panel, "document.hasFocus() && document.getElementById('status').textContent.endsWith('Ctrl+Shift+F9')")
+    });
+    let available = || {
+        let shortcuts = app.global_shortcut();
+        if shortcuts.register("Alt+Space").is_err() {
+            return false;
+        }
+        shortcuts.unregister("Alt+Space").unwrap();
+        true
+    };
+    assert!(available());
+    for action in ["capture", "cancel", "timeout", "close"] {
+        assert!(js(&panel, "(()=>{document.getElementById('shortcut').value='Ctrl+F8';document.getElementById('record').click();return document.activeElement.id==='record'})()"));
+        eventually("Alt+Space temporarily reserved", || !available());
+        match action {
+            "capture" => {
+                assert!(hosted_keys(&panel, &[0x12, 0x20]));
+                eventually("reserved key recorded without opening mini", || {
+                    !mini.is_visible().unwrap() && js(&panel, "document.activeElement.id==='apply' && document.getElementById('shortcut').value==='Alt+Space'")
+                });
+            }
+            "cancel" => assert!(hosted_keys(&panel, &[0x1b])),
+            "timeout" => {
+                let start = Instant::now();
+                eventually("recording timed out", || {
+                    js(
+                        &panel,
+                        "document.getElementById('record').getAttribute('aria-pressed')==='false'",
+                    )
+                });
+                assert!(start.elapsed() >= Duration::from_secs(13));
+            }
+            "close" => panel.close().unwrap(),
+            _ => unreachable!(),
+        }
+        eventually("Alt+Space released", available);
+        assert!(app.global_shortcut().is_registered("Ctrl+Shift+F9"));
+        println!("::notice::Alt+Space released after {action} with custom launcher intact");
+    }
 }
 
 fn live_draft(app: &AppHandle) {
@@ -1151,6 +1194,7 @@ fn native_windows() {
             prefs::get_settings,
             prefs::update_settings,
             prefs::open_startup_settings,
+            prefs::recording_changed,
             capture::finish_capture
         ])
         .plugin(

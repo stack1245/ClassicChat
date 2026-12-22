@@ -114,6 +114,11 @@ function edit() {
 let recording = false;
 let recordingTimeout;
 function setRecording(active, message) {
+  if (saved?.windowsStartup && (!active || saved.activeShortcut !== "Alt+Space")) {
+    window.__TAURI__.core.invoke("recording_changed", {active}).catch(() => {
+      if (recording) capture.textContent = "Could not reserve Alt+Space.";
+    });
+  }
   clearTimeout(recordingTimeout);
   if (active) recordingTimeout = setTimeout(cancelRecording, 15000);
   recording = active;
@@ -156,9 +161,9 @@ function finishRecording(value) {
   byId("apply").focus();
 }
 // Registered keys reach Windows WM_HOTKEY instead of the DOM keydown handler.
-window.recordLauncher = () => {
-  if (!recording || document.activeElement !== record || !saved?.activeShortcut) return false;
-  finishRecording(saved.activeShortcut);
+window.recordLauncher = (value = saved?.activeShortcut) => {
+  if (!recording || document.activeElement !== record || !value) return false;
+  finishRecording(value);
   return true;
 };
 

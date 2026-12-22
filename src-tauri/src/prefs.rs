@@ -251,6 +251,17 @@ fn local(window: &Window) -> Result<(), String> {
     }
 }
 #[tauri::command]
+pub fn recording_changed(window: Window, active: bool) -> Result<(), String> {
+    local(&window)?;
+    #[cfg(windows)]
+    return super::recording::set(window, active).map_err(|e| e.to_string());
+    #[cfg(not(windows))]
+    {
+        let _ = active;
+        Ok(())
+    }
+}
+#[tauri::command]
 pub fn open_startup_settings(window: Window) -> Result<(), String> {
     local(&window)?;
     #[cfg(windows)]

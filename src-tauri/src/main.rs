@@ -13,6 +13,8 @@ mod offline;
 #[path = "offline_mac.rs"]
 mod offline;
 mod prefs;
+#[cfg(windows)]
+mod recording;
 #[cfg(any(windows, target_os = "macos"))]
 mod retry;
 #[cfg(windows)]
@@ -636,6 +638,7 @@ fn main() {
             prefs::get_settings,
             prefs::update_settings,
             prefs::open_startup_settings,
+            prefs::recording_changed,
             capture::finish_capture
         ])
         .setup(|app| {
