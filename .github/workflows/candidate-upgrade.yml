@@ -1,0 +1,84 @@
+name: Cross-platform candidate upgrades
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/candidate-upgrade.yml]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful cross-platform candidate run on main
+        required: true
+        type: string
+      archive_sha256:
+        description: SHA256 of the combined ZIP
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      SOURCE_RUN: ${{ inputs.run_id || '50965789281' }}
+      ZIP_SHA: ${{ inputs.archive_sha256 || '714e1ef01a695bbb236d6752009482d8460b9ecc0fe9ae5a60a2682cf091c069' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify main build and installer hashes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:SOURCE_RUN -notmatch '^[0-9]+$' -or $env:ZIP_SHA -notmatch '^[a-f0-9]{64}$') { throw 'Invalid inputs' }
+          $headers = @{Authorization="Bearer $env:GH_TOKEN"}
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:SOURCE_RUN"
+          $run = Invoke-RestMethod $url -Headers $headers
+          if ($run.path -ne '.github/workflows/candidate.yml' -or $run.event -notin 'workflow_dispatch','push' -or
+              $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
+              $run.conclusion -ne 'success') { throw 'Expected successful candidate from main' }
+          $art = @((Invoke-RestMethod "$url/artifacts" -Headers $headers).artifacts |
+              Where-Object name -eq "ClassicChat-candidate-$($run.head_sha)")
+          if ($art.Count -ne 1 -or $art[0].expired -or $art[0].digest -ne "sha256:$env:ZIP_SHA") { throw 'Wrong candidate archive' }
+          $zip = Join-Path $env:RUNNER_TEMP 'candidate.zip'
+          Invoke-WebRequest $art[0].archive_download_url -Headers $headers -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne $env:ZIP_SHA) { throw 'ZIP digest mismatch' }
+          Expand-Archive $zip -DestinationPath dist
+          $lines = @(Get-Content dist/SHA256SUMS.txt)
+          $names = @('ClassicChat-1.0.0-x64.exe','ClassicChat-1.0.0-arm64.exe','ClassicChat_1.0.0_universal.dmg')
+          if ($lines.Count -ne $names.Count) { throw 'Unexpected manifest' }
+          foreach ($name in $names) {
+            $hash = (Get-FileHash "dist/$name").Hash.ToLowerInvariant()
+            if ($lines -cnotcontains "$hash  $name") { throw "Unexpected digest for $name" }
+            Write-Host "$hash  $name"
+          }
+          $index = if ($IsMacOS) { 2 } elseif ($env:RUNNER_ARCH -eq 'ARM64') { 1 } else { 0 }
+          $digest = (Get-FileHash "dist/$($names[$index])").Hash.ToLowerInvariant()
+          "PACKAGE_SHA=$digest" >> $env:GITHUB_ENV
+      - uses: actions/download-artifact@v4
+        if: matrix.os == 'windows-latest'
+        with:
+          name: ClassicChat-tray-x64
+          path: src-tauri/target/release
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Download published baseline
+        if: matrix.os != 'windows-11-arm'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ runner.os == 'macOS' && 'ClassicChat_0.1.0_universal.dmg' || 'ClassicChat-0.1.0-x64.exe' }}
+        shell: pwsh
+        run: gh release download v0.1.0 --pattern $env:BASELINE --dir dist
+      - name: Verify Windows installation and profile
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/local-upgrade.ps1 -CandidateSHA256 $env:PACKAGE_SHA -TestProfile -Arm64Reinstall:($env:RUNNER_ARCH -eq 'ARM64')
+      - name: Verify macOS in-place upgrade
+        if: runner.os == 'macOS'
+        run: bash tests/mac-upgrade.sh
