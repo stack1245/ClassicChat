@@ -77,6 +77,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
                 !$_.Current.IsOffscreen -and !$_.Current.IsPassword -and $_.Current.IsEnabled
             })
             if ($inputs.Count -ne 1 -or $inputs[0].Current.Name -match 'email|phone|Apple ID|Apple Account') { continue }
+            # A focused composer already receives keyboard input. Avoid
+            # repositioning its caret or clicking through a transient overlay.
+            $alreadyFocused = $inputs[0].Current.HasKeyboardFocus
+            if ($alreadyFocused) { break }
             $point = $inputs[0].Current.BoundingRectangle.TopLeft
             if ($inputs[0].TryGetClickablePoint([ref]$point)) { break }
             # A WebView may expose only a nested text node at the default point.
@@ -117,11 +121,13 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         Write-Host "::error::No unique draft editor in $title write=$WriteDraft visibleInputs=$($inputs.Count)"
         throw "No unique editor in $title"
     }
-    if (![DraftMouse]::SetCursorPos($point.X,$point.Y)) { throw 'Cursor unavailable' }
-    Start-Sleep -Milliseconds 200
-    [DraftMouse]::mouse_event(2,0,0,0,0)
-    [DraftMouse]::mouse_event(4,0,0,0,0)
-    Start-Sleep -Milliseconds 500
+    if (!$alreadyFocused) {
+        if (![DraftMouse]::SetCursorPos($point.X,$point.Y)) { throw 'Cursor unavailable' }
+        Start-Sleep -Milliseconds 200
+        [DraftMouse]::mouse_event(2,0,0,0,0)
+        [DraftMouse]::mouse_event(4,0,0,0,0)
+        Start-Sleep -Milliseconds 500
+    }
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     if ($WriteDraft) {
