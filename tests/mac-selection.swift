@@ -16,7 +16,6 @@ right.wantsLayer = true
 right.layer?.backgroundColor = NSColor.blue.cgColor
 window.contentView!.addSubview(right)
 window.orderFrontRegardless()
-CGWarpMouseCursorPosition(CGPoint(x: 160, y: 180))
 let board = NSPasteboard.general
 board.clearContents()
 board.setString("before-selection", forType: .string)
@@ -32,14 +31,15 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
         sent = true
         let events: [(CGEventType, CGFloat, CGFloat)] = [
             (.mouseMoved, 160, 180), (.leftMouseDown, 160, 180),
-            (.leftMouseDragged, 240, 240), (.leftMouseDragged, 320, 300),
-            (.leftMouseUp, 320, 300)
+            (.leftMouseDragged, 319, 299), (.leftMouseUp, 319, 299)
         ]
         for (kind, x, y) in events {
-            print("Selection pointer before \(kind.rawValue): \(CGEvent(source: nil)!.location)")
-            fflush(stdout)
             let event = CGEvent(mouseEventSource: nil, mouseType: kind,
                                 mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!
+            if kind == .leftMouseDragged {
+                event.setIntegerValueField(.mouseEventDeltaX, value: 159)
+                event.setIntegerValueField(.mouseEventDeltaY, value: 119)
+            }
             event.post(tap: .cghidEventTap)
             usleep(150_000)
         }
@@ -53,6 +53,8 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
     for y in [h/4, h/2, 3*h/4] {
         let left = bitmap.colorAt(x: w/4, y: y)!.usingColorSpace(.sRGB)!
         let right = bitmap.colorAt(x: 3*w/4, y: y)!.usingColorSpace(.sRGB)!
+        print("Selection samples \(left) \(right)")
+        fflush(stdout)
         guard left.redComponent > 0.85, left.blueComponent < 0.15,
               right.blueComponent > 0.85, right.redComponent < 0.15 else { fatalError("Wrong colors") }
     }
