@@ -1,17 +1,24 @@
 name: macOS installed login
 on:
+  push:
+    branches: [main]
+    paths: [tests/mac-tray.swift, .github/workflows/mac-login.yml]
   workflow_dispatch:
     inputs:
       draft:
         description: Test draft retention instead of provider entry
         type: boolean
         default: false
+      combined:
+        description: Use the combined candidate ZIP
+        type: boolean
+        default: false
       run_id:
-        description: Universal macOS build run ID
+        description: Universal macOS or combined candidate run ID
         required: true
         type: string
       sha256:
-        description: SHA256 of the candidate DMG
+        description: SHA256 of the candidate DMG or ZIP
         required: true
         type: string
 permissions:
@@ -21,6 +28,7 @@ jobs:
   verify:
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         os: [macos-15, macos-15-intel]
         provider: ${{ fromJSON(inputs.draft && '["Draft"]' || '["Google","Apple"]') }}
@@ -32,25 +40,38 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: tests
+      - name: Fetch and verify combined candidate
+        if: inputs.combined || github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.run_id || '50970064202' }}
+          ZIP_SHA: ${{ inputs.sha256 || 'c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5' }}
+        run: |
+          ./tests/fetch-candidate.ps1
+          Copy-Item dist/ClassicChat_1.0.0_universal.dmg .
       - name: Verify Universal macOS build origin
+        if: github.event_name == 'workflow_dispatch' && !inputs.combined
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
+          DMG_SHA: ${{ inputs.sha256 }}
         run: |
           set -euo pipefail
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$DMG_SHA" =~ ^[0-9a-f]{64}$ ]]
+          echo "PACKAGE_SHA=$DMG_SHA" >> "$GITHUB_ENV"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
             jq -er --arg repo "$GITHUB_REPOSITORY" 'select(.path == ".github/workflows/macos.yml" and
               .event == "workflow_dispatch" and .head_branch == "main" and
               .head_repository.full_name == $repo and .conclusion == "success") | .head_sha'
       - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && !inputs.combined
         with:
           name: ClassicChat-macOS
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - name: Mount, install and launch on a clean runner
-        env:
-          PACKAGE_SHA: ${{ inputs.sha256 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -138,4 +159,13 @@ jobs:
             "$RUNNER_TEMP/tray" "$pid" "Open companion window"
             sleep 8
           fi
+          window="${{ matrix.window }}"
+          stage=write
+          trap 'echo "::error::Installed login check failed at $stage"' ERR
+          "$tray" "$pid" "write-$window"
+          stage=cancel
+          "$tray" "$pid" cancel-login "$window"
+          stage=read
+          "$tray" "$pid" "read-$window"
+          stage=provider
           "$RUNNER_TEMP/tray" "$pid" "login-${{ matrix.provider }}" "${{ matrix.window }}"

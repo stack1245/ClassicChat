@@ -86,7 +86,7 @@ if action.hasPrefix("write-") || action.hasPrefix("read-") {
     print("PASS installed \(action) copy round trip")
     exit(0)
 }
-if action == "login-Google" || action == "login-Apple" {
+if action == "login-Google" || action == "login-Apple" || action == "cancel-login" {
     let provider = String(action.dropFirst(6))
     let hosts = provider == "Google" ? ["accounts.google.com"] : ["appleid.apple.com", "account.apple.com"]
     let mini = CommandLine.arguments[3] == "mini"
@@ -127,7 +127,30 @@ if action == "login-Google" || action == "login-Apple" {
         }
         fatalError("Missing \(stage)")
     }
-    for labels in [["Log in","Log In"],[provider,"Continue with "+provider,"Sign in with "+provider]] {
+    let loginLabels = ["Log in","Log In"]
+    if action == "cancel-login" {
+        let login = waitFor("login entry", ["chatgpt.com"], loginLabels)
+        guard AXUIElementPerformAction(login, kAXPressAction as CFString) == .success else { exit(1) }
+        let choices = ["Continue with Google","Continue with Apple"]
+        _ = waitFor("login dialog", ["chatgpt.com"], choices)
+        for down in [true,false] {
+            CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)!.postToPid(pid)
+            usleep(100_000)
+        }
+        for _ in 0..<50 {
+            if let current = attribute(root, "AXFocusedWindow"), CFEqual(current, focus),
+               let web = focusedWeb(), let url = attribute(web, "AXURL") as? URL,
+               url.scheme == "https", url.host == "chatgpt.com",
+               match(web, choices) == nil, match(web, loginLabels) != nil,
+               find(web, role: "AXTextArea") != nil {
+                print("PASS login dismissed in original chat window")
+                exit(0)
+            }
+            usleep(300_000)
+        }
+        fatalError("Login did not return to the original chat editor")
+    }
+    for labels in [loginLabels,[provider,"Continue with "+provider,"Sign in with "+provider]] {
         let button = waitFor(labels[0], ["chatgpt.com"], labels)
         guard AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else { exit(1) }
         print("Pressed \(labels[0])")
