@@ -29,11 +29,13 @@ function Test-Editor($title, $expected, [switch]$WriteDraft) {
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     if ($WriteDraft) {
         Set-Clipboard -Value $expected
-        [System.Windows.Forms.SendKeys]::SendWait('^a^v')
+        [System.Windows.Forms.SendKeys]::SendWait('^a')
+        [System.Windows.Forms.SendKeys]::SendWait('^v')
         Start-Sleep -Seconds 2
     }
     Set-Clipboard -Value 'reset'
-    [System.Windows.Forms.SendKeys]::SendWait('^a^c')
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    [System.Windows.Forms.SendKeys]::SendWait('^c')
     Start-Sleep -Milliseconds 600
     if ((Get-Clipboard -Raw) -cne $expected) { throw "Draft mismatch in $title" }
     Write-Host "PASS draft $title write=$WriteDraft"
