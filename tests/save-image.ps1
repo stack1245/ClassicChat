@@ -1,0 +1,49 @@
+using namespace System.Windows.Automation
+param([int]$AppId, [int]$BrowserId)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true' -or
+    $env:CLASSICCHAT_DRAFT_TEST -ne 'selection' -or $env:CLASSICCHAT_TEST_ID -notmatch '^[a-f0-9]{32}$' -or
+    $AppId -le 0 -or $BrowserId -le 0) { throw 'Isolated Windows desktop required' }
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
+$path = Join-Path $env:RUNNER_TEMP "classicchat-$($env:CLASSICCHAT_TEST_ID).png"
+if (Test-Path -LiteralPath $path) { throw 'Unexpected existing image' }
+$dialogs = [PropertyCondition]::new([AutomationElement]::ClassNameProperty,'#32770')
+$edits = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
+$buttons = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button)
+$submitted = $false
+for ($attempt=0; $attempt -lt 80; $attempt++) {
+    Start-Sleep -Milliseconds 250
+    $owned = @([AutomationElement]::RootElement.FindAll([TreeScope]::Children,$dialogs) |
+        Where-Object { $_.Current.ProcessId -in $AppId,$BrowserId -and !$_.Current.IsOffscreen })
+    if ($owned.Count -ne 1) { continue }
+    $dialog = $owned[0]
+    $file = @($dialog.FindAll([TreeScope]::Descendants,$edits) |
+        Where-Object { $_.Current.AutomationId -eq '1001' -and $_.Current.IsEnabled })
+    $save = @($dialog.FindAll([TreeScope]::Descendants,$buttons) |
+        Where-Object { $_.Current.AutomationId -eq '1' -and $_.Current.Name -eq 'Save' })
+    if ($file.Count -ne 1 -or $save.Count -ne 1) { continue }
+    $value = $file[0].GetCurrentPattern([ValuePattern]::Pattern)
+    $value.SetValue($path)
+    if ($value.Current.Value -cne $path) { throw 'Save path mismatch' }
+    $save[0].GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    $submitted = $true
+    break
+}
+if (!$submitted) { throw "Save dialog unavailable, owned dialogs=$($owned.Count)" }
+for ($attempt=0; $attempt -lt 80; $attempt++) {
+    Start-Sleep -Milliseconds 250
+    if (Test-Path -LiteralPath $path -PathType Leaf) { break }
+}
+$image = [Drawing.Bitmap]::new($path)
+try {
+    if ($image.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Png.Guid -or
+        $image.Width -ne 4 -or $image.Height -ne 3) { throw 'Expected original 4x3 PNG' }
+    foreach ($x in 0..3) {
+        foreach ($y in 0..2) {
+            if ($image.GetPixel($x,$y).ToArgb() -ne [Drawing.Color]::FromArgb(255,18,52,86).ToArgb()) {
+                throw 'Saved pixel mismatch'
+            }
+        }
+    }
+} finally { $image.Dispose() }
+Write-Host '::notice::Native Save dialog preserved PNG dimensions and all 12 pixels'

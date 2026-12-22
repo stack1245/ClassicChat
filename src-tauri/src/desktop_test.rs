@@ -199,6 +199,9 @@ fn context_commands(w: &Window, page: &str) {
             .cast()
             .unwrap();
         let undo = context_menu::UndoPlaceholder::new(&view).unwrap();
+        let mut browser = 0;
+        view.BrowserProcessId(&mut browser).unwrap();
+        let copied = std::cell::Cell::new(false);
         let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
                 context_menu::filter(&args, Some(&undo))?;
@@ -207,6 +210,11 @@ fn context_commands(w: &Window, page: &str) {
                 let mut count = 0;
                 items.Count(&mut count)?;
                 let mut names = Vec::new();
+                let image_command = if copied.get() {
+                    "saveImageAs"
+                } else {
+                    "copyImage"
+                };
                 for index in 0..count {
                     let mut name = PWSTR::null();
                     let item = items.GetValueAtIndex(index)?;
@@ -226,11 +234,14 @@ fn context_commands(w: &Window, page: &str) {
                     }
                     if (count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation"))
                         || (name == "undo" && enabled.as_bool())
-                        || name == "copyImage"
+                        || name == image_command
                     {
                         let mut id = 0;
                         item.CommandId(&mut id)?;
                         args.SetSelectedCommandId(id)?;
+                        if name == "copyImage" {
+                            copied.set(true);
+                        }
                     }
                     names.push(name);
                 }
@@ -240,10 +251,10 @@ fn context_commands(w: &Window, page: &str) {
         }));
         let mut token = 0;
         view.add_ContextMenuRequested(&handler, &mut token).unwrap();
-        ready.send(token).unwrap();
+        ready.send((token, browser)).unwrap();
     })
     .unwrap();
-    let token = installed.recv_timeout(Duration::from_secs(5)).unwrap();
+    let (token, browser) = installed.recv_timeout(Duration::from_secs(5)).unwrap();
     for (kind, html) in [
         ("editor", "<textarea>sample</textarea>"),
         ("edited", "<textarea>sample</textarea>"),
@@ -333,6 +344,27 @@ fn context_commands(w: &Window, page: &str) {
                 println!(
                     "::notice::Copy image preserved all 4x3 source pixels at 90x90 display size"
                 );
+                use std::os::windows::process::CommandExt;
+                assert!(hosted_keys(w, &[0x5d]));
+                assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), commands);
+                let result = std::process::Command::new("pwsh.exe")
+                    .creation_flags(0x08000000)
+                    .args(["-NoProfile", "-NonInteractive", "-File"])
+                    .arg(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../tests/save-image.ps1"),
+                    )
+                    .arg(std::process::id().to_string())
+                    .arg(browser.to_string())
+                    .output()
+                    .unwrap();
+                println!("{}", String::from_utf8_lossy(&result.stdout));
+                if !result.status.success() {
+                    for line in String::from_utf8_lossy(&result.stderr).lines().take(8) {
+                        println!("::error::Save dialog {line}");
+                    }
+                    panic!("image save failed");
+                }
             }
             "editor" => assert_eq!(
                 commands,
