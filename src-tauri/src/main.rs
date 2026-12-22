@@ -518,6 +518,27 @@ fn task(args: &[String]) -> Option<&str> {
         _ => None,
     }
 }
+#[cfg(windows)]
+fn launch_shortcut(app: &AppHandle) -> tauri::Result<()> {
+    // Called from the launch worker, never block the WebView message loop.
+    if let Some(panel) = app
+        .get_webview_window("settings")
+        .filter(|p| p.is_focused().unwrap_or(false))
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        panel.eval_with_callback("window.recordLauncher?.() === true", move |answer| {
+            let _ = tx.send(answer == "true");
+        })?;
+        if !matches!(
+            rx.recv_timeout(std::time::Duration::from_secs(1)),
+            Ok(false)
+        ) {
+            return Ok(());
+        }
+    }
+    toggle(app, &snapshot(app).launcher_target)
+}
+
 fn main() {
     // WebView2 creation pumps messages. Keep it out of both WM_HOTKEY and
     // synchronous WM_COPYDATA handlers, preserving request order.
@@ -534,7 +555,7 @@ fn main() {
     std::thread::spawn(move || {
         for (app, request) in requests {
             let result = match request {
-                Launch::Shortcut => toggle(&app, &snapshot(&app).launcher_target),
+                Launch::Shortcut => launch_shortcut(&app),
                 Launch::ShowCompanion => match app.get_webview_window("mini") {
                     Some(w) => show(&w),
                     None => toggle(&app, "mini"),

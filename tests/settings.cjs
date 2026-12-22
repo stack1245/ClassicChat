@@ -41,15 +41,36 @@ async function setup(offline = false, macKeyNames = false) {
       } }
     }
   };
-  vm.runInNewContext(read("js"), { document, window });
+  let expiry;
+  vm.runInNewContext(read("js"), { document, window,
+    setTimeout(fn, ms) { assert.equal(ms, 15000); expiry = fn; return 1; },
+    clearTimeout() { expiry = undefined; }
+  });
   await flush();
   return {
     ...nodes, window, calls, state,
+    expire() { expiry(); },
     reconnect() { offline = false; return nodes.retry.click(); },
     key(code, props) { nodes.record.keydown({ code, key: code, preventDefault() {}, ...props }); },
     submit() { nodes.editor.submit({ preventDefault() {} }); }
   };
 }
+
+test("registered launcher is captured only during focused recording and never auto-applied", async () => {
+  const ui = await setup();
+  assert.equal(ui.window.recordLauncher(), false);
+  ui.record.click();
+  ui.expire();
+  assert.equal(ui.window.recordLauncher(), false);
+  ui.record.click();
+  ui.shortcut.focus();
+  assert.equal(ui.window.recordLauncher(), false);
+  ui.record.focus();
+  assert.equal(ui.window.recordLauncher(), true);
+  assert.equal(ui.shortcut.value, "Alt+Space");
+  assert.equal(ui.window.recordLauncher(), false);
+  assert.equal(ui.calls.includes("update_settings"), false);
+});
 
 test("Mac modifiers render in native terms while retaining portable settings", async () => {
   const ui = await setup(false, true);

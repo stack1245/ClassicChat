@@ -112,7 +112,10 @@ function edit() {
 }
 
 let recording = false;
+let recordingTimeout;
 function setRecording(active, message) {
+  clearTimeout(recordingTimeout);
+  if (active) recordingTimeout = setTimeout(cancelRecording, 15000);
   recording = active;
   record.setAttribute("aria-pressed", String(active));
   record.textContent = active ? "Cancel" : "Record";
@@ -144,11 +147,20 @@ record.addEventListener("keydown", event => {
     return;
   }
   parts.push(event.code.replace(/^(Key|Digit)/, ""));
-  shortcut.value = keyNames(parts.join("+"));
+  finishRecording(parts.join("+"));
+});
+function finishRecording(value) {
+  shortcut.value = keyNames(value);
   edit();
   setRecording(false, shortcut.value + " recorded. Select Apply to save.");
   byId("apply").focus();
-});
+}
+// Registered keys reach Windows WM_HOTKEY instead of the DOM keydown handler.
+window.recordLauncher = () => {
+  if (!recording || document.activeElement !== record || !saved?.activeShortcut) return false;
+  finishRecording(saved.activeShortcut);
+  return true;
+};
 
 shortcut.addEventListener("input", edit);
 byId("editor").addEventListener("submit", event => {

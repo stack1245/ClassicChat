@@ -127,6 +127,39 @@ fn local_selection(app: &AppHandle) {
     }
 }
 
+fn record_launcher(app: &AppHandle) {
+    let mini = app.get_webview_window("mini").unwrap();
+    mini.hide().unwrap();
+    settings(app).unwrap();
+    let panel = app.get_webview_window("settings").unwrap();
+    show(&panel).unwrap();
+    eventually("record the active launcher", || {
+        js(
+            &panel,
+            r#"(()=>{
+            if (!document.hasFocus() || document.getElementById('controls')?.disabled !== false ||
+                !document.getElementById('status').textContent.endsWith('Alt+Space')) return false;
+            document.getElementById('shortcut').value = 'Ctrl+F8';
+            document.getElementById('record').click();
+            return document.activeElement.id==='record';
+        })()"#,
+        )
+    });
+    assert!(hosted_keys(&panel, &[0x12, 0x20]));
+    eventually(
+        "registered Alt+Space reached recorder without toggling mini",
+        || {
+            !mini.is_visible().unwrap() && js(&panel,
+            "document.activeElement.id==='apply' && document.getElementById('shortcut').value==='Alt+Space'")
+        },
+    );
+    assert!(hosted_keys(&panel, &[0x12, 0x20]));
+    eventually("Alt+Space resumes after recording", || {
+        mini.is_visible().unwrap()
+    });
+    println!("::notice::Registered Alt+Space recorded once then reopened companion");
+}
+
 fn live_draft(app: &AppHandle) {
     assert_eq!(
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
@@ -1118,7 +1151,18 @@ fn native_windows() {
             prefs::open_startup_settings,
             capture::finish_capture
         ])
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, event| {
+                    if event.state == ShortcutState::Pressed
+                        && std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref() == Ok("selection")
+                    {
+                        let app = app.clone();
+                        thread::spawn(move || launch_shortcut(&app).unwrap());
+                    }
+                })
+                .build(),
+        )
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -1149,6 +1193,7 @@ fn native_windows() {
                 let ok = thread::spawn(move || {
                     if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("selection"){
                         local_selection(&b);
+                        record_launcher(&b);
                         reload_cache(&b);
                     } else if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("1"){
                         live_draft(&b);
