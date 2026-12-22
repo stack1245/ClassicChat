@@ -6,6 +6,17 @@ pub fn isolated(mut context: tauri::Context<tauri::Wry>) -> tauri::Context<tauri
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
         Ok("github-hosted")
     );
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(location) = info.location() {
+            println!(
+                "::error::Native Mac assertion at {} line {}",
+                location.file(),
+                location.line()
+            );
+        }
+        previous(info);
+    }));
     context.config_mut().identifier.push_str(".windowqa");
     let run = std::env::var("WINDOW_RUN").unwrap().parse::<u32>().unwrap();
     context.config_mut().identifier.push_str(&run.to_string());
@@ -24,6 +35,7 @@ fn wait_attempts(label: &str, attempts: usize, condition: impl Fn() -> bool) {
         }
         thread::sleep(Duration::from_millis(100));
     }
+    println!("::error::Native Mac timeout at {label}");
     panic!("Timeout: {label}");
 }
 
@@ -159,7 +171,7 @@ fn check_storage(app: &AppHandle, write: bool) {
         app.get_webview_window("auth-1").is_some()
     });
     let popup = app.get_webview_window("auth-1").unwrap();
-    wait("authentication origin", || {
+    wait_attempts("authentication origin", 300, || {
         js(
             &popup,
             "location.origin==='https://auth.openai.com' && document.readyState!=='loading'",
@@ -184,7 +196,8 @@ fn check_storage(app: &AppHandle, write: bool) {
                     .any(|k| k == "mini" || k.starts_with("auth-"))
         },
     );
-    assert!(auth_denied && return_denied, "Missing popup denial");
+    assert!(auth_denied, "Missing auth origin popup denial");
+    assert!(return_denied, "Missing return origin popup denial");
 }
 
 fn check_settings(app: &AppHandle, restart: bool) {

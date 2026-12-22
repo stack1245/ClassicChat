@@ -75,14 +75,15 @@ jobs:
           printf '{invalid' > "$profile/settings.json"
           WINDOW_RUN=6 WINDOW_PASS=corrupt src-tauri/target/debug/classicchat
           test "$(plutil -extract launcherTarget raw "$profile/settings.json")" = mini
-      - name: Verify WKWebView persistence, popup return and logout
+      - name: Seed WKWebView storage and check companion sharing
         if: "!cancelled() && steps.compile.outcome == 'success'"
+        id: seed
+        timeout-minutes: 2
+        run: WINDOW_RUN=4 WINDOW_PASS=seed src-tauri/target/debug/classicchat
+      - name: Verify WKWebView restart, popup return and logout
+        if: "!cancelled() && steps.seed.outcome == 'success'"
         timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          for pass in seed read; do
-            WINDOW_RUN=4 WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
-          done
+        run: WINDOW_RUN=4 WINDOW_PASS=read src-tauri/target/debug/classicchat
       - name: Verify signed-out login controls in both WKWebViews
         if: "!cancelled() && steps.compile.outcome == 'success'"
         timeout-minutes: 3
