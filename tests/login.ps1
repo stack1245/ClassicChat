@@ -46,6 +46,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
         [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit))
     $clicked = $false
     $dismissed = $false
+    $readyEmail = $null
     for ($i=0;$i -lt 45;$i++) {
         Start-Sleep -Milliseconds 650
         try {
@@ -76,9 +77,22 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                 }
                 Write-Host "PASS $label email entry and provider controls $($providers -join ', ')"
                 if ($Cancel) {
-                    $email[0].SetFocus()
-                    Start-Sleep -Milliseconds 300
-                    if (!$email[0].Current.HasKeyboardFocus) { continue }
+                    # During dialog animation WebView2 can replace the email
+                    # element. Require the same focused field on two polls.
+                    if ($email.Count -ne 1) { $readyEmail = $null; continue }
+                    if (!$email[0].Current.HasKeyboardFocus) {
+                        $readyEmail = $null
+                        $email[0].SetFocus()
+                        continue
+                    }
+                    if (!$readyEmail -or ![Automation]::Compare($readyEmail,$email[0])) {
+                        $readyEmail = $email[0]
+                        continue
+                    }
+                    if (![DraftMouse]::BrowserFocused([IntPtr]$window)) {
+                        $readyEmail = $null
+                        continue
+                    }
                     [DraftMouse]::CancelLogin($Owner.Id,[IntPtr]$window)
                     $dismissed = $true
                     continue
@@ -91,6 +105,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                 }
                 return
             }
+            $readyEmail = $null
             if (!$clicked) {
                 $login = $visible | Where-Object { $_.Current.Name -eq 'Log in' } | Select-Object -First 1
                 if ($login) {
@@ -99,7 +114,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                     Write-Host "PASS $label invoked Log in"
                 }
             }
-        } catch [ElementNotAvailableException] { continue }
+        } catch [ElementNotAvailableException] { $readyEmail = $null; continue }
     }
     Write-Host "::error::Entry diagnostics $label clicked=$clicked escape=$dismissed visible=$($visible.Count) providers=$($providers.Count) email=$($email.Count)"
     throw "No verified login form in $label"

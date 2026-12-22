@@ -12,6 +12,21 @@ public static class DraftMouse {
   }
   [DllImport("user32.dll")] static extern uint SendInput(uint count,Input64[] inputs,int size);
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+  [StructLayout(LayoutKind.Sequential)]
+  struct GuiInfo {
+      public int size,flags;
+      public System.IntPtr active,focus,capture,menuOwner,moveSize,caret;
+      public int left,top,right,bottom;
+  }
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref GuiInfo info);
+  [DllImport("user32.dll")] static extern bool IsChild(System.IntPtr parent,System.IntPtr child);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(System.IntPtr hwnd,System.Text.StringBuilder name,int count);
+  public static bool BrowserFocused(System.IntPtr window) {
+      var info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
+      if (!GetGUIThreadInfo(0,ref info) || info.active!=window || !IsChild(window,info.focus)) return false;
+      var name=new System.Text.StringBuilder(128);
+      return GetClassName(info.focus,name,name.Capacity)>0 && name.ToString().StartsWith("Chrome_");
+  }
   public static void CancelLogin(int owner,System.IntPtr window) {
       if (System.IntPtr.Size != 8 || window == System.IntPtr.Zero || window != GetForegroundWindow() ||
           GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)

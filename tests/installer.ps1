@@ -114,7 +114,11 @@ public static class LaunchFocus {
         var hit=WindowFromPhysicalPoint(point);
         if (hit!=form) {
             GetWindowThreadProcessId(hit,out uint pid);
-            return $"obscured by PID {pid}, DPI={GetDpiForWindow(form)}, logical={x},{y} physical={point.x},{point.y}";
+            string name="unknown";
+            try {
+                using (var process=System.Diagnostics.Process.GetProcessById((int)pid)) name=process.ProcessName;
+            } catch (ArgumentException) { name="exited"; }
+            return $"obscured by {name}, DPI={GetDpiForWindow(form)}, logical={x},{y} physical={point.x},{point.y}";
         }
         if (!SetPhysicalCursorPos(point.x,point.y)) return "cursor unavailable";
         if (!GetPhysicalCursorPos(out Point actual) || actual.x!=point.x || actual.y!=point.y ||
