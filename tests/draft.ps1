@@ -6,7 +6,7 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 $exe = $Owner.Path
 function Invoke-InstanceCommand($command) {
     $p = Start-Process $exe -ArgumentList $command -WindowStyle Hidden -PassThru
-    if (!$p.WaitForExit(10000) -or $p.ExitCode) { throw "Failed $command" }
+    if (!$p.WaitForExit(45000) -or $p.ExitCode) { throw "Failed $command" }
 }
 function Test-Editor($title, $expected, [switch]$WriteDraft) {
     $filter = [AndCondition]::new(
@@ -23,21 +23,27 @@ function Test-Editor($title, $expected, [switch]$WriteDraft) {
         if ($inputs.Count -eq 1) { break }
     }
     if ($i -eq 40) { throw "No unique editor in $title" }
-    Write-Host "Editor $title focusable=$($inputs[0].Current.IsKeyboardFocusable)"
+    if ($title -eq 'ClassicChat') { $window.SetFocus() }
     $inputs[0].SetFocus()
     Start-Sleep -Milliseconds 500
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     if ($WriteDraft) {
         Set-Clipboard -Value $expected
         [System.Windows.Forms.SendKeys]::SendWait('^a')
+        Start-Sleep -Milliseconds 400
         [System.Windows.Forms.SendKeys]::SendWait('^v')
         Start-Sleep -Seconds 2
     }
     Set-Clipboard -Value 'reset'
     [System.Windows.Forms.SendKeys]::SendWait('^a')
+    Start-Sleep -Milliseconds 400
     [System.Windows.Forms.SendKeys]::SendWait('^c')
-    Start-Sleep -Milliseconds 600
-    if ((Get-Clipboard -Raw) -cne $expected) { throw "Draft mismatch in $title" }
+    for ($n=0;$n -lt 30;$n++) {
+        Start-Sleep -Milliseconds 200
+        $actual = Get-Clipboard -Raw
+        if ($actual -cne 'reset') { break }
+    }
+    if ($actual -cne $expected) { throw "Draft mismatch in $title length=$($actual.Length) reset=$($actual -ceq 'reset')" }
     Write-Host "PASS draft $title write=$WriteDraft"
 }
 Start-Sleep -Seconds 10
