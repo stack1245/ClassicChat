@@ -102,11 +102,12 @@ public static class LaunchFocus {
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(long point);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
-    public static void ClickLauncher(IntPtr form,int x,int y) {
+    public static bool ClickLauncher(IntPtr form,int x,int y) {
         long point=((long)y<<32)|(uint)x;
-        if (WindowFromPoint(point)!=form || !SetCursorPos(x,y) || WindowFromPoint(point)!=form) return;
+        if (WindowFromPoint(point)!=form || !SetCursorPos(x,y) || WindowFromPoint(point)!=form) return false;
         mouse_event(2,0,0,0,UIntPtr.Zero);
         mouse_event(4,0,0,0,UIntPtr.Zero);
+        return true;
     }
 }
 '@
@@ -117,15 +118,7 @@ public static class LaunchFocus {
                 $deadline = [Diagnostics.Stopwatch]::StartNew()
                 $quiet = [Diagnostics.Stopwatch]::StartNew()
                 $last = ''
-                # Several separate provisioning prompts can occur in the first
-                # minutes of a new hosted sign-in, even after Explorer is ready.
-                $session = (Get-Process -Id $PID).SessionId
-                $shell = Get-Process -Name explorer | Where-Object SessionId -eq $session |
-                    Sort-Object StartTime | Select-Object -First 1
-                if (!$shell) { throw 'No Explorer shell in interactive session' }
-                $warmup = [Math]::Clamp(180 - [int]((Get-Date) - $shell.StartTime).TotalSeconds,0,180)
-                while (($deadline.Elapsed.TotalSeconds -lt $warmup -or $quiet.Elapsed.TotalSeconds -lt 10) -and
-                    $deadline.Elapsed.TotalSeconds -lt 210) {
+                while ($quiet.Elapsed.TotalSeconds -lt 10 -and $deadline.Elapsed.TotalSeconds -lt 150) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
@@ -152,6 +145,9 @@ public static class LaunchFocus {
                 $Form.Location = [Drawing.Point]::new(8,8)
                 $Form.ClientSize = [Drawing.Size]::new(160,90)
                 $Form.TopMost = $true
+                $Form.Tag = 0
+                $Form.Add_MouseDown({ param($sender,$eventArgs) $sender.Tag = 1 + [int]$sender.Tag })
+                $sent = 0
                 $Form.Show()
                 $Form.Activate()
                 $stable = 0
@@ -169,15 +165,22 @@ public static class LaunchFocus {
                         $Form.TopMost = $true
                         $Form.Activate()
                         [Windows.Forms.Application]::DoEvents()
+                        if ($n % 50 -eq 49) {
+                            $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+                            $Form.Location = [Drawing.Point]::new(
+                                $(if ($n -in 49,149) { $area.Right-$Form.Width-8 } else { 8 }),
+                                $(if ($n -in 99,149) { $area.Bottom-$Form.Height-8 } else { 8 }))
+                            [Windows.Forms.Application]::DoEvents()
+                        }
                         $point = $Form.PointToScreen([Drawing.Point]::new(40,40))
-                        [LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)
+                        if ([LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)) { $sent++ }
                     }
                     Start-Sleep -Milliseconds 100
                 }
                 [uint32]$other = 0
                 [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$other)
                 $name = (Get-Process -Id $other -ErrorAction Ignore).ProcessName
-                Write-Host "::error::Launcher not active, foreground process $name"
+                Write-Host "::error::Launcher not active, foreground process $name, verified clicks=$sent received=$($Form.Tag)"
                 throw 'Test launcher did not receive foreground focus'
             }
             Wait-ClassicRunnerSetup
