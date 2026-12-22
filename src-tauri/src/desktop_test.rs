@@ -273,11 +273,7 @@ fn context_commands(w: &Window, page: &str) {
             document.body.innerHTML="{html}";
             const el=document.body.firstChild;
             if(el.tagName==='IMG'){{
-                const canvas=document.createElement('canvas');
-                canvas.width=4;canvas.height=3;
-                const ctx=canvas.getContext('2d');
-                ctx.fillStyle='#123456';ctx.fillRect(0,0,4,3);
-                el.src=canvas.toDataURL();
+                el.src='/sample.png';
             }}
             el.focus(); getSelection().removeAllRanges();
             if(el.tagName==='P')getSelection().selectAllChildren(el);
@@ -995,6 +991,12 @@ fn reload_cache(app: &AppHandle) {
                 return;
             }
             let (mime, cache, body) = match request.split_whitespace().nth(1) {
+                Some("/sample.png") => {
+                    let png = include_bytes!("../../tests/sample.png");
+                    write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",png.len()).unwrap();
+                    stream.write_all(png).unwrap();
+                    return;
+                }
                 Some("/version.css") => {
                     let hits = count.fetch_add(1, Ordering::SeqCst) + 1;
                     println!("::notice::Cache fixture stylesheet request {hits}");
@@ -1033,13 +1035,13 @@ fn reload_cache(app: &AppHandle) {
     });
     reload(&view).unwrap();
     eventually("Reload fetches fresh CSS", || loaded("second", 2));
-    stop.send(()).unwrap();
-    assert_eq!(server.join().unwrap(), 2);
     // The production offline page disallows images. Use the already loaded
     // loopback fixture to test a fully decoded image without weakening CSP.
     show(&view).unwrap();
     eventually("image fixture focused", || js(&view, "document.hasFocus()"));
     context_commands(&view, url("second").as_str());
+    stop.send(()).unwrap();
+    assert_eq!(server.join().unwrap(), 2);
     view.destroy().unwrap();
     println!("::notice::WebView2 reused CSS on navigation and fetched version 2 on Reload");
 }
