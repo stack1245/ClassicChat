@@ -566,17 +566,17 @@ if ($env:CHECK_CONTRAST -ne 'true') { Invoke-ClassicMenu 0 }
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
 
 try {
-if ($env:INTERACTION -match '^tray-(125|150|175)$') {
-    $ratio = [int]$Matches[1] / 100
-    $exePath = $process.MainModule.FileName
-    $target = [Windows.Rect]::new(64,72,384*$ratio,360*$ratio)
-    if (![ClassicTrayTest]::MoveWindow($mini,64,72,$target.Width,$target.Height,$true)) { throw 'Move failed' }
-    Wait-ClassicCondition 'custom companion frame' {
-        [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle -eq $target
-    }
-    Invoke-ClassicMenu 5
-    if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'First quit failed' }
-    $process = Start-Process -FilePath $exePath -WindowStyle Hidden -PassThru
+    if ($env:INTERACTION -match '^tray-(125|150|175)$') {
+        $ratio = [int]$Matches[1] / 100
+        $exePath = $process.MainModule.FileName
+        $target = [Windows.Rect]::new(64,72,384*$ratio,360*$ratio)
+        if (![ClassicTrayTest]::MoveWindow($mini,64,72,$target.Width,$target.Height,$true)) { throw 'Move failed' }
+        Wait-ClassicCondition 'custom companion frame' {
+            [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle -eq $target
+        }
+        Invoke-ClassicMenu 5
+        if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'First quit failed' }
+        $process = Start-Process -FilePath $exePath -WindowStyle Hidden -PassThru
         $AppProcessId = $process.Id
         Wait-ClassicCondition 'restart main' {
             $process.Refresh()
@@ -595,13 +595,13 @@ if ($env:INTERACTION -match '^tray-(125|150|175)$') {
             Write-Host "Restart frame $actual expected $target"
             if ($actual -ne $target) { throw 'Companion frame changed across restart' }
         }
-}
-Invoke-ClassicMenu 4
-Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }
-Invoke-ClassicMenu 5
-if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
-Write-Output 'PASS tray quit'
-if ($keyboardFailure) { throw $keyboardFailure }
+    }
+    Invoke-ClassicMenu 4
+    Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }
+    Invoke-ClassicMenu 5
+    if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw "Quit failed with exit code $($process.ExitCode)" }
+    Write-Output 'PASS tray quit'
+    if ($keyboardFailure) { throw $keyboardFailure }
 } finally {
     if ($process.Id -ne $Owner.Id -and !$process.HasExited) {
         Stop-Process -InputObject $process
