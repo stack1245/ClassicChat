@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 39fb239 캡처 대기 중 대화 전환과 설치본 검사
+
+[Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51006274515)에서 같은 입력란을 둔 채 주소를 변경하고 원래 주소로 되돌리면 이전 캡처가 붙지 않고 초안이 유지됐다. 주소를 바꾸지 않은 기록 갱신에서는 합성 PNG가 한 번만 전달됐다. 격리된 WebView2 시험이며 실제 대화 첨부를 확인한 것은 아니다. Navigation API가 없는 구형 런타임에서 replaceState 왕복은 미검증이다.
+
+[첫 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51006274562)는 macOS 오프라인 화면과 ARM64 초기 포커스에서, [두 번째 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51008262508)는 Intel Mac 미니 창 로그인 진입에서 실패했다. 시험에 오프라인 화면의 Try again 1회와 비활성 메인 창 명시적 재호출을 추가했다. 로그인 버튼은 접근성 이름 또는 표시 문구와 실제 클릭 위치의 안정성을 확인한다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51010220857)가 통과했다. ARM64 150%에서는 최초 포커스가 없어 메인 창을 재호출한 뒤 단축키를 검사했다. 최초 실행 시 항상 포커스를 받는지는 미확인이다. Windows x64·ARM64 EXE와 macOS Universal DMG의 SHA256SUMS.txt 대조를 통과했다. 통합 ZIP SHA-256은 `195eb5f25ee301df9836880701c58adab941e34dfe3d16995e4e8335660c3504`다.
+
 ## 72f19c0 배율별 미니 창 복원과 설치본 재검증
 
 [첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51001052701)에서 Windows x64의 단축키 호출과 macOS 15의 미니 창 Google 로그인 진입이 실패했다. 후자는 사이트 추가 확인 화면이 관찰됐다. Windows 중복 실행 복원 후 기존 웹뷰의 포커스를 100ms 간격으로 세 번 확인하도록 시험을 수정했다. [재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51003006966)는 macOS 로그인 진입을 포함해 통과했다. 최초 실패의 재발 가능성은 남아 있다.
