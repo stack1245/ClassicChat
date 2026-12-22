@@ -53,11 +53,26 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         [PropertyCondition]::new([AutomationElement]::NameProperty,$title))
     $edit = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
     $inputs = @()
+    $dismissedCookies = $false
     for ($i=0;$i -lt 80;$i++) {
         Start-Sleep -Milliseconds 500
         try {
             $window = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,$filter)
             if (!$window -or $window.Current.IsOffscreen) { continue }
+            if (!$dismissedCookies -and $env:CHECK_LOGIN_CANCEL -eq 'true') {
+                $buttons = $window.FindAll([TreeScope]::Descendants,
+                    [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button))
+                $reject = @($buttons | Where-Object {
+                    !$_.Current.IsOffscreen -and $_.Current.IsEnabled -and
+                        $_.Current.Name -in 'Reject non-essential','Reject non-essential cookies','Reject all'
+                })
+                if ($reject.Count -eq 1) {
+                    $reject[0].GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+                    $dismissedCookies = $true
+                    Write-Host '::notice::Dismissed optional cookie prompt on disposable profile'
+                    continue
+                }
+            }
             $inputs = @($window.FindAll([TreeScope]::Descendants,$edit) | Where-Object {
                 !$_.Current.IsOffscreen -and !$_.Current.IsPassword -and $_.Current.IsEnabled
             })
@@ -94,6 +109,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
                 [AutomationElement]::NameProperty,'Unable to connect'))
             Write-Host "::error::Access interstitials=$interstitial offline=$($null -ne $offline)"
             Write-Host "::error::Window visible=$(!$window.Current.IsOffscreen) documents=$($docs.Count) chatDocuments=$chat"
+            if ($inputs.Count -eq 1) {
+                $account = $inputs[0].Current.Name -match 'email|phone|Apple ID|Apple Account'
+                Write-Host "::error::Account field=$account focused=$($inputs[0].Current.HasKeyboardFocus) bounds=$($inputs[0].Current.BoundingRectangle)"
+            }
         }
         Write-Host "::error::No unique draft editor in $title write=$WriteDraft visibleInputs=$($inputs.Count)"
         throw "No unique editor in $title"
