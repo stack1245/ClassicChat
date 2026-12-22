@@ -117,20 +117,25 @@ public static class LaunchFocus {
                 $deadline = [Diagnostics.Stopwatch]::StartNew()
                 $quiet = [Diagnostics.Stopwatch]::StartNew()
                 $last = ''
-                while ($quiet.ElapsedMilliseconds -lt 3000 -and $deadline.Elapsed.TotalSeconds -lt 90) {
+                while ($quiet.Elapsed.TotalSeconds -lt 10 -and $deadline.Elapsed.TotalSeconds -lt 150) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
                     $pending = Get-Process -Name wsl -ErrorAction Ignore
-                    if ($pending -or $foregroundName -in 'wsl','WindowsTerminal') {
+                    if ($pending -or $foregroundName -in 'wsl','WindowsTerminal','OneDrive','WWAHost') {
                         $quiet.Restart()
                         if ($last -ne $foregroundName) {
                             Write-Host "::notice::Waiting for runner setup, foreground=$foregroundName WSL processes=$(@($pending).Count)"
                             $last = $foregroundName
                         }
+                    } elseif ($foregroundName -ne $last) {
+                        $last = $foregroundName
+                        $quiet.Restart()
                     }
                     Start-Sleep -Milliseconds 250
                 }
+                Write-Host "::notice::Setup wait $([int]$deadline.Elapsed.TotalSeconds)s, stable $([int]$quiet.Elapsed.TotalSeconds)s, foreground=$last"
+                if ($quiet.Elapsed.TotalSeconds -lt 10) { throw 'Runner setup still owns the desktop' }
             }
             function Show-ClassicTestLauncher([Windows.Forms.Form]$Form) {
                 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
@@ -141,14 +146,21 @@ public static class LaunchFocus {
                 $Form.TopMost = $true
                 $Form.Show()
                 $Form.Activate()
-                for ($n=0;$n -lt 100;$n++) {
+                $stable = 0
+                for ($n=0;$n -lt 200;$n++) {
                     [Windows.Forms.Application]::DoEvents()
                     if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) {
                         $Form.TopMost = $false
                         [Windows.Forms.Application]::DoEvents()
-                        if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) { return }
-                    }
-                    if ($n % 10 -eq 9) {
+                        if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) {
+                            $stable++
+                            if ($stable -ge 5) { return }
+                        } else { $stable = 0 }
+                    } else { $stable = 0 }
+                    if (!$stable -and $n % 10 -eq 9) {
+                        $Form.TopMost = $true
+                        $Form.Activate()
+                        [Windows.Forms.Application]::DoEvents()
                         $point = $Form.PointToScreen([Drawing.Point]::new(40,40))
                         [LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)
                     }
