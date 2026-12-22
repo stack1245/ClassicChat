@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 3f1568f 트레이 로그아웃과 앱 웹 데이터 정리
+
+Windows 원본은 웹 세션 데이터를 지우고 프로세스를 다시 시작한다. ClassicChat은 트레이 로그아웃을 명시적으로 선택할 때 미니 창·인증 팝업·캡처 창을 닫고 WebView2 또는 WKWebView의 앱 전용 웹 데이터를 지운 후 기존 메인 창에서 서비스 로그아웃 주소를 연다. 프로세스 재시작은 구현하지 않았다. Windows에서 정리 API가 실패하면 오류를 기록하고 서비스 로그아웃을 시도한다.
+
+[Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51019662965)와 [macOS 15 Intel·Apple Silicon 통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51021835562)에서 앱 재시작과 창 간 공유를 거친 localStorage·IndexedDB 시험값이 로그아웃 후 새 미니 창에서 사라짐을 확인했다. Windows는 메인 창이 오프라인 화면일 때 시작했다. 실제 인증 쿠키의 무효화와 서버 세션 종료는 검증하지 않았다.
+
+[이전 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51019662842)에서 Apple Silicon의 Google 계정 입력 화면 도달 검사가 실패했다. 제공자 버튼이 활성화되고 위치가 1초간 유지된 뒤 한 번 클릭하는 검사로 변경해 통과했다. 설치 파일 세 종과 SHA256SUMS.txt를 대조했다. 통합 ZIP SHA-256은 `2a2aa4298a4e287c215209cf61490520bc20de0e1a4a28e0581553ae0e59e1ac`다.
+
 ## a236669 Windows 최초 실행 포커스와 로그인 취소
 
 [통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51012538446)에서 설치본을 일반 창으로 시작하고 포커스를 얻기 위한 중복 실행을 제거했다. Windows x64 두 검사와 ARM64 100·125·150·175% 모두 최초 메인 창의 WebView 포커스와 500ms 뒤 포커스를 확인했다. 시험 실행 조건을 변경한 결과이며 이전 포커스 실패의 원인을 확정하지 않았다.
