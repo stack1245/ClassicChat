@@ -199,6 +199,26 @@ fn local_selection(app: &AppHandle) {
         eventually("local selection test page", || {
             js(&w, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete' && document.hasFocus()")
         });
+        if label == "mini" {
+            let main = app.get_webview_window("main").unwrap();
+            let check_zoom = |percent: u32| {
+                let script = format!(
+                    "Math.abs(devicePixelRatio - {} * {percent}/100) < 0.005",
+                    w.scale_factor().unwrap()
+                );
+                eventually("both browsers share zoom", || {
+                    js(&w, &script) && js(&main, &script)
+                });
+            };
+            check_zoom(110);
+            assert!(hosted_keys(&w, &[0x11, 0xbd]));
+            check_zoom(100);
+            assert!(hosted_keys(&w, &[0x11, 0xbd]));
+            check_zoom(90);
+            assert!(hosted_keys(&w, &[0x11, 0x30]));
+            check_zoom(100);
+            println!("::notice::Companion inherited 110% and both views followed 100%, 90%, reset");
+        }
         check_recall(app, &w);
         check_frame_repair(
             &w,
@@ -263,6 +283,18 @@ fn local_selection(app: &AppHandle) {
                 });
             }
             println!("::notice::{label} {tag} selection and copy x5");
+        }
+        if label == "main" {
+            assert!(hosted_keys(&w, &[0x11, 0xbb]));
+            eventually("main zoom before companion creation", || {
+                js(
+                    &w,
+                    &format!(
+                        "Math.abs(devicePixelRatio - {} * 1.1) < 0.005",
+                        w.scale_factor().unwrap()
+                    ),
+                )
+            });
         }
     }
 }

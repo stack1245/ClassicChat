@@ -149,9 +149,51 @@ pub(super) fn dispatch(app: &AppHandle, action: &'static str) {
 }
 
 #[cfg(windows)]
+#[derive(Default)]
+struct Zoom(std::sync::atomic::AtomicI32);
+
+#[cfg(windows)]
+impl Zoom {
+    // Store tenths relative to 100% to avoid accumulating rounding errors.
+    fn adjust(&self, action: &str) {
+        use std::sync::atomic::Ordering::SeqCst;
+        // Both WebView2 accelerator handlers run on the same UI thread.
+        let next = match action {
+            "zoom-in" => (self.0.load(SeqCst) + 1).min(40),
+            "zoom-out" => (self.0.load(SeqCst) - 1).max(-5),
+            "zoom-reset" => 0,
+            _ => return,
+        };
+        self.0.store(next, SeqCst);
+    }
+
+    fn factor(&self) -> f64 {
+        f64::from(10 + self.0.load(std::sync::atomic::Ordering::SeqCst)) / 10.
+    }
+}
+
+#[cfg(windows)]
+fn sync_zoom(app: &AppHandle) {
+    let factor = app.state::<Zoom>().factor();
+    for label in ["main", "mini"] {
+        if let Some(chat) = app.get_webview_window(label) {
+            if let Err(error) = chat.set_zoom(factor) {
+                eprintln!("{label} zoom: {error}");
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
 pub(super) fn shortcut(key: u32, ctrl: bool, shift: bool, extra: bool) -> Option<&'static str> {
-    if ctrl && !extra && !shift && key == 0xbc {
-        return Some("settings");
+    if ctrl && !extra {
+        match key {
+            0xbb | 0x6b => return Some("zoom-in"),
+            0xbd | 0x6d if !shift => return Some("zoom-out"),
+            0x30 | 0x60 if !shift => return Some("zoom-reset"),
+            0xbc if !shift => return Some("settings"),
+            _ => {}
+        }
     }
     if !ctrl || !shift || extra {
         return None;
@@ -172,6 +214,11 @@ pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
     };
     let is_mini = window.label() == "mini";
     let app = window.app_handle().clone();
+    app.manage(Zoom::default());
+    let factor = app.state::<Zoom>().factor();
+    if factor != 1. {
+        window.set_zoom(factor)?;
+    }
     window.with_webview(move |platform| {
         let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
@@ -201,7 +248,16 @@ pub(super) fn bind(window: &super::Window) -> tauri::Result<()> {
             unsafe {
                 args.SetHandled(true)?;
             }
-            if !status.WasKeyDown.as_bool() {
+            if matches!(action, "zoom-in" | "zoom-out" | "zoom-reset") {
+                app.state::<Zoom>().adjust(action);
+                // Leave WebView2's synchronous accelerator callback before
+                // changing either controller. Always apply the latest value.
+                let owner = app.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let app = owner.clone();
+                    let _ = owner.run_on_main_thread(move || sync_zoom(&app));
+                });
+            } else if !status.WasKeyDown.as_bool() {
                 if matches!(action, NEW | OPEN) {
                     dispatch(&app, action);
                 } else {
@@ -253,6 +309,9 @@ fn exact_shortcuts() {
                 (0x4d, 3) => Some(OPEN),
                 (0x53, 3) => Some(super::capture::ID),
                 (0xbc, 1) => Some("settings"),
+                (0xbb | 0x6b, 1 | 3) => Some("zoom-in"),
+                (0xbd | 0x6d, 1) => Some("zoom-out"),
+                (0x30 | 0x60, 1) => Some("zoom-reset"),
                 _ => None,
             };
             assert_eq!(
@@ -261,6 +320,25 @@ fn exact_shortcuts() {
             );
         }
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn zoom_steps_and_bounds() {
+    let zoom = Zoom::default();
+    assert_eq!(zoom.factor(), 1.);
+    for _ in 0..60 {
+        zoom.adjust("zoom-in");
+    }
+    assert_eq!(zoom.factor(), 5.);
+    zoom.adjust("zoom-out");
+    assert_eq!(zoom.factor(), 4.9);
+    for _ in 0..60 {
+        zoom.adjust("zoom-out");
+    }
+    assert_eq!(zoom.factor(), 0.5);
+    zoom.adjust("zoom-reset");
+    assert_eq!(zoom.factor(), 1.);
 }
 
 pub(super) fn install(app: &AppHandle) -> tauri::Result<()> {
