@@ -186,7 +186,11 @@ public static class LaunchFocus {
                         } else { $stable = 0 }
                     } else { $stable = 0 }
                     if (!$stable -and $n % 10 -eq 9) {
+                        # Reinsert our form above other topmost windows. Reassigning
+                        # true alone is a no-op when the runner covers it.
+                        $Form.TopMost = $false
                         $Form.TopMost = $true
+                        $Form.BringToFront()
                         $Form.Activate()
                         [Windows.Forms.Application]::DoEvents()
                         if ($n % 50 -eq 49) {

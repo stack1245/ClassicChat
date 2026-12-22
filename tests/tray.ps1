@@ -437,9 +437,14 @@ function Invoke-ClassicMenu([int]$Index) {
     Start-Sleep -Milliseconds 600
     Write-Output "Invoked $($labels[$Index])"
 }
-function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
-    Wait-ClassicCondition "$Label browser focused before minimize" {
-        [ClassicTrayTest]::FocusedBrowser($Window) -ne [IntPtr]::Zero
+function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
+    try {
+        Wait-ClassicCondition "$Label browser focused before minimize after $phase" {
+            [ClassicTrayTest]::FocusedBrowser($Window) -ne [IntPtr]::Zero
+        }
+    } catch {
+        [ClassicTrayTest]::ReportFocus($Window)
+        throw
     }
     $browser = [ClassicTrayTest]::FocusedBrowser($Window)
     if (!$browser.ToInt64()) { throw 'Browser lost focus' }
@@ -507,7 +512,7 @@ function Test-ClassicKeys {
         [ClassicTrayTest]::FocusedBrowser($main) -eq $browser
     }
     Write-Host '::notice::Initial main WebView focused without recall'
-    Test-ClassicRecall $main 'main'
+    Test-ClassicRecall $main 'main' 'initial launch'
     [ClassicTrayTest]::Launcher($main)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -519,7 +524,7 @@ function Test-ClassicKeys {
     Write-Host "First visible companion observed after $($timer.ElapsedMilliseconds) ms from launcher return"
     Test-ClassicCompanionFrame $mini
     if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
-    Test-ClassicRecall $mini 'mini'
+    Test-ClassicRecall $mini 'mini' 'shortcut'
     Test-ClassicCompanionFrame $mini
     [ClassicTrayTest]::Launcher($mini)
     Wait-ClassicCondition 'Alt+Space hides companion and returns focus to main' {
@@ -624,7 +629,7 @@ if (![ClassicTrayTest]::CloseChatMain($AppProcessId)) { throw 'Initial close fai
 Wait-ClassicCondition 'hidden' { ![ClassicTrayTest]::IsWindowVisible($main) }
 Invoke-ClassicMenu 2
 Wait-ClassicCondition 'main restored' { [ClassicTrayTest]::IsWindowVisible($main) }
-Test-ClassicRecall $main 'main'
+Test-ClassicRecall $main 'main' 'tray menu'
 Invoke-ClassicMenu 3
 Wait-ClassicCondition 'mini opened' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
 $mini = Find-ClassicWindow 'mini'
@@ -632,7 +637,7 @@ $mini = Find-ClassicWindow 'mini'
 Wait-ClassicCondition 'left release hides only companion' { ![ClassicTrayTest]::IsWindowVisible($mini) -and [ClassicTrayTest]::IsWindowVisible($main) }
 [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
 Wait-ClassicCondition 'left release restores same companion' { (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($main) }
-Test-ClassicRecall $mini 'mini'
+Test-ClassicRecall $mini 'mini' 'tray click'
 if ($env:CHECK_DISPLAY_CHANGE -eq 'true') {
     & "$PSScriptRoot/display-scale.ps1" -ResolutionOnly
     if (![ClassicTrayTest]::MoveWindow($mini,60,60,800,500,$true)) { throw 'Resize failed' }
