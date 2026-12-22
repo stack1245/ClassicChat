@@ -444,6 +444,25 @@ fn synthetic_capture(app: &AppHandle) {
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
     let finish = paste.replace("__PNG__", png);
     assert!(js(&picker, &begin));
+    assert!(js(
+        &picker,
+        r#"(()=>{
+        const url=location.href;
+        history.replaceState(history.state,'',url+'#other-chat');
+        history.replaceState(history.state,'',url);
+        return location.href===url;
+    })()"#
+    ));
+    assert!(!js(&picker, &finish));
+    assert!(js(
+        &picker,
+        "received===0 && document.querySelector('textarea').value==='draft'"
+    ));
+    assert!(js(&picker, &begin));
+    assert!(js(
+        &picker,
+        "(history.replaceState(history.state,'',location.href),true)"
+    ));
     assert!(js(&picker, &finish));
     assert!(!js(&picker, &finish));
     assert!(js(
