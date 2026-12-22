@@ -382,30 +382,40 @@ fn task(args: &[String]) -> Option<&str> {
     }
 }
 fn main() {
-    // WebView2 creation can pump messages. Return from WM_HOTKEY before
-    // building a companion, and serialize presses even during a cold start.
+    // WebView2 creation pumps messages. Keep it out of both WM_HOTKEY and
+    // synchronous WM_COPYDATA handlers, preserving request order.
     #[cfg(windows)]
-    let (launch, requests) = std::sync::mpsc::channel::<AppHandle>();
+    enum Launch {
+        Shortcut,
+        ShowCompanion,
+    }
+    #[cfg(windows)]
+    let (launch, requests) = std::sync::mpsc::channel::<(AppHandle, Launch)>();
+    #[cfg(windows)]
+    let instance_launch = launch.clone();
     #[cfg(windows)]
     std::thread::spawn(move || {
-        for app in requests {
-            if let Err(error) = toggle(&app, &snapshot(&app).launcher_target) {
+        for (app, request) in requests {
+            let result = match request {
+                Launch::Shortcut => toggle(&app, &snapshot(&app).launcher_target),
+                Launch::ShowCompanion => match app.get_webview_window("mini") {
+                    Some(w) => show(&w),
+                    None => toggle(&app, "mini"),
+                },
+            };
+            if let Err(error) = result {
                 eprintln!("Launcher: {error}");
             }
         }
     });
     let result = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
+        .plugin(tauri_plugin_single_instance::init(move |app, _args, _| {
             #[cfg(windows)]
             match task(&_args) {
                 Some(jumplist::STARTUP) => return,
                 Some(jumplist::QUIT) => return quit(app),
                 Some(jumplist::MINI) => {
-                    if let Some(w) = app.get_webview_window("mini") {
-                        let _ = show(&w);
-                    } else {
-                        let _ = toggle(app, "mini");
-                    }
+                    let _ = instance_launch.send((app.clone(), Launch::ShowCompanion));
                     return;
                 }
                 Some(jumplist::RELOAD) => {
@@ -448,7 +458,7 @@ fn main() {
                     };
                     if trigger {
                         #[cfg(windows)]
-                        let _ = launch.send(app.clone());
+                        let _ = launch.send((app.clone(), Launch::Shortcut));
                         #[cfg(not(windows))]
                         let _ = toggle(app, &snapshot(app).launcher_target);
                     }
