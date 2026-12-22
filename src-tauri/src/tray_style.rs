@@ -30,6 +30,11 @@ pub fn install() {
     }
 }
 
+thread_local! {
+    // WM_MEASUREITEM supplies the command ID but no menu handle.
+    static LAST_COMMAND: std::cell::Cell<u32> = const { std::cell::Cell::new(u32::MAX) };
+}
+
 unsafe fn prepare(menu: HMENU) {
     let mut contrast = HIGHCONTRASTW {
         cbSize: size_of::<HIGHCONTRASTW>() as u32,
@@ -43,7 +48,12 @@ unsafe fn prepare(menu: HMENU) {
     )
     .is_err()
         || contrast.dwFlags.contains(HCF_HIGHCONTRASTON);
-    for i in 0..GetMenuItemCount(Some(menu)) {
+    let count = GetMenuItemCount(Some(menu));
+    if count <= 0 {
+        return;
+    }
+    LAST_COMMAND.set(GetMenuItemID(menu, count - 1));
+    for i in 0..count {
         let mut item = MENUITEMINFOW {
             cbSize: size_of::<MENUITEMINFOW>() as u32,
             fMask: MIIM_FTYPE,
@@ -77,8 +87,13 @@ unsafe extern "system" fn popup(
         WM_MEASUREITEM if wp.0 == 0 && lp.0 != 0 => {
             let item = &mut *(lp.0 as *mut MEASUREITEMSTRUCT);
             if item.CtlType == ODT_MENU {
-                item.itemWidth = px(242) as u32;
-                item.itemHeight = px(28) as u32;
+                // Windows adds its native gutter and border outside these dimensions.
+                item.itemWidth = px(247) as u32;
+                item.itemHeight = px(if item.itemID == LAST_COMMAND.get() {
+                    33
+                } else {
+                    28
+                }) as u32;
                 return LRESULT(1);
             }
         }
@@ -108,6 +123,7 @@ unsafe extern "system" fn popup(
                 SetTextColor(item.hDC, COLORREF(if dark { 0xffffff } else { 0 }));
                 let mut rect = item.rcItem;
                 rect.left += px(10);
+                rect.bottom = rect.top + px(22);
                 DrawTextW(
                     item.hDC,
                     &mut text[..len.max(0) as usize],
