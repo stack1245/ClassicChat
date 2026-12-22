@@ -472,9 +472,27 @@ fn check_login(app: &AppHandle) {
                         [b.innerText,b.getAttribute('aria-label')].filter(Boolean).some(text =>
                             [provider,'Continue with '+provider,'Sign in with '+provider,'Log in with '+provider]
                                 .includes(text.trim().replace(/\s+/g,' ')))))];
-                if (!controls.every(group=>group.some(visible))) return false;
+                if (!controls.every(group=>group.some(visible))) {
+                    delete window.__providerReady;
+                    return false;
+                }
                 const provider = '@provider@';
-                if (provider) controls[provider==='Google'?1:2].find(visible).click();
+                if (provider) {
+                    const choice = controls[provider==='Google'?1:2].find(visible);
+                    if (choice.closest('[inert],[aria-disabled=true],[aria-busy=true]')) {
+                        delete window.__providerReady;
+                        return false;
+                    }
+                    // Wait for the dialog to settle before the single provider click.
+                    const r = choice.getBoundingClientRect();
+                    const pos = [r.x,r.y,r.width,r.height].map(Math.round).join(',');
+                    if (window.__providerReady?.pos !== pos) {
+                        window.__providerReady = {pos, since:performance.now()};
+                        return false;
+                    }
+                    if (performance.now()-window.__providerReady.since < 1000) return false;
+                    choice.click();
+                }
                 return true;
             })()"#.replace("@provider@", &provider).as_str(),
             ) {
@@ -502,6 +520,16 @@ fn check_login(app: &AppHandle) {
                         thread::sleep(Duration::from_millis(100));
                     }
                     if !found {
+                        for view in app.webview_windows().values() {
+                            let stage = match view.url() {
+                                Ok(url) if offline::local(&url) => "offline",
+                                Ok(url) if url.host_str() == Some("chatgpt.com") => "chat",
+                                Ok(url) if url.host_str() == Some("auth.openai.com") => "auth",
+                                Ok(url) if origins.contains(&url.origin().ascii_serialization().as_str()) => "provider",
+                                _ => "other",
+                            };
+                            println!("::notice::Login stage {stage} visible={}", view.is_visible().unwrap_or(false));
+                        }
                         println!("::error::Account input unavailable window={label} provider={provider} reachedOrigin={reached}");
                         panic!("Provider account input unavailable");
                     }
