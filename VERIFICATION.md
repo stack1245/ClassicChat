@@ -2,6 +2,16 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## b914de1 Windows Reload와 미니 창 초안
+
+Windows 원본 1.2026.190은 설정에 따라 미니 창을 새로고침하거나 초기화한다. ClassicChat은 트레이와 작업 표시줄에서 같은 명령을 사용한다. 기본적으로 열려 있는 두 창에 캐시를 무시하는 새로고침을 요청하며 WebView2 호출 실패 시 일반 새로고침을 사용한다. 오프라인 화면은 기존 재시도 경로를 유지한다. [무조건 새로고침한 시험](https://github.com/Stack1245/ClassicChat/actions/runs/51028085012)에서 미니 창 초안을 다시 복사하지 못해 입력 내용, 선택 영역, 첨부 또는 응답 중 표시가 감지되면 미니 문서를 유지한다. 이 예외가 원본과 일치하는지, 네트워크 캐시가 실제로 사용되지 않았는지는 미확인이다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51040412208)에서 Windows 6개 작업이 빈 상태에서 기존 창의 두 문서 교체를 확인했다. ARM64는 임시 호스트의 활성 시험 창에서 실행했다. Intel Mac 미니 창은 오프라인 화면에서 Try again을 한 번 사용했다. 통합 ZIP SHA-256은 `29ba3d08bfc923edebe6ab4374132bb3f4629a021d5d2ce3bc558480360754d4`다. 아래 세 검사는 같은 ZIP과 설치 파일 3종의 해시를 확인했다.
+
+- [메뉴 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51042536782) 통과. x64와 ARM64 모두 트레이에서 빈 두 문서를 교체하고, 미니 초안이 있을 때는 메인 문서만 교체했다. 재호출과 두 번째 Reload 후 선택 문자열 456과 초안 전문을 확인했다. 작업 표시줄 검사는 메인 문서 교체, 미니 창 호출과 종료를 포함한다.
+- [업그레이드 및 재설치 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51042536642) 통과.
+- [첫 로그인 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51042536699) 중 ARM64 세 건이 초안 단계에서 실패했다. 선택 쿠키 안내 처리를 추가한 [재검사 8건](https://github.com/Stack1245/ClassicChat/actions/runs/51044088170)이 통과했다. 재검사에서 안내 처리 기록은 없어 최초 원인을 확정하지 않았다. 실제 계정 로그인과 메시지 전송은 포함하지 않는다.
+
 ## 98a1cac Windows 로그아웃 후 프로세스 재시작
 
 Windows에서 트레이 로그아웃으로 WebView2 데이터 정리가 성공하면 창 상태를 저장하고 앱을 재시작한다. 정리 API 실패 시 기존 서비스 로그아웃 주소로 이동한다. macOS 동작은 이전과 같다.
