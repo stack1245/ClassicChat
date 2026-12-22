@@ -101,15 +101,27 @@ public static class LaunchFocus {
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
-    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(long point);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int x,y; }
+    [DllImport("user32.dll")] static extern bool LogicalToPhysicalPointForPerMonitorDPI(IntPtr hwnd,ref Point point);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPhysicalPoint(Point point);
+    [DllImport("user32.dll")] static extern bool SetPhysicalCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern bool GetPhysicalCursorPos(out Point point);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
-    public static bool ClickLauncher(IntPtr form,int x,int y) {
-        long point=((long)y<<32)|(uint)x;
-        if (WindowFromPoint(point)!=form || !SetCursorPos(x,y) || WindowFromPoint(point)!=form) return false;
+    public static string ClickLauncher(IntPtr form,int x,int y) {
+        var point=new Point {x=x,y=y};
+        if (!LogicalToPhysicalPointForPerMonitorDPI(form,ref point)) return "conversion failed";
+        var hit=WindowFromPhysicalPoint(point);
+        if (hit!=form) {
+            GetWindowThreadProcessId(hit,out uint pid);
+            return $"obscured by PID {pid}, DPI={GetDpiForWindow(form)}, logical={x},{y} physical={point.x},{point.y}";
+        }
+        if (!SetPhysicalCursorPos(point.x,point.y)) return "cursor unavailable";
+        if (!GetPhysicalCursorPos(out Point actual) || actual.x!=point.x || actual.y!=point.y ||
+            WindowFromPhysicalPoint(actual)!=form) return "cursor target changed";
         mouse_event(2,0,0,0,UIntPtr.Zero);
         mouse_event(4,0,0,0,UIntPtr.Zero);
-        return true;
+        return "sent";
     }
 }
 '@
@@ -155,6 +167,7 @@ public static class LaunchFocus {
                 $Form.Tag = 0
                 $Form.Add_MouseDown({ param($sender,$eventArgs) $sender.Tag = 1 + [int]$sender.Tag })
                 $sent = 0
+                $result = 'no attempt'
                 $Form.Show()
                 $Form.Activate()
                 $stable = 0
@@ -180,14 +193,15 @@ public static class LaunchFocus {
                             [Windows.Forms.Application]::DoEvents()
                         }
                         $point = $Form.PointToScreen([Drawing.Point]::new(40,40))
-                        if ([LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)) { $sent++ }
+                        $result = [LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)
+                        if ($result -eq 'sent') { $sent++ }
                     }
                     Start-Sleep -Milliseconds 100
                 }
                 [uint32]$other = 0
                 [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$other)
                 $name = (Get-Process -Id $other -ErrorAction Ignore).ProcessName
-                Write-Host "::error::Launcher not active, foreground process $name, verified clicks=$sent received=$($Form.Tag)"
+                Write-Host "::error::Launcher not active, foreground process $name, verified clicks=$sent received=$($Form.Tag), last=$result"
                 throw 'Test launcher did not receive foreground focus'
             }
             Wait-ClassicRunnerSetup
