@@ -974,7 +974,7 @@ fn native_windows() {
                         toggle(&b, "mini").unwrap();
                         for label in ["main", "mini"] {
                             let w = b.get_webview_window(label).unwrap();
-                            eventually(&format!("removed monitor recovery {label}"), || {
+                            let accessible = || {
                                 let pos = w.outer_position().unwrap();
                                 let size = w.outer_size().unwrap();
                                 w.available_monitors().unwrap().iter().any(|monitor| {
@@ -985,6 +985,18 @@ fn native_windows() {
                                         && pos.y >= area.position.y - 10
                                         && pos.y + 32 < area.position.y + area.size.height as i32
                                 })
+                            };
+                            eventually(&format!("removed monitor recovery {label}"), accessible);
+                            w.hide().unwrap();
+                            let edge = w.available_monitors().unwrap().iter().map(|m| {
+                                m.position().x + m.size().width as i32
+                            }).max().unwrap();
+                            let y = w.outer_position().unwrap().y;
+                            w.set_position(tauri::PhysicalPosition::new(edge - 1, y)).unwrap();
+                            eventually("hidden window left on removed display", || !accessible());
+                            show(&w).unwrap();
+                            eventually(&format!("recalled window recovered {label}"), || {
+                                w.is_visible().unwrap() && accessible()
                             });
                         }
                     } else if restart {

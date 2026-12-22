@@ -180,7 +180,7 @@ pub(super) fn center(w: &Window) -> tauri::Result<()> {
 
 // Allow the invisible resize frame above a snapped window. A thin sliver
 // behind the taskbar or at a screen edge is not a usable drag target.
-pub(super) fn reachable(
+fn reachable(
     pos: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
     origin: PhysicalPosition<i32>,
@@ -192,6 +192,24 @@ pub(super) fn reachable(
     let visible = (x + i64::from(size.width)).min(i64::from(work.width)) - x.max(0);
     let px = |units: f64| (units * scale).round() as i64;
     visible >= px(96.) && y >= -px(10.) && y + px(32.) <= i64::from(work.height)
+}
+
+pub(super) fn recover(w: &Window) -> tauri::Result<()> {
+    if w.is_maximized()? || w.is_fullscreen()? || w.is_minimized()? {
+        return Ok(());
+    }
+    let pos = w.outer_position()?;
+    let size = w.outer_size()?;
+    let monitors = w.available_monitors()?;
+    if monitors.is_empty()
+        || monitors.iter().any(|m| {
+            let area = m.work_area();
+            reachable(pos, size, area.position, area.size, m.scale_factor())
+        })
+    {
+        return Ok(());
+    }
+    center(w)
 }
 
 #[test]

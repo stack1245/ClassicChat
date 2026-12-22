@@ -189,16 +189,7 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     #[cfg(windows)]
     companion::bind(&w)?;
     configure_bounds(app, &w)?;
-    {
-        let pos = w.outer_position()?;
-        let size = w.outer_size()?;
-        if !w.available_monitors()?.iter().any(|m| {
-            let area = m.work_area();
-            placement::reachable(pos, size, area.position, area.size, m.scale_factor())
-        }) {
-            placement::center(&w)?;
-        }
-    }
+    placement::recover(&w)?;
     Ok(w)
 }
 fn show(w: &Window) -> tauri::Result<()> {
@@ -207,6 +198,10 @@ fn show(w: &Window) -> tauri::Result<()> {
     }
     if w.label() == "mini" {
         placement::prepare(w, false)?;
+    }
+    // The monitor layout can change while a window is hidden in the tray.
+    if matches!(w.label(), "main" | "mini") {
+        placement::recover(w)?;
     }
     w.show()?;
     w.set_focus()?;

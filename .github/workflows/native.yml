@@ -1,5 +1,9 @@
 name: Windows native interaction
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src-tauri/src/placement.rs, src-tauri/src/desktop_test.rs]
 permissions:
   contents: read
 jobs:
