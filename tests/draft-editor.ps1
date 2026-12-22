@@ -45,6 +45,14 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         [System.Windows.Forms.SendKeys]::SendWait('^v')
         Start-Sleep -Seconds 2
     }
+    if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+        $pattern = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
+        $editorText = $pattern.DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+        if ($editorText -cne $expected) {
+            Write-Host "::error::Editor mismatch in $title write=$WriteDraft length=$($editorText.Length)"
+            throw 'Unexpected login draft in editor'
+        }
+    }
     Set-Clipboard -Value 'reset'
     [System.Windows.Forms.SendKeys]::SendWait('^a')
     Start-Sleep -Milliseconds 400
@@ -54,7 +62,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         $actual = Get-Clipboard -Raw
         if ($actual -cne 'reset') { break }
     }
-    if ($actual -cne $expected) { throw "Draft mismatch in $title length=$($actual.Length) reset=$($actual -ceq 'reset')" }
+    if ($actual -cne $expected) {
+        Write-Host "::error::Draft copy mismatch in $title write=$WriteDraft length=$($actual.Length) reset=$($actual -ceq 'reset')"
+        throw 'Unexpected clipboard result'
+    }
     Write-Host "PASS draft $title write=$WriteDraft"
     if ($SelectSuffix) {
         if (!$inputs[0].Current.HasKeyboardFocus) { throw 'Focus lost before selection' }

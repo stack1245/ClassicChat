@@ -117,6 +117,7 @@ for ($attempt=0;$attempt -lt 40;$attempt++) {
 }
 if (!$mini -or $mini.Current.IsOffscreen) { throw 'Visible companion not found' }
 if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+    $draft = 'unsent companion draft 584'
     Test-Editor 'Mini Chat' $draft -WriteDraft
     Test-LoginEntry ([IntPtr]$mini.Current.NativeWindowHandle) 'mini' -Cancel
     Test-Editor 'Mini Chat' $draft
