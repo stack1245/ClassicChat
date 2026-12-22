@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## b806a87 Windows 해상도 변경과 미니 창
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50997446936)와 [네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50997446796)가 통과했다. Windows 11 ARM64 설치본에서 1920×1080 화면에 너비 800픽셀로 미니 창을 열고 1024×768로 전환했다. 재호출 없이 동일한 창 핸들이 표시된 상태로 너비가 500픽셀로 줄었다. 원본 Windows 앱의 작업 영역 너비 절반에서 12를 빼는 계산과 일치한다. 물리 모니터 분리와 서로 다른 배율의 모니터 간 이동은 별도 확인 대상이다.
+
+Windows x64·ARM64 EXE와 macOS Universal DMG의 SHA256SUMS.txt 대조가 통과했다. 통합 ZIP SHA-256은 `fdb3ca30364b78da62ce3d03c2fb45f4fa1b84c8385cb088380bf59b8b8f234e`다.
+
 ## 4217283 업그레이드와 Windows 프로필 식별자 유지
 
 [실행 50996196734](https://github.com/Stack1245/ClassicChat/actions/runs/50996196734)에서 통합 ZIP과 설치 파일별 해시를 검증한 뒤 네 환경 모두 통과했다. Windows x64와 macOS 15 Intel·Apple Silicon에서 v0.1.0을 후보로 업그레이드해 사용자 지정 설정과 창 상태 유지를 확인했다. Windows ARM64는 v0.1.0 설치본이 없어 후보를 재설치했다.
