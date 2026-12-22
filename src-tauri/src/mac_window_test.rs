@@ -50,6 +50,24 @@ fn js(window: &Window, script: &str) -> bool {
         .is_ok_and(|value| value == "true")
 }
 
+fn retry_offline_once(window: &Window, retried: &mut bool) {
+    if !*retried
+        && window.url().is_ok_and(|url| offline::local(&url))
+        && js(
+            window,
+            r#"(()=>{
+                const retry=document.querySelector('a[href="https://chatgpt.com/"]');
+                if (location.protocol==='https:' || !retry || retry.textContent!=='Try again') return false;
+                setTimeout(()=>retry.click(),100);
+                return true;
+            })()"#,
+        )
+    {
+        *retried = true;
+        println!("::notice::Clicked Try again once on {}", window.label());
+    }
+}
+
 fn storage(window: &Window, write: bool) {
     let id = std::env::var("GITHUB_RUN_ID")
         .unwrap()
@@ -64,24 +82,7 @@ fn storage(window: &Window, write: bool) {
         window,
         "location.origin==='https://chatgpt.com' && document.readyState!=='loading'",
     ) {
-        if !retried
-            && window.url().is_ok_and(|url| offline::local(&url))
-            && js(
-                window,
-                r#"(()=>{
-                const retry=document.querySelector('a[href="https://chatgpt.com/"]');
-                if (location.protocol==='https:' || !retry || retry.textContent!=='Try again') return false;
-                setTimeout(()=>retry.click(),100);
-                return true;
-            })()"#,
-            )
-        {
-            retried = true;
-            println!(
-                "::notice::Storage probe clicked Try again once on {}",
-                window.label()
-            );
-        }
+        retry_offline_once(window, &mut retried);
         if std::time::Instant::now() >= deadline {
             let state = match window.url() {
                 Ok(url) if offline::local(&url) => "offline",
@@ -382,7 +383,10 @@ fn check_login(app: &AppHandle) {
         let window = app.get_webview_window(label).unwrap();
         let mut clicked = false;
         let mut verified = false;
-        for _ in 0..100 {
+        let mut retried = false;
+        let deadline = std::time::Instant::now() + Duration::from_secs(45);
+        while std::time::Instant::now() < deadline {
+            retry_offline_once(&window, &mut retried);
             thread::sleep(Duration::from_millis(250));
             if !clicked {
                 clicked = js(
