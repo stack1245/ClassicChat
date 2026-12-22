@@ -332,7 +332,52 @@ fn reload(w: &Window) -> tauri::Result<()> {
     if let Some(target) = retry::target(&w.url()?) {
         return w.navigate(target);
     }
+    #[cfg(windows)]
+    {
+        use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+        use windows::core::HSTRING;
+        // Ignore the HTTP cache for this navigation only. Keep profile data.
+        w.with_webview(|platform| unsafe {
+            let Ok(view) = platform.controller().CoreWebView2() else {
+                eprintln!("Reload: WebView2 unavailable");
+                return;
+            };
+            let fallback = view.clone();
+            let done =
+                CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, _| {
+                    if result.is_err() {
+                        fallback.Reload()?;
+                    }
+                    Ok(())
+                }));
+            if view
+                .CallDevToolsProtocolMethod(
+                    &HSTRING::from("Page.reload"),
+                    &HSTRING::from(r#"{"ignoreCache":true}"#),
+                    &done,
+                )
+                .is_err()
+            {
+                let _ = view.Reload();
+            }
+        })
+    }
+    #[cfg(not(windows))]
     w.reload()
+}
+
+fn reload_chats(app: &AppHandle) {
+    for label in [
+        #[cfg(windows)]
+        "mini",
+        "main",
+    ] {
+        if let Some(window) = app.get_webview_window(label) {
+            if let Err(error) = reload(&window) {
+                eprintln!("Reload {label}: {error}");
+            }
+        }
+    }
 }
 fn tray_click(app: &AppHandle) -> tauri::Result<()> {
     toggle(app, "mini")
@@ -410,11 +455,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                         let _ = toggle(app, "mini");
                     }
                 }
-                "reload" => {
-                    if let Some(w) = app.get_webview_window("main") {
-                        let _ = reload(&w);
-                    }
-                }
+                "reload" => reload_chats(app),
                 "top" => {
                     let _ = change(app, serde_json::json!({"alwaysOnTop":!p.always_on_top}));
                 }
@@ -490,9 +531,7 @@ fn main() {
                     return;
                 }
                 Some(jumplist::RELOAD) => {
-                    if let Some(w) = app.get_webview_window("main") {
-                        let _ = reload(&w);
-                    }
+                    reload_chats(app);
                     return;
                 }
                 _ => {}

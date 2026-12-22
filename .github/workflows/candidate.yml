@@ -33,6 +33,7 @@ jobs:
       - name: Exercise installed ARM64 tray and clipboard
         env:
           CHECK_DISPLAY_CHANGE: ${{ matrix.scale == 100 }}
+          CHECK_RELOAD_DRAFT: ${{ matrix.scale == 100 }}
           INTERACTION: tray-${{ matrix.scale }}
           PACKAGE_SHA: ${{ needs.arm.outputs.sha256 }}
         run: |
