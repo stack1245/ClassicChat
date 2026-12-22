@@ -215,7 +215,7 @@ fn live_draft(app: &AppHandle) {
     eventually("draft with last character selected", || js(&mini, intact));
     assert!(hosted_keys(&mini, &[0x11, 0x10, 0x4d]));
     eventually("handoff hides mini and focuses main", || {
-        !mini.is_visible().unwrap() && main.is_focused().unwrap()
+        !mini.is_visible().unwrap() && foreground_window(&main)
     });
     tray_click(app).unwrap();
     eventually(
@@ -286,7 +286,7 @@ fn offline_handoff(main: &Window, mini: &Window) {
         "https://chatgpt.com/g/g-test/c/qa-123"
     );
     eventually("offline handoff hides mini and focuses main", || {
-        !mini.is_visible().unwrap() && main.is_focused().unwrap()
+        !mini.is_visible().unwrap() && foreground_window(main)
     });
     println!("PASS sanitized saved chat navigation from offline main");
 }
@@ -347,9 +347,7 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
     let bindings = companion::BINDINGS.load(Ordering::SeqCst);
     assert!(bindings > 0);
     show(mini).unwrap();
-    eventually("mini focused before shortcut", || {
-        mini.is_focused().unwrap()
-    });
+    eventually("mini focused before shortcut", || foreground_window(mini));
     if !hosted_keys(mini, &[0x11, 0x10, 0x4f]) {
         companion::dispatch(app, companion::shortcut(0x4f, true, true, false).unwrap());
     }
@@ -363,7 +361,7 @@ fn companion_menu(app: &AppHandle, main: &Window, mini: &Window) {
         main.is_minimized().unwrap()
     });
     show(mini).unwrap();
-    eventually("mini focused before handoff", || mini.is_focused().unwrap());
+    eventually("mini focused before handoff", || foreground_window(mini));
     if !hosted_keys(mini, &[0x11, 0x10, 0x4d]) {
         companion::dispatch(app, companion::shortcut(0x4d, true, true, false).unwrap());
     }
@@ -1072,7 +1070,7 @@ fn exercise(app: &AppHandle) {
     for chat in [&main, &mini] {
         show(chat).unwrap();
         eventually("capture source focused", || {
-            chat.is_focused().unwrap()
+            foreground_window(chat)
                 && !chat.is_minimized().unwrap()
                 && capture::target(app, true).is_some_and(|w| w.label() == chat.label())
         });
@@ -1080,7 +1078,7 @@ fn exercise(app: &AppHandle) {
             show(&local).unwrap();
         }
         eventually("selection retained after losing focus", || {
-            local.is_focused().unwrap()
+            foreground_window(&local)
                 && capture::target(app, true).is_some_and(|w| w.label() == chat.label())
         });
     }
@@ -1089,12 +1087,10 @@ fn exercise(app: &AppHandle) {
         !mini.is_visible().unwrap() && capture::target(app, true).is_none()
     });
     show(&mini).unwrap();
-    eventually("mini capture source restored", || {
-        mini.is_focused().unwrap()
-    });
+    eventually("mini capture source restored", || foreground_window(&mini));
     show(&main).unwrap();
     eventually("companion visible without focus", || {
-        mini.is_visible().unwrap() && !mini.is_focused().unwrap()
+        mini.is_visible().unwrap() && !foreground_window(&mini)
     });
     let original_mini = mini.hwnd().unwrap();
     tray_click(app).unwrap();
