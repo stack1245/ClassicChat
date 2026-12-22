@@ -51,6 +51,41 @@ fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
     true
 }
 
+fn focused_child(window: &Window) -> Option<isize> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, IsChild, GUITHREADINFO};
+    let mut info = GUITHREADINFO {
+        cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe { GetGUIThreadInfo(0, &mut info) }.ok()?;
+    (info.hwndActive.0 == window.hwnd().ok()?.0
+        && unsafe { IsChild(info.hwndActive, info.hwndFocus) }.as_bool())
+    .then_some(info.hwndFocus.0 as isize)
+}
+
+fn check_recall(app: &AppHandle, window: &Window) {
+    eventually("browser child focused before minimize", || {
+        focused_child(window).is_some()
+    });
+    let original = focused_child(window).unwrap();
+    window.minimize().unwrap();
+    eventually("native frame minimized", || window.is_minimized().unwrap());
+    toggle(app, window.label()).unwrap();
+    eventually("original browser focused after restore", || {
+        window.is_visible().unwrap()
+            && !window.is_minimized().unwrap()
+            && focused_child(window) == Some(original)
+    });
+    for _ in 0..5 {
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(focused_child(window), Some(original), "{}", window.label());
+    }
+    println!(
+        "::notice::Stable restored browser focus on {}",
+        window.label()
+    );
+}
+
 fn eventually(name: &str, mut condition: impl FnMut() -> bool) {
     wait_until(name, Duration::from_secs(20), &mut condition);
 }
@@ -1044,12 +1079,7 @@ fn exercise(app: &AppHandle) {
     println!("Main initial offset {dx},{dy} extent {extent:?} work area {area:?}");
     assert!((2 * dx + extent.width as i32 - area.size.width as i32).abs() <= 2);
     assert!((2 * dy + extent.height as i32 - area.size.height as i32).abs() <= 2);
-    main.minimize().unwrap();
-    eventually("main minimized", || main.is_minimized().unwrap());
-    toggle(app, "main").unwrap();
-    eventually("main restored", || {
-        main.is_visible().unwrap() && !main.is_minimized().unwrap()
-    });
+    check_recall(app, &main);
     assert_eq!(main.outer_position().unwrap(), initial);
     assert!(app.get_webview_window("mini").is_none());
     assert_eq!(snapshot(app).launcher_target, "mini");
@@ -1086,6 +1116,8 @@ fn exercise(app: &AppHandle) {
     assert!((left - ((bounds.width - width) / 2.).floor().max(0.)).abs() < 2.);
     assert!((top - (bounds.height - height - 12.).floor().max(0.)).abs() < 2.);
     println!("PASS initial mini work area {bounds:?}, offset {left},{top}, size {size:?}");
+    check_recall(app, &mini);
+    assert_eq!(mini.outer_position().unwrap(), actual);
     settings(app).unwrap();
     let local = app.get_webview_window("settings").unwrap();
     settings(app).unwrap();

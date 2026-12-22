@@ -199,7 +199,8 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     Ok(w)
 }
 fn show(w: &Window) -> tauri::Result<()> {
-    if w.is_minimized()? {
+    let restoring = w.is_minimized()?;
+    if restoring {
         w.unminimize()?;
     }
     if w.label() == "mini" {
@@ -211,7 +212,38 @@ fn show(w: &Window) -> tauri::Result<()> {
     }
     w.show()?;
     w.set_focus()?;
-    tauri::Webview::set_focus(w.as_ref())
+    tauri::Webview::set_focus(w.as_ref())?;
+    #[cfg(windows)]
+    if restoring && matches!(w.label(), "main" | "mini") {
+        check_restored_focus(w.clone());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn check_restored_focus(w: Window) {
+    // A native restore can finish after WebView2's initial MoveFocus.
+    // Only repair focus left on the frame itself, never reactivate a window.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let restored = w.clone();
+        let _ = w.run_on_main_thread(move || {
+            use windows::Win32::UI::{
+                Input::KeyboardAndMouse::GetFocus,
+                WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible},
+            };
+            let Ok(frame) = restored.hwnd() else { return };
+            let frame = windows::Win32::Foundation::HWND(frame.0);
+            if unsafe {
+                GetForegroundWindow() == frame
+                    && IsWindowVisible(frame).as_bool()
+                    && !IsIconic(frame).as_bool()
+                    && GetFocus() == frame
+            } {
+                let _ = tauri::Webview::set_focus(restored.as_ref());
+            }
+        });
+    });
 }
 fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(label) {
