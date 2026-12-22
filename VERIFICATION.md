@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows c7397be 트레이 메뉴
+
+기존 설치본의 어두운 트레이 메뉴는 267×138픽셀, 왼쪽 텍스트 여백 약 38픽셀이었다. Windows 기본 메뉴의 명령 ID와 이름을 유지하면서 항목을 직접 그리도록 변경했다. [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50957956600)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50957959912)에서 100% 배율 기준 267×179픽셀, 행 간격 28픽셀, 왼쪽 여백 약 13픽셀, 배경 #1F1F1F를 확인했다. 여섯 항목의 이름과 호출 시험이 통과했다. 화면은 dist/50957956600-tray.png와 dist/50957959912-tray.png에 보존했다. 제품명·버전 및 시스템 외곽선 1픽셀 차이가 남는다. 고대비 모드에서는 기본 그리기를 사용하도록 구현했으며 고대비·다른 배율은 미검증이다.
+
+[x64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50956461129)에서 최초 설치 시험의 창 숨김 대기 시간이 초과됐고 해당 작업 재실행은 통과했다. [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50956464760), [x64 업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50957962747), [ARM64 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50957965122) 통과. dist/candidate-c7397be/v1.0.0에 두 설치본과 기존 ee82452 DMG의 SHA256SUMS.txt를 생성하고 복사본을 재검증했다.
+
 ## Windows 1d191ea 고정된 작업 표시줄 메뉴
 
 GitHub 임시 호스트에서 앱을 고정하고 어두운 모드로 비교했다. [x64 기본](https://github.com/Stack1245/ClassicChat/actions/runs/50951629587)과 [ARM64 기본](https://github.com/Stack1245/ClassicChat/actions/runs/50951633129)에서는 고정 해제 다음에 창 닫기가 표시됐다. Windows 작업 끝내기 설정을 활성화한 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50952067594)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50952070185)에서는 두 항목 사이에 End task가 추가됐다. 네 실행 모두 Reload, Open companion window, Quit ClassicChat을 실제 클릭해 동작을 확인했다.
