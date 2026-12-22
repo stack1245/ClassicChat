@@ -1,0 +1,72 @@
+name: Cross-platform candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/candidate.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    uses: ./.github/workflows/windows-check.yml
+  arm:
+    uses: ./.github/workflows/arm64.yml
+  mac:
+    uses: ./.github/workflows/macos.yml
+  interaction:
+    uses: ./.github/workflows/mac-window.yml
+  package:
+    needs: [windows, arm, mac]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-installer-x64
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-arm64
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-macOS
+          path: candidate
+      - name: Generate and verify SHA256SUMS.txt
+        shell: pwsh
+        id: sums
+        run: |
+          ./tests/checksums.ps1 -Directory candidate
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $folder = "candidate/v$version"
+          "folder=$folder" >> $env:GITHUB_OUTPUT
+          $lines = @(Get-Content "$folder/SHA256SUMS.txt")
+          if ($lines.Count -ne 3) { throw 'Expected exactly three installers' }
+          foreach ($line in $lines) {
+            $hash, $file = $line -split '  ', 2
+            "sha$([array]::IndexOf($lines,$line))=$hash" >> $env:GITHUB_OUTPUT
+            "    $line" >> $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Upload verified installers and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClassicChat-candidate-${{ github.sha }}
+          path: ${{ steps.sums.outputs.folder }}/
+          if-no-files-found: error
+      - name: Verify downloaded candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: ClassicChat-candidate-${{ github.sha }}
+          path: verify
+      - name: Check archived files
+        shell: pwsh
+        run: |
+          if ((Get-ChildItem verify -File).Count -ne 4) { throw 'Unexpected archive contents' }
+          foreach ($file in Get-ChildItem '${{ steps.sums.outputs.folder }}' -File) {
+            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash "verify/$($file.Name)").Hash) {
+              throw "Archive mismatch for $($file.Name)"
+            }
+          }
