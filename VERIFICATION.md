@@ -2,6 +2,10 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 macOS 설치본 로그인 취소와 재진입
+
+[실행 50978901493](https://github.com/Stack1245/ClassicChat/actions/runs/50978901493)에서 통합 후보의 ZIP·DMG 해시를 검증하고 macOS 15 Intel·Apple Silicon에 설치했다. 메인 창과 미니 창에서 각각 Google·Apple 경로를 시험해 한 실행에서 8개 조합이 모두 통과했다. 각 시험에서 초안을 입력하고 로그인 양식을 Escape로 닫았다. 접근성 API로 원래 창에 입력란과 로그인 버튼이 다시 나타난 것을 확인하고 전체 초안의 복사값을 대조했다. 다시 로그인해 Google 또는 Apple의 HTTPS 호스트에서 활성화된 계정 입력란을 확인했다. 계정 정보 입력, 인증 완료, 세션 공유·복원 및 메시지 전송은 검사하지 않았다.
+
 ## 594d271 Windows 로그인 취소와 재진입
 
 Windows x64·ARM64 설치본에서 메인·미니 창에 서로 다른 시험 문구를 입력하고 로그인 양식을 Escape로 닫았다. 입력란의 접근성 텍스트와 복사값을 원문에 대조하고 다시 로그인 양식을 열어 Google 또는 Apple의 계정 입력란이 표시되는지 확인했다. [전체 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50977256969)은 8개 중 7개 통과했다. ARM64 미니 창 Apple 경로는 [단독 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/50978378769)에서 통과했다. 로그인 정보를 입력하거나 메시지를 보내지 않았다. 실제 인증과 세션 유지 여부는 미확인이다.
