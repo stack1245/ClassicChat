@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 1d2693c Windows 전체 선택 및 복사 대조 검사
+
+[Windows 네이티브 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50983189427)에서 x64와 ARM64의 메인·미니 창에 로컬 WebView2 시험 문서를 열고 textarea와 contenteditable을 각각 5회 검사했다. 매회 한글과 이모지가 포함된 다른 문구를 설정하고 클립보드를 초기화했다. Windows 키 입력으로 Ctrl+A를 보낸 후 문서의 선택 문자열을, Ctrl+C를 보낸 후 클립보드 문자열을 원문과 대조했다. 두 아키텍처 합계 40회와 기존 네이티브 검사 모두 통과했다.
+
+이 검사는 시험용 앱에서 웹 편집기의 선택과 복사 동작을 분리해 확인한다. 실제 서비스의 편집기, 한글 IME 조합 입력, 설치본의 UI Automation과 SendKeys 경로는 다르므로 아래 ARM64 실패의 원인이 해소됐다고 판단하지 않는다.
+
 ## 594d271 Windows 로그인 취소 재검사
 
 Escape 입력 후 같은 프로세스와 창에서 로그인 양식이 사라지고 로그인 버튼이 복귀하는지 확인하도록 검사를 변경했다. [첫 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50979767822)은 6/8, [진단 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50980919253)은 5/8이었다. 진단 실행의 x64 네 조합은 모두 통과했다. ARM64에서는 초안 값이 맞아도 복사되지 않은 사례와 첫 창에 ChatGPT 문서가 나타나지 않은 사례가 있었다.
