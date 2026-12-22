@@ -338,7 +338,13 @@ fn end_session(
     show(&main)?;
     for (label, window) in app.webview_windows() {
         if label == "mini" || label.starts_with("auth-") || label.starts_with("selection-") {
-            if let Err(error) = window.close() {
+            // Logout must discard the companion even when ordinary close hides it.
+            let result = if cfg!(windows) && label == "mini" {
+                window.destroy()
+            } else {
+                window.close()
+            };
+            if let Err(error) = result {
                 eprintln!("Close during logout: {error}");
             }
         }
@@ -397,6 +403,21 @@ fn end_session(
 fn quit(app: &AppHandle) {
     let _ = app.save_window_state(flags());
     app.exit(0);
+}
+
+fn handle_window_event(w: &tauri::Window, event: &WindowEvent) {
+    let WindowEvent::CloseRequested { api, .. } = event else {
+        return;
+    };
+    if w.label() != "main" && !(cfg!(windows) && w.label() == "mini") {
+        return;
+    }
+    api.prevent_close();
+    if w.label() == "main" && !snapshot(w.app_handle()).close_to_tray {
+        quit(w.app_handle());
+    } else if let Err(error) = w.hide() {
+        eprintln!("Hide {} on close: {error}", w.label());
+    }
 }
 struct Checks {
     top: CheckMenuItem<tauri::Wry>,
@@ -737,18 +758,7 @@ fn main() {
             mac_window_test::start(a.clone());
             Ok(())
         })
-        .on_window_event(|w, e| {
-            if w.label() == "main" {
-                if let WindowEvent::CloseRequested { api, .. } = e {
-                    api.prevent_close();
-                    if snapshot(w.app_handle()).close_to_tray {
-                        let _ = w.hide();
-                    } else {
-                        quit(w.app_handle());
-                    }
-                }
-            }
-        })
+        .on_window_event(handle_window_event)
         .build({
             let context = tauri::generate_context!();
             #[cfg(all(target_os = "macos", mac_window_test))]

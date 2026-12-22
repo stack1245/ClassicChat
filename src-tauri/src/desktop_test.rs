@@ -228,6 +228,24 @@ fn local_selection(app: &AppHandle) {
                     clipboard_win::set_clipboard_string("reset").is_ok()
                 });
                 assert!(hosted_keys(&w, &[0x11, 0x41]));
+                if pass == 5 {
+                    use windows::Win32::{
+                        Foundation::{HWND, LPARAM, WPARAM},
+                        UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE},
+                    };
+                    let hwnd = w.hwnd().unwrap();
+                    unsafe { PostMessageW(Some(HWND(hwnd.0)), WM_CLOSE, WPARAM(0), LPARAM(0)) }
+                        .unwrap();
+                    eventually("close hides retained chat", || !w.is_visible().unwrap());
+                    assert_eq!(app.get_webview_window(label).unwrap().hwnd().unwrap(), hwnd);
+                    show(&w).unwrap();
+                    eventually("same draft editor refocused", || {
+                        js(
+                            &w,
+                            "document.hasFocus() && document.activeElement.id==='prompt-textarea'",
+                        )
+                    });
+                }
                 eventually("Ctrl+A selected complete draft", || {
                     js(&w, &r#"(()=>{
                     const el=document.activeElement;
@@ -1402,16 +1420,18 @@ fn exercise(app: &AppHandle) {
         mini.is_visible().unwrap() && mini.outer_position().unwrap() == position
     });
     change(app, json!({"launcherTarget":"main"})).unwrap();
+    let bindings = companion::BINDINGS.load(Ordering::SeqCst);
     mini.close().unwrap();
-    eventually("mini closed", || app.get_webview_window("mini").is_none());
+    eventually("mini hidden on close", || !mini.is_visible().unwrap());
     toggle(app, "mini").unwrap();
     let reopened = app.get_webview_window("mini").unwrap();
     eventually("mini placement restored", || {
-        reopened.outer_position().unwrap() == position
+        reopened.is_visible().unwrap() && reopened.outer_position().unwrap() == position
     });
     assert!(reopened.menu().is_none());
-    assert!(companion::BINDINGS.load(Ordering::SeqCst) >= 2);
-    reopened.close().unwrap();
+    assert_eq!(reopened.hwnd().unwrap(), mini.hwnd().unwrap());
+    assert_eq!(companion::BINDINGS.load(Ordering::SeqCst), bindings);
+    reopened.destroy().unwrap();
     local.close().unwrap();
     eventually("independent close", || {
         app.get_webview_window("settings").is_none()
@@ -1445,6 +1465,7 @@ fn native_windows() {
     context.config_mut().identifier = id.clone();
     let app = tauri::Builder::default()
         .any_thread()
+        .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
             prefs::get_settings,
             prefs::update_settings,
