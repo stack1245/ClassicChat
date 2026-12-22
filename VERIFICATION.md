@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 0b55088 Windows 최소화 복원과 입력 포커스
+
+Windows 메인·미니 창을 최소화에서 복원하면 250ms 뒤 UI 스레드에서 활성 창과 입력 대상을 확인한다. 표시 중인 해당 창 자체에 포커스가 남은 경우에만 웹뷰에 다시 요청한다. 다른 창이나 자식 컨트롤이 포커스를 갖고 있으면 건드리지 않는다.
+
+[30bdc06 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51119336372)에서 x64와 ARM64 모두 메인·미니 창을 복원한 뒤 최소화 전과 동일한 자식 창이 포커스를 유지하는지 100ms 간격으로 5회 확인했다. 기록 중 다른 창으로 전환할 때 입력값 보존과 Alt+Space 해제도 확인했다. 포커스 이탈로 취소된 시간은 15초 만료로 인정하지 않는다. 로컬 Rust 테스트 18건과 Clippy 통과. 이 검사는 지연 보정 분기 자체가 실제로 실행됐는지까지 증명하지 않는다.
+
+[7826245 통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51126481982)에서 Windows x64 설치, ARM64 100·175%, macOS Intel 상호작용, 설치 파일 세 종류와 체크섬 패키지 검증은 통과했다. ARM64 125·150%는 실패했고 Apple Silicon 상호작용과 WebKit 검사는 취소됐다. 실행기 활성화 실패 사례에서는 hosted-compute-agent가 활성 상태였고 실행기 클릭 검증·수신 횟수가 모두 0이었다. 기존 bf01d28 ZIP을 사용하는 별도 [메뉴](https://github.com/Stack1245/ClassicChat/actions/runs/51126481981)와 [로그인](https://github.com/Stack1245/ClassicChat/actions/runs/51126481830) 재검사도 실패했다. 새 설치본의 전체 검증은 아직 완료되지 않았다.
+
 ## 5a9f6cb 설치 후보 메뉴와 최초 실행 환경
 
 bf01d28의 같은 ZIP으로 [Windows 메뉴 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51114926212), [로그인 진입·취소 8건](https://github.com/Stack1245/ClassicChat/actions/runs/51112242157), [업그레이드·재설치 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51101070511)이 통과했다. 실제 계정 인증과 세션 유지는 포함하지 않는다.
