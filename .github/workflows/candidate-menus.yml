@@ -1,8 +1,5 @@
 name: Windows candidate menus
 on:
-  push:
-    branches: [main]
-    paths: [tests/draft-editor.ps1, tests/tray.ps1]
   workflow_dispatch:
     inputs:
       run_id:
@@ -29,8 +26,8 @@ jobs:
           persist-credentials: false
       - name: Check archive and installer hashes
         env:
-          SOURCE_RUN: ${{ inputs.run_id || '50970064202' }}
-          ZIP_SHA: ${{ inputs.archive_sha256 || 'c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5' }}
+          SOURCE_RUN: ${{ inputs.run_id }}
+          ZIP_SHA: ${{ inputs.archive_sha256 }}
           GH_TOKEN: ${{ github.token }}
         run: ./tests/fetch-candidate.ps1
       - if: matrix.os == 'windows-11-arm'
