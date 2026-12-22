@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true' -or
     $env:CLASSICCHAT_DRAFT_TEST -ne 'selection' -or $env:CLASSICCHAT_TEST_ID -notmatch '^[a-f0-9]{32}$' -or
     $AppId -le 0 -or $BrowserId -le 0) { throw 'Isolated Windows desktop required' }
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing,System.Windows.Forms
 $path = Join-Path $env:RUNNER_TEMP "classicchat-$($env:CLASSICCHAT_TEST_ID).png"
 if (Test-Path -LiteralPath $path) { throw 'Unexpected existing image' }
 Add-Type @'
@@ -46,18 +46,23 @@ public static class ImageDialogs {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
     static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr length,
         System.Text.StringBuilder text, uint flags, uint timeout, out IntPtr result);
-    [DllImport("user32.dll")]
-    static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
-    public static void Save(IntPtr dialog, string path) {
-        var controls=Controls(dialog);
-        IntPtr edit=controls[1001], save=controls[1];
-        var text = new System.Text.StringBuilder(path);
-        if (SendMessageTimeout(edit,0x000C,IntPtr.Zero,text,2,3000,out var ok)==IntPtr.Zero ||
-            ok==IntPtr.Zero) throw new Exception("WM_SETTEXT failed");
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetGUIThreadInfo(uint id, ref Info info);
+    [StructLayout(LayoutKind.Sequential)]
+    struct Info {
+        public int size, flags;
+        public IntPtr active, focus, capture, menu, move, caret;
+        public int x,y,right,bottom;
+    }
+    public static bool Ready(IntPtr dialog) {
+        var info = new Info { size=Marshal.SizeOf<Info>() };
+        return GetForegroundWindow()==dialog && GetGUIThreadInfo(0,ref info)!=0 &&
+            Controls(dialog).TryGetValue(1001,out var edit) && info.focus==edit;
+    }
+    public static void Verify(IntPtr dialog, string path) {
         var actual = new System.Text.StringBuilder(path.Length+2);
-        if (SendMessageTimeout(edit,0x000D,(IntPtr)actual.Capacity,actual,2,3000,out _)==IntPtr.Zero ||
+        if (SendMessageTimeout(Controls(dialog)[1001],0x000D,(IntPtr)actual.Capacity,actual,2,3000,out _)==IntPtr.Zero ||
             actual.ToString()!=path) throw new Exception("Save path mismatch");
-        if (!PostMessage(dialog,0x0111,(IntPtr)1,save)) throw new Exception("WM_COMMAND IDOK failed");
     }
     public static int Visible;
     public static IntPtr[] Owned(int app, int browser) {
@@ -91,7 +96,15 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
         # The shell populates the initial file name asynchronously.
         Start-Sleep -Milliseconds 1200
         if ([ImageDialogs]::Owned($AppId,$BrowserId) -notcontains $owned[0]) { continue }
-        [ImageDialogs]::Save($owned[0],$path)
+        if (![ImageDialogs]::Ready($owned[0])) { continue }
+        if ($path -notmatch '^[a-zA-Z0-9_:.\\ -]+$') { throw 'Unexpected runner path' }
+        [Windows.Forms.SendKeys]::SendWait('^a')
+        if (![ImageDialogs]::Ready($owned[0])) { throw 'Save dialog lost focus' }
+        [Windows.Forms.SendKeys]::SendWait($path)
+        Start-Sleep -Milliseconds 350
+        [ImageDialogs]::Verify($owned[0],$path)
+        if (![ImageDialogs]::Ready($owned[0])) { throw 'Save dialog lost focus' }
+        [Windows.Forms.SendKeys]::SendWait('{ENTER}')
         $submitted = $true
         break
     }
