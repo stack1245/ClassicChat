@@ -65,7 +65,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                 }
                 Write-Host "PASS $label email entry and provider controls $($providers -join ', ')"
                 if ($Cancel) {
-                    $email[0].SetFocus()
+                    try { $email[0].SetFocus() } catch [ElementNotAvailableException] { continue }
                     Start-Sleep -Milliseconds 300
                     if (!$email[0].Current.HasKeyboardFocus) { throw 'Login dialog did not receive focus' }
                     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
