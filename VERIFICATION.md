@@ -2,6 +2,10 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 Windows 설치본 실제 입력란과 기본 키 입력
+
+[실행 50984170079](https://github.com/Stack1245/ClassicChat/actions/runs/50984170079)에서 설치본의 입력란 포커스, 전면 창과 PID를 확인한 뒤 SendInput으로 Ctrl+A·V·C를 전달했다. x64 네 조합, ARM64 메인 창 Google·Apple과 미니 창 Apple에서 초안 작성·선택·복사, 로그인 취소 후 원문 대조와 계정 입력란 재진입이 통과했다. ARM64 미니 창 Google 작업은 메인 창에서 접근 확인 화면이 감지돼 첫 입력 전에 실패했다. 전체 결과는 7/8이다. 이전 선택 실패가 입력 방식 때문인지는 확정되지 않았다. 이번 변경은 검사 도구에 한정된다.
+
 ## 1d2693c Windows 전체 선택 및 복사 대조 검사
 
 [Windows 네이티브 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50983189427)에서 x64와 ARM64의 메인·미니 창에 로컬 WebView2 시험 문서를 열고 textarea와 contenteditable을 각각 5회 검사했다. 매회 한글과 이모지가 포함된 다른 문구를 설정하고 클립보드를 초기화했다. Windows 키 입력으로 Ctrl+A를 보낸 후 문서의 선택 문자열을, Ctrl+C를 보낸 후 클립보드 문자열을 원문과 대조했다. 두 아키텍처 합계 40회와 기존 네이티브 검사 모두 통과했다.
