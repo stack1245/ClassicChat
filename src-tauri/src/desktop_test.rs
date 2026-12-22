@@ -184,7 +184,7 @@ fn check_frame_repair(window: &Window, background: Option<Window>) {
     );
 }
 
-fn context_commands(w: &Window) {
+fn context_commands(w: &Window, page: &str) {
     use webview2_com::{
         take_pwstr, ContextMenuRequestedEventHandler, Microsoft::Web::WebView2::Win32::*,
     };
@@ -253,9 +253,12 @@ fn context_commands(w: &Window) {
         ("image", "<img tabindex=0 width=90 height=90>"),
         ("internal", "<a href='https://chatgpt.com/'>home</a>"),
     ] {
+        if (kind == "image") != (w.label() == "cache-test") {
+            continue;
+        }
         let setup = format!(
             r#"(()=>{{
-            if(location.href!=='http://tauri.localhost/offline.html')return false;
+            if(location.href!=='{page}')return false;
             document.body.innerHTML="{html}";
             const el=document.body.firstChild;
             if(el.tagName==='IMG'){{
@@ -477,7 +480,7 @@ fn local_selection(app: &AppHandle) {
             println!("::notice::{label} {tag} selection and copy x5");
         }
         if label == "main" {
-            context_commands(&w);
+            context_commands(&w, "http://tauri.localhost/offline.html");
             assert!(hosted_keys(&w, &[0x11, 0xbb]));
             eventually("main zoom before companion creation", || {
                 js(
@@ -985,6 +988,11 @@ fn reload_cache(app: &AppHandle) {
     eventually("Reload fetches fresh CSS", || loaded("second", 2));
     stop.send(()).unwrap();
     assert_eq!(server.join().unwrap(), 2);
+    // The production offline page disallows images. Use the already loaded
+    // loopback fixture to test a fully decoded image without weakening CSP.
+    show(&view).unwrap();
+    eventually("image fixture focused", || js(&view, "document.hasFocus()"));
+    context_commands(&view, url("second").as_str());
     view.destroy().unwrap();
     println!("::notice::WebView2 reused CSS on navigation and fetched version 2 on Reload");
 }
