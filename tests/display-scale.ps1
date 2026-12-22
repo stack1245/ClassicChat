@@ -1,9 +1,9 @@
 using namespace System.Windows.Automation
-param([ValidateSet(125,150)][int]$Scale)
+param([ValidateSet(125,150,175)][int]$Scale)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop only' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-if ($Scale -eq 150) {
+if ($Scale -ge 150) {
     Add-Type @'
 using System;
 using System.Runtime.InteropServices;

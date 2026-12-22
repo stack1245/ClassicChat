@@ -9,7 +9,7 @@ on:
       interaction:
         description: Installed shell interaction to verify
         type: choice
-        options: [tray, tray-dark, tray-125, tray-150, jump-light, jump-dark, login, draft]
+        options: [tray, tray-dark, tray-125, tray-150, tray-175, jump-light, jump-dark, login, draft]
         default: tray
       run_id:
         description: Successful Windows ARM64 build run on main
@@ -58,8 +58,8 @@ jobs:
       - name: Prepare disposable ARM64 desktop
         run: ./tests/arm-desktop.ps1
       - name: Set display scale through Windows Settings
-        if: inputs.interaction == 'tray-125' || inputs.interaction == 'tray-150'
-        run: ./tests/display-scale.ps1 -Scale ${{ inputs.interaction == 'tray-125' && '125' || '150' }}
+        if: inputs.interaction == 'tray-125' || inputs.interaction == 'tray-150' || inputs.interaction == 'tray-175'
+        run: ./tests/display-scale.ps1 -Scale ${{ inputs.interaction == 'tray-125' && '125' || inputs.interaction == 'tray-150' && '150' || '175' }}
       - name: Set taskbar theme on the disposable desktop
         if: inputs.interaction == 'jump-light' || inputs.interaction == 'jump-dark' || inputs.interaction == 'tray-dark'
         run: ./tests/set-shell-theme.ps1 -Mode ${{ inputs.interaction == 'jump-light' && '1' || '0' }}

@@ -293,7 +293,7 @@ function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
 }
 $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
 [ClassicTrayTest]::Main=$main
-if ($env:INTERACTION -match '^tray-(125|150)$') {
+if ($env:INTERACTION -match '^tray-(125|150|175)$') {
     $scale = [int]$Matches[1] / 100
     $dpi = [ClassicTrayTest]::GetDpiForWindow($main)
     $frame = [Windows.Automation.AutomationElement]::FromHandle($main).Current.BoundingRectangle
@@ -427,7 +427,7 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
     }
 }
 function Test-ClassicCompanionFrame([IntPtr]$Window) {
-    if ($env:INTERACTION -notmatch '^tray-(125|150)$') { return }
+    if ($env:INTERACTION -notmatch '^tray-(125|150|175)$') { return }
     $ratio = [int]$Matches[1] / 100
     $left,$top,$workWidth,$workHeight = [ClassicTrayTest]::WorkArea()
     $frame = [Windows.Automation.AutomationElement]::FromHandle($Window).Current.BoundingRectangle
@@ -448,8 +448,15 @@ function Test-ClassicCompanionFrame([IntPtr]$Window) {
 function Test-ClassicKeys {
     Test-ClassicRecall $main 'main'
     [ClassicTrayTest]::Launcher($main)
-    Wait-ClassicCondition 'Alt+Space creates companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
-    $mini = Find-ClassicWindow 'mini'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $mini = Find-ClassicWindow 'mini'
+        if ($mini -ne [IntPtr]::Zero) { break }
+        Start-Sleep -Milliseconds 10
+    } while ($timer.ElapsedMilliseconds -lt 12000)
+    if ($mini -eq [IntPtr]::Zero) { throw 'Alt+Space did not show companion' }
+    Write-Host "First visible companion observed after $($timer.ElapsedMilliseconds) ms from launcher return"
+    Test-ClassicCompanionFrame $mini
     if ([ClassicTrayTest]::GetMenu($mini) -ne [IntPtr]::Zero) { throw 'Unexpected companion menu bar' }
     Test-ClassicRecall $mini 'mini'
     Test-ClassicCompanionFrame $mini
