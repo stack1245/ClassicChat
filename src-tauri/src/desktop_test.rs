@@ -171,15 +171,21 @@ fn record_launcher(app: &AppHandle) {
         js(&panel, "document.hasFocus() && document.getElementById('status').textContent.endsWith('Ctrl+Shift+F9')")
     });
     let available = || {
-        let shortcuts = app.global_shortcut();
-        if shortcuts.register("Alt+Space").is_err() {
-            return false;
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            RegisterHotKey, UnregisterHotKey, MOD_ALT, VK_SPACE,
+        };
+        // Probe from a separate OS thread, without modifying plugin state.
+        unsafe {
+            if RegisterHotKey(None, 42, MOD_ALT, VK_SPACE.0.into()).is_err() {
+                return false;
+            }
+            UnregisterHotKey(None, 42).unwrap();
         }
-        shortcuts.unregister("Alt+Space").unwrap();
         true
     };
     assert!(available());
     for action in ["capture", "cancel", "timeout", "close"] {
+        println!("::notice::Starting reservation test {action}");
         assert!(js(&panel, "(()=>{document.getElementById('shortcut').value='Ctrl+F8';document.getElementById('record').click();return document.activeElement.id==='record'})()"));
         eventually("Alt+Space temporarily reserved", || {
             recording::RESERVED.load(Ordering::SeqCst)
@@ -1185,6 +1191,17 @@ fn exercise(app: &AppHandle) {
 #[test]
 #[ignore = "Requires an interactive Windows desktop and WebView2"]
 fn native_windows() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(location) = info.location() {
+            println!(
+                "::error::Native Windows assertion at {} line {}",
+                location.file(),
+                location.line()
+            );
+        }
+        previous(info);
+    }));
     let mut context = tauri::generate_context!();
     let suffix =
         std::env::var("CLASSICCHAT_TEST_ID").unwrap_or_else(|_| std::process::id().to_string());
