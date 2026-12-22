@@ -549,6 +549,7 @@ fn main() {
     #[cfg(windows)]
     enum Launch {
         Shortcut,
+        ShowMain,
         ShowCompanion,
     }
     #[cfg(windows)]
@@ -560,6 +561,10 @@ fn main() {
         for (app, request) in requests {
             let result = match request {
                 Launch::Shortcut => launch_shortcut(&app),
+                Launch::ShowMain => match app.get_webview_window("main") {
+                    Some(w) => show(&w),
+                    None => toggle(&app, "main"),
+                },
                 Launch::ShowCompanion => match app.get_webview_window("mini") {
                     Some(w) => show(&w),
                     None => toggle(&app, "mini"),
@@ -574,18 +579,19 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(move |app, _args, _| {
             #[cfg(windows)]
             match task(&_args) {
-                Some(jumplist::STARTUP) => return,
-                Some(jumplist::QUIT) => return quit(app),
+                Some(jumplist::STARTUP) => (),
+                Some(jumplist::QUIT) => quit(app),
                 Some(jumplist::MINI) => {
                     let _ = instance_launch.send((app.clone(), Launch::ShowCompanion));
-                    return;
                 }
-                Some(jumplist::RELOAD) => {
-                    reload_chats(app);
-                    return;
+                Some(jumplist::RELOAD) => reload_chats(app),
+                _ => {
+                    // Let the synchronous WM_COPYDATA handler return before
+                    // restoring the frame and focusing the existing WebView.
+                    let _ = instance_launch.send((app.clone(), Launch::ShowMain));
                 }
-                _ => {}
             }
+            #[cfg(not(windows))]
             if let Some(w) = app.get_webview_window("main") {
                 let _ = show(&w);
             }
