@@ -135,6 +135,37 @@ fn companion_placement() {
     assert_eq!(offset(1920., 1040., (560., 420.)), (680., 608.));
 }
 
+// Limit only a fresh main window. Saved geometry is handled by window state.
+#[cfg(windows)]
+pub(super) fn fit_main(
+    requested: PhysicalSize<u32>,
+    outer: PhysicalSize<u32>,
+    inner: PhysicalSize<u32>,
+    work: PhysicalSize<u32>,
+) -> PhysicalSize<u32> {
+    let fit = |target: u32, frame: u32, client: u32, available: u32| {
+        target.min(
+            available
+                .saturating_sub(frame.saturating_sub(client))
+                .max(1),
+        )
+    };
+    PhysicalSize::new(
+        fit(requested.width, outer.width, inner.width, work.width),
+        fit(requested.height, outer.height, inner.height, work.height),
+    )
+}
+
+#[cfg(windows)]
+#[test]
+fn main_respects_small_work_areas() {
+    let size = PhysicalSize::new;
+    let fit = |work| fit_main(size(1120, 695), size(1140, 745), size(1120, 695), work);
+    assert_eq!(fit(size(1024, 708)), size(1004, 658));
+    assert_eq!(fit(size(1280, 708)), size(1120, 658));
+    assert_eq!(fit(size(1920, 1020)), size(1120, 695));
+}
+
 pub(super) fn center(w: &Window) -> tauri::Result<()> {
     let Some(m) = w.current_monitor()?.or(w.primary_monitor()?) else {
         return w.center();

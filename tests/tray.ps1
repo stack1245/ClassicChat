@@ -19,6 +19,12 @@ public interface IClassicAccessible {
 }
 public static class ClassicTrayTest {
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")]
+    static extern bool GetWorkArea(uint action,uint size,out Rect rect,uint options);
+    public static int[] WorkArea() {
+        if(!GetWorkArea(0x30,0,out var r,0)) throw new Exception("Missing work area");
+        return new[]{r.left,r.top,r.right-r.left,r.bottom-r.top};
+    }
     [StructLayout(LayoutKind.Sequential)]
     struct Contrast { public uint size, flags; public IntPtr scheme; }
     [DllImport("user32.dll",SetLastError=true)]
@@ -293,6 +299,14 @@ if ($env:INTERACTION -match '^tray-(125|150)$') {
     $frame = [Windows.Automation.AutomationElement]::FromHandle($main).Current.BoundingRectangle
     Write-Host "Display DPI $dpi main $frame"
     if ($dpi -ne 96*$scale) { throw 'Wrong effective DPI' }
+    $x,$y,$width,$height = [ClassicTrayTest]::WorkArea()
+    Write-Host "Work area $x,$y,$width,$height"
+    $w = [Math]::Min([double]$width,912*$scale)
+    $h = [Math]::Min([double]$height,596*$scale)
+    if ($frame.Width -ne $w -or $frame.Height -ne $h -or
+        $frame.X -ne $x+[Math]::Floor(($width-$w)/2) -or $frame.Y -ne $y+[Math]::Floor(($height-$h)/2)) {
+        throw "Unexpected first main window frame $frame"
+    }
 }
 if ($JumpList) {
     & "$PSScriptRoot/jumplist.ps1" -Owner $process

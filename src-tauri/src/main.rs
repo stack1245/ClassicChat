@@ -139,7 +139,13 @@ fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
             w.set_size(if mini {
                 client(440., 572.)
             } else {
-                client(912., 596.)
+                let default = client(912., 596.);
+                #[cfg(windows)]
+                let default = match w.current_monitor()?.or(w.primary_monitor()?) {
+                    Some(m) => placement::fit_main(default, outer, inner, m.work_area().size),
+                    None => default,
+                };
+                default
             })?;
             if mini {
                 placement::prepare(w, true)?;
