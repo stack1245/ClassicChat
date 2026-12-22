@@ -1,0 +1,52 @@
+name: Windows candidate menus
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/candidate-menus.yml, tests/chat-document.ps1]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+      archive_sha256:
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  menus:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        menu: [tray, jump]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check archive and installer hashes
+        env:
+          SOURCE_RUN: ${{ inputs.run_id || '50970064202' }}
+          ZIP_SHA: ${{ inputs.archive_sha256 || 'c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5' }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/fetch-candidate.ps1
+      - if: matrix.os == 'windows-11-arm'
+        run: ./tests/arm-desktop.ps1
+      - run: ./tests/set-shell-theme.ps1 -Mode 0
+      - name: Verify installed shell commands
+        env:
+          PIN_SHELL: ${{ matrix.menu == 'jump' }}
+          TRAY_IMAGE: ${{ matrix.menu == 'tray' }}
+          CHECK_CONTRAST: ${{ matrix.menu == 'tray' }}
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          ./tests/installer.ps1 -Installer "dist/ClassicChat-1.0.0-$arch.exe" -PackageHash $env:PACKAGE_SHA -JumpList:($env:PIN_SHELL -eq 'true')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.os }}-${{ matrix.menu }}
+          path: ${{ runner.temp }}/${{ matrix.menu }}*.png
+          retention-days: 1

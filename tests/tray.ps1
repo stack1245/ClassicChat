@@ -7,6 +7,7 @@ $process.Refresh()
 if ($process.ProcessName -ne 'classicchat' -or $process.MainWindowTitle -ne 'ClassicChat') { throw 'Unexpected test app' }
 $main = $process.MainWindowHandle
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+. "$PSScriptRoot/chat-document.ps1"
 Add-Type @"
 using System;
 using System.Text;
@@ -561,7 +562,20 @@ if ($env:CHECK_CONTRAST -eq 'true') {
     Wait-ClassicCondition 'high contrast off' { ![ClassicTrayTest]::HighContrast() }
     Start-Sleep 3
 }
+Wait-ClassicCondition 'both chat documents available before tray reload' {
+    (Get-ChatDocumentId $main) -and (Get-ChatDocumentId $mini)
+}
+$mainBefore = Get-ChatDocumentId $main
+$miniBefore = Get-ChatDocumentId $mini
+Start-Sleep 1
+if (!$mainBefore -or !$miniBefore -or (Get-ChatDocumentId $main) -ne $mainBefore -or
+    (Get-ChatDocumentId $mini) -ne $miniBefore) { throw 'Unstable documents before tray reload' }
 Invoke-ClassicMenu 1
+Wait-ClassicCondition 'tray reload replaces main document only' {
+    $after = Get-ChatDocumentId $main
+    $after -and $after -ne $mainBefore -and (Get-ChatDocumentId $mini) -eq $miniBefore -and
+        (Find-ClassicWindow 'mini') -eq $mini -and !$process.HasExited
+}
 if ($env:CHECK_CONTRAST -ne 'true') { Invoke-ClassicMenu 0 }
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
 

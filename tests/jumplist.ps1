@@ -233,27 +233,16 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
     }
 }
 if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
-$root = [AutomationElement]::FromHandle($main)
-$documentType = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Document)
-function Get-ChatDocumentId {
-    try {
-        $doc = $root.FindFirst([TreeScope]::Descendants,$documentType)
-        if ($doc -and $doc.Current.Name -match 'ChatGPT' -and
-            $doc.FindFirst([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button))) {
-            return ($doc.GetRuntimeId() -join '.')
-        }
-    } catch [ElementNotAvailableException] { return $null }
-}
-Wait-ClassicCondition 'accessible ChatGPT document before Reload' { !!(Get-ChatDocumentId) }
-$before = Get-ChatDocumentId
+Wait-ClassicCondition 'accessible ChatGPT document before Reload' { !!(Get-ChatDocumentId $main) }
+$before = Get-ChatDocumentId $main
 Start-Sleep 1
-if (!$before -or (Get-ChatDocumentId) -ne $before) { throw 'Unstable document before Reload' }
+if (!$before -or (Get-ChatDocumentId $main) -ne $before) { throw 'Unstable document before Reload' }
 if ($env:PIN_SHELL -eq 'true') { Invoke-JumpTask 3 }
 Invoke-JumpTask 1
 $Owner.Refresh()
 if ($Owner.HasExited -or !$Owner.Responding) { throw 'Main process lost after Reload' }
 Wait-ClassicCondition 'Reload replaces ChatGPT document in same main window' {
-    $after = Get-ChatDocumentId
+    $after = Get-ChatDocumentId $main
     $after -and $after -ne $before -and $Owner.MainWindowHandle -eq $main
 }
 Invoke-JumpTask 0
