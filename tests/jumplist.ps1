@@ -2,6 +2,11 @@ using namespace System.Windows.Automation
 param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
+if ($env:PIN_SHELL -eq 'true') {
+    $developer = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings'
+    if (!(Test-Path $developer)) { New-Item $developer -Force | Out-Null }
+    New-ItemProperty $developer -Name TaskbarEndTask -Value 1 -PropertyType DWord -Force | Out-Null
+}
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class JumpInput {
@@ -58,14 +63,15 @@ function Invoke-JumpTask([int]$Index) {
             # masks from the 100% hosted desktop before clicking any row.
             $expected = @('FUPIf8t7MG+Z6fs7f2mKhO2xE46iWTIwstmaOFtyJlE=','EL2DKZW4T3aPpI5r/i8tGZ4g99F8Lwfsnbjo2ayWHzs=','Esni1ssDvBpFQ05Jeq7vqJiW5TTrC3gF/nnMLkIPwqY=')
             $match = $true
+            $shift = if ($env:PIN_SHELL -eq 'true') { 32 } else { 0 }
             if ($dark) { $profiles = Get-Content "$PSScriptRoot/jumplist-dark-columns.txt" }
             for ($row=0;$row -lt 3;$row++) {
-                $y = 176+32*$row
+                $y = 176+32*$row-$shift
                 if ($dark) {
                     # Compare the vertical ink count in each column. The selected
                     # background changes antialiasing along a few glyph edges.
                     # Fourth profile is the first row highlighted after opening mini.
-                    $profile = if ($row -eq 0 -and $image.GetPixel(332,176).G -gt 50) { 3 } else { $row }
+                    $profile = if ($row -eq 0 -and $image.GetPixel(332,$y).G -gt 50) { 3 } else { $row }
                     $reference = [Convert]::FromBase64String($profiles[$profile])
                     $difference = 0
                     $ink = 0
@@ -98,7 +104,7 @@ function Invoke-JumpTask([int]$Index) {
                     # On these English 100% desktops the Unpin label extends beyond Pin.
                     $ink = 0
                     foreach ($u in 233..261) {
-                        foreach ($v in 301..317) {
+                        foreach ($v in (301-$shift)..(317-$shift)) {
                             $green = $image.GetPixel($u,$v).G
                             if (($dark -and $green -gt 135) -or (!$dark -and $green -lt 155)) { $ink++ }
                         }
@@ -106,14 +112,14 @@ function Invoke-JumpTask([int]$Index) {
                     Write-Host "Pin row trailing ink $ink"
                     if ($Index -eq 3) {
                         if ($ink) { throw 'Unexpected initial pin state' }
-                        Invoke-JumpClick @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+299),76,20)}}
+                        Invoke-JumpClick @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+299-$shift),76,20)}}
                         Start-Sleep 3
                         return
                     }
                     if ($ink -lt 12) { throw 'Expected Unpin from taskbar' }
                     Write-Host 'PASS pinned taskbar row'
                 }
-                $target = @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+166+32*$Index),120,20)}}
+                $target = @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+166+32*$Index-$shift),120,20)}}
                 Invoke-JumpClick $target
                 Write-Host "PASS visual jump list order and click $($tasks[$Index])"
                 Start-Sleep -Seconds 1
