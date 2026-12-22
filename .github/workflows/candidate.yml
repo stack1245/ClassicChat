@@ -25,9 +25,11 @@ jobs:
           path: dist
       - run: ./tests/arm-desktop.ps1
       - name: Exercise installed ARM64 tray and clipboard
+        env:
+          PACKAGE_SHA: ${{ needs.arm.outputs.sha256 }}
         run: |
           $file = 'dist/ClassicChat-1.0.0-arm64.exe'
-          ./tests/installer.ps1 -Installer $file -PackageHash (Get-FileHash $file).Hash
+          ./tests/installer.ps1 -Installer $file -PackageHash $env:PACKAGE_SHA
   mac:
     uses: ./.github/workflows/macos.yml
   interaction:

@@ -2,10 +2,15 @@ name: Windows ARM64
 on:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      sha256:
+        value: ${{ jobs.build.outputs.sha256 }}
 permissions:
   contents: read
 jobs:
   build:
+    outputs:
+      sha256: ${{ steps.digest.outputs.sha256 }}
     runs-on: windows-11-arm
     timeout-minutes: 40
     steps:
@@ -27,6 +32,10 @@ jobs:
           $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
           if ([BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes,60)+4) -ne 0xaa64) { throw 'PE architecture' }
           ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-arm64.exe -Binary $exe
+      - id: digest
+        run: |
+          $hash = (Get-FileHash dist/ClassicChat-1.0.0-arm64.exe).Hash
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: ClassicChat-arm64

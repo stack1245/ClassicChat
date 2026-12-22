@@ -287,11 +287,16 @@ function Find-ClassicWindow([string]$ClassName) {
     }
     return [IntPtr]::Zero
 }
+trap {
+    Write-Host "::error::Tray check failed at $($_.ScriptStackTrace.Split([char]10)[0])"
+    break
+}
 function Wait-ClassicCondition([string]$Label,[scriptblock]$Condition) {
     for ($i=0;$i -lt 60;$i++) {
         if (& $Condition) { Write-Output "PASS $Label"; return }
         Start-Sleep -Milliseconds 200
     }
+    Write-Host "::error::Timeout waiting for $Label"
     throw "Timeout waiting for $Label"
 }
 $config = Join-Path $env:APPDATA 'io.github.stack1245.classicchat/settings.json'
@@ -563,6 +568,21 @@ if ($env:CHECK_CONTRAST -eq 'true') {
     Wait-ClassicCondition 'high contrast off' { ![ClassicTrayTest]::HighContrast() }
     Start-Sleep 3
 }
+Invoke-ClassicMenu 0
+$infoPath = Join-Path $env:LOCALAPPDATA 'io.github.stack1245.classicchat/device-id'
+$arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x86_64' }
+Wait-ClassicCondition 'app info copied' {
+    $text = (Get-Clipboard -Raw) -replace "\r\n","`n"
+    $text -cmatch '^name: ClassicChat\nversion: 1\.0\.0\nlocale: ([a-zA-Z0-9-]+)\ndevice_id: ([0-9a-f-]{36})\nos_name: Windows_NT\nos_version: [0-9.]+\narch: (arm64|x86_64)\n\z' -and
+        $Matches[1] -eq (Get-Culture).Name -and $Matches[3] -ceq $arch -and
+        (Test-Path $infoPath) -and $Matches[2] -ceq (Get-Content $infoPath -Raw)
+}
+$firstInfo = Get-Clipboard -Raw
+Set-Clipboard -Value 'reset'
+Invoke-ClassicMenu 0
+Wait-ClassicCondition 'repeat copy retains profile identifier' { (Get-Clipboard -Raw) -ceq $firstInfo }
+
+Write-Host '::notice::Verified app information fields and repeat copy'
 if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     . "$PSScriptRoot/draft-editor.ps1"
     $draft = 'companion draft 456'
@@ -588,20 +608,6 @@ if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     Test-Editor 'Mini Chat' $draft
     Write-Host 'PASS tray reload preserved companion draft and selection'
 }
-if ($env:CHECK_CONTRAST -ne 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') { Invoke-ClassicMenu 0 }
-$infoPath = Join-Path $env:LOCALAPPDATA 'io.github.stack1245.classicchat/device-id'
-$arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x86_64' }
-Wait-ClassicCondition 'app info copied' {
-    $text = (Get-Clipboard -Raw) -replace "\r\n","`n"
-    $text -cmatch '^name: ClassicChat\nversion: 1\.0\.0\nlocale: ([a-zA-Z0-9-]+)\ndevice_id: ([0-9a-f-]{36})\nos_name: Windows_NT\nos_version: [0-9.]+\narch: (arm64|x86_64)\n\z' -and
-        $Matches[1] -eq (Get-Culture).Name -and $Matches[3] -ceq $arch -and
-        (Test-Path $infoPath) -and $Matches[2] -ceq (Get-Content $infoPath -Raw)
-}
-$firstInfo = Get-Clipboard -Raw
-Set-Clipboard -Value 'reset'
-Invoke-ClassicMenu 0
-Wait-ClassicCondition 'repeat copy retains profile identifier' { (Get-Clipboard -Raw) -ceq $firstInfo }
-
 try {
     if ($env:INTERACTION -match '^tray-(125|150|175)$') {
         $ratio = [int]$Matches[1] / 100
