@@ -54,6 +54,24 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             if ($inputs.Count -ne 1 -or $inputs[0].Current.Name -match 'email|phone|Apple ID|Apple Account') { continue }
             $point = $inputs[0].Current.BoundingRectangle.TopLeft
             if ($inputs[0].TryGetClickablePoint([ref]$point)) { break }
+            # A WebView may expose only a nested text node at the default point.
+            # Never click through a dialog or a different window.
+            $rect = $inputs[0].Current.BoundingRectangle
+            $found = $false
+            foreach ($fraction in 0.25,0.5,0.75) {
+                $point = [Windows.Point]::new([Math]::Floor($rect.Left+$rect.Width*$fraction),
+                    [Math]::Floor($rect.Top+$rect.Height/2))
+                $hit = [AutomationElement]::FromPoint($point)
+                for ($depth=0; $hit -and $depth -lt 5; $depth++) {
+                    if ([Automation]::Compare($hit,$inputs[0])) { $found=$true; break }
+                    $hit = [TreeWalker]::RawViewWalker.GetParent($hit)
+                }
+                if ($found) { break }
+            }
+            if ($found) {
+                Write-Host "::notice::Verified alternate editor point in $title by UI Automation hit testing"
+                break
+            }
         } catch [ElementNotAvailableException] { continue }
     }
     if ($i -eq 80) {
