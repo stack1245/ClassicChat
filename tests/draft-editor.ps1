@@ -24,18 +24,21 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     $inputs = @()
     for ($i=0;$i -lt 80;$i++) {
         Start-Sleep -Milliseconds 500
-        $window = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,$filter)
-        if (!$window -or $window.Current.IsOffscreen) { continue }
-        $inputs = @($window.FindAll([TreeScope]::Descendants,$edit) | Where-Object {
-            !$_.Current.IsOffscreen -and !$_.Current.IsPassword -and $_.Current.IsEnabled
-        })
-        if ($inputs.Count -eq 1 -and $inputs[0].Current.Name -notmatch 'email|phone|Apple ID|Apple Account') { break }
+        try {
+            $window = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,$filter)
+            if (!$window -or $window.Current.IsOffscreen) { continue }
+            $inputs = @($window.FindAll([TreeScope]::Descendants,$edit) | Where-Object {
+                !$_.Current.IsOffscreen -and !$_.Current.IsPassword -and $_.Current.IsEnabled
+            })
+            if ($inputs.Count -ne 1 -or $inputs[0].Current.Name -match 'email|phone|Apple ID|Apple Account') { continue }
+            $point = $inputs[0].Current.BoundingRectangle.TopLeft
+            if ($inputs[0].TryGetClickablePoint([ref]$point)) { break }
+        } catch [ElementNotAvailableException] { continue }
     }
     if ($i -eq 80) {
         Write-Host "::error::No unique draft editor in $title write=$WriteDraft visibleInputs=$($inputs.Count)"
         throw "No unique editor in $title"
     }
-    $point = $inputs[0].GetClickablePoint()
     if (![DraftMouse]::SetCursorPos($point.X,$point.Y)) { throw 'Cursor unavailable' }
     Start-Sleep -Milliseconds 200
     [DraftMouse]::mouse_event(2,0,0,0,0)

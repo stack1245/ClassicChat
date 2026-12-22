@@ -44,6 +44,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
         [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Hyperlink),
         [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit))
     $clicked = $false
+    $dismissed = $false
     for ($i=0;$i -lt 45;$i++) {
         Start-Sleep -Milliseconds 650
         try {
@@ -55,6 +56,15 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
             $email = @($visible | Where-Object {
                 $_.Current.ControlType -eq [ControlType]::Edit -and $_.Current.Name -match 'email'
             })
+            if ($dismissed) {
+                if (!$email.Count -and !$providers.Count -and 'Log in' -in $names -and
+                    $root.Current.NativeWindowHandle -eq $window.ToInt32() -and
+                    $root.Current.ProcessId -eq $Owner.Id) {
+                    Write-Host "PASS $label returned to original window after Escape"
+                    return
+                }
+                continue
+            }
             if ($clicked -and $email.Count -and 'Continue with Google' -in $providers -and 'Continue with Apple' -in $providers) {
                 $bounds = $root.Current.BoundingRectangle
                 foreach ($control in $visible) {
@@ -65,12 +75,12 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                 }
                 Write-Host "PASS $label email entry and provider controls $($providers -join ', ')"
                 if ($Cancel) {
-                    try { $email[0].SetFocus() } catch [ElementNotAvailableException] { continue }
+                    $email[0].SetFocus()
                     Start-Sleep -Milliseconds 300
-                    if (!$email[0].Current.HasKeyboardFocus) { throw 'Login dialog did not receive focus' }
+                    if (!$email[0].Current.HasKeyboardFocus) { continue }
                     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-                    Start-Sleep 1
-                    return
+                    $dismissed = $true
+                    continue
                 }
                 if ($env:LOGIN_WINDOW -eq $label) {
                     if ($env:LOGIN_PROVIDER -notin 'Google','Apple') { throw 'Unknown provider' }
@@ -90,7 +100,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
             }
         } catch [ElementNotAvailableException] { continue }
     }
-    Write-Host "Entry diagnostics $label clicked=$clicked visible=$($visible.Count) providers=$($providers.Count) email=$($email.Count)"
+    Write-Host "::error::Entry diagnostics $label clicked=$clicked escape=$dismissed visible=$($visible.Count) providers=$($providers.Count) email=$($email.Count)"
     throw "No verified login form in $label"
 }
 if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
