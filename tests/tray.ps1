@@ -670,9 +670,20 @@ if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     $miniBefore = Get-ChatDocumentId $mini
     if (!$mainBefore -or !$miniBefore) { throw 'Missing documents before draft test' }
     Invoke-ClassicMenu 1
-    Wait-ClassicCondition 'second reload replaces main document' {
+    $deadline = [DateTime]::UtcNow.AddSeconds(45)
+    do {
+        Start-Sleep -Milliseconds 250
         $after = Get-ChatDocumentId $main
-        $after -and $after -ne $mainBefore
+        if ($after -and $after -ne $mainBefore) { break }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (!$after -or $after -eq $mainBefore) {
+        $root = [Windows.Automation.AutomationElement]::FromHandle($main)
+        $docs = $root.FindAll([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [Windows.Automation.ControlType]::Document))
+        $challenge = @($docs | Where-Object { $_.Current.Name -match 'Just a moment|Attention Required|Access denied' }).Count
+        Write-Host "::error::Second reload documents=$($docs.Count) unchanged=$($after -eq $mainBefore) challenge=$challenge miniSame=$((Get-ChatDocumentId $mini) -eq $miniBefore)"
+        throw 'Second Reload did not produce a new ChatGPT document'
     }
     if ((Get-ChatDocumentId $mini) -ne $miniBefore) {
         Write-Host '::error::Draft companion document changed on second reload'
