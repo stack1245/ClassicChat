@@ -52,6 +52,23 @@ unsafe fn prepare(menu: HMENU) {
     if count <= 0 {
         return;
     }
+    // USER32 paints the padding outside the owner-drawn rows. Keep this
+    // shared brush alive for the lifetime of the process and its popup.
+    static DARK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let background = if native {
+        GetSysColorBrush(COLOR_MENU)
+    } else if super::jumplist::light_mode(w!("AppsUseLightTheme")) {
+        HBRUSH(GetStockObject(WHITE_BRUSH).0)
+    } else {
+        HBRUSH(*DARK.get_or_init(|| CreateSolidBrush(COLORREF(0x1f1f1f)).0 as usize) as _)
+    };
+    let info = MENUINFO {
+        cbSize: size_of::<MENUINFO>() as u32,
+        fMask: MIM_BACKGROUND,
+        hbrBack: background,
+        ..Default::default()
+    };
+    let _ = SetMenuInfo(menu, &info);
     LAST_COMMAND.set(GetMenuItemID(menu, count - 1));
     for i in 0..count {
         let mut item = MENUITEMINFOW {
