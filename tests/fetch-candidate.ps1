@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main' -and
-    $env:GITHUB_WORKFLOW -in 'Windows candidate login','Cross-platform candidate upgrades') {
+    $env:GITHUB_WORKFLOW -in 'Windows candidate login','Windows candidate menus','Cross-platform candidate upgrades') {
     $pin = Get-Content "$PSScriptRoot/candidate.json" -Raw | ConvertFrom-Json
     $env:SOURCE_RUN = $pin.run_id
     $env:ZIP_SHA = $pin.archive_sha256
