@@ -37,7 +37,7 @@ function Test-ProviderEntry($button, [string]$provider) {
     }
     throw "Provider $provider document seen=$seen, account input unconfirmed"
 }
-function Test-LoginEntry($window, $label) {
+function Test-LoginEntry($window, $label, [switch]$Cancel) {
     $root = [AutomationElement]::FromHandle($window)
     $controls = [OrCondition]::new(
         [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button),
@@ -64,6 +64,14 @@ function Test-LoginEntry($window, $label) {
                     }
                 }
                 Write-Host "PASS $label email entry and provider controls $($providers -join ', ')"
+                if ($Cancel) {
+                    $email[0].SetFocus()
+                    Start-Sleep -Milliseconds 300
+                    if (!$email[0].Current.HasKeyboardFocus) { throw 'Login dialog did not receive focus' }
+                    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+                    Start-Sleep 1
+                    return
+                }
                 if ($env:LOGIN_WINDOW -eq $label) {
                     if ($env:LOGIN_PROVIDER -notin 'Google','Apple') { throw 'Unknown provider' }
                     $choice = @($visible | Where-Object { $_.Current.Name -eq "Continue with $env:LOGIN_PROVIDER" })
@@ -85,7 +93,17 @@ function Test-LoginEntry($window, $label) {
     Write-Host "Entry diagnostics $label clicked=$clicked visible=$($visible.Count) providers=$($providers.Count) email=$($email.Count)"
     throw "No verified login form in $label"
 }
-Test-LoginEntry $Owner.MainWindowHandle 'main'
+if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+    . "$PSScriptRoot/draft-editor.ps1"
+    $draft = 'unsent login draft 276'
+    Test-Editor 'ClassicChat' $draft -WriteDraft
+    Test-LoginEntry $Owner.MainWindowHandle 'main' -Cancel
+    Test-Editor 'ClassicChat' $draft
+    Write-Host 'PASS main login cancellation preserves draft'
+}
+if ($env:CHECK_LOGIN_CANCEL -ne 'true' -or $env:LOGIN_WINDOW -eq 'main') {
+    Test-LoginEntry $Owner.MainWindowHandle 'main'
+}
 if ($env:LOGIN_WINDOW -eq 'main') { return }
 $launcher = Start-Process -FilePath $Owner.Path -ArgumentList '--open-companion' -WindowStyle Hidden -PassThru
 if (!$launcher.WaitForExit(10000) -or $launcher.ExitCode -ne 0) { throw 'Companion command failed' }
@@ -98,4 +116,10 @@ for ($attempt=0;$attempt -lt 40;$attempt++) {
     Start-Sleep -Milliseconds 250
 }
 if (!$mini -or $mini.Current.IsOffscreen) { throw 'Visible companion not found' }
+if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+    Test-Editor 'Mini Chat' $draft -WriteDraft
+    Test-LoginEntry ([IntPtr]$mini.Current.NativeWindowHandle) 'mini' -Cancel
+    Test-Editor 'Mini Chat' $draft
+    Write-Host 'PASS companion login cancellation preserves draft'
+}
 Test-LoginEntry ([IntPtr]$mini.Current.NativeWindowHandle) 'mini'

@@ -1,0 +1,51 @@
+name: Windows candidate login
+on:
+  push:
+    branches: [main]
+    paths: [tests/login.ps1]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+      archive_sha256:
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  login:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        provider: [Google, Apple]
+        window: [main, mini]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify candidate archive
+        env:
+          SOURCE_RUN: ${{ inputs.run_id || '50970064202' }}
+          ZIP_SHA: ${{ inputs.archive_sha256 || 'c63bf4e6a166afa90534a486cc5d2618f65b49c66ec8d81f48237328f7694ac5' }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/fetch-candidate.ps1
+      - if: matrix.os == 'windows-11-arm'
+        run: ./tests/arm-desktop.ps1
+      - name: Cancel login, check draft and reopen provider without account data
+        env:
+          LOGIN_PROVIDER: ${{ matrix.provider }}
+          LOGIN_WINDOW: ${{ matrix.window }}
+          CHECK_LOGIN_CANCEL: 'true'
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          try {
+            ./tests/installer.ps1 -Installer "dist/ClassicChat-1.0.0-$arch.exe" -LoginEntry -PackageHash $env:PACKAGE_SHA
+          } catch {
+            Write-Host "::error::Failed at $($_.InvocationInfo.ScriptName | Split-Path -Leaf) line $($_.InvocationInfo.ScriptLineNumber)"
+            throw
+          }
