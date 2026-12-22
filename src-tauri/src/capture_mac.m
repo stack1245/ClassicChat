@@ -1,6 +1,28 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 
+// The app and the terminal running screencapture can have different grants.
+bool classicchat_screen_access(void) {
+    if (CGPreflightScreenCaptureAccess()) return true;
+    static BOOL presenting;
+    if (presenting) return false;
+    presenting = YES;
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Screen recording permission required";
+    alert.informativeText = @"Allow ClassicChat to record the screen in System Settings > Privacy & Security to take a screenshot. Then reopen ClassicChat and try again.";
+    [alert addButtonWithTitle:@"Cancel"];
+    [alert addButtonWithTitle:@"Open System Settings"];
+    [NSApp activate];
+    if ([alert runModal] == NSAlertSecondButtonReturn) {
+        CGRequestScreenCaptureAccess();
+        if (!CGPreflightScreenCaptureAccess()) {
+            [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"]];
+        }
+    }
+    presenting = NO;
+    return false;
+}
+
 static BOOL eligible(WKWebView *view, NSURL *original) {
     NSURL *url = view.URL;
     return [url isEqual:original] && [url.scheme isEqual:@"https"] &&

@@ -35,9 +35,19 @@ pub async fn finish_capture(window: super::Window, image: String) -> Result<(), 
 
 #[cfg(target_os = "macos")]
 pub fn start(app: &AppHandle) {
+    let owner = app.clone();
+    let _ = app.run_on_main_thread(move || start_on_main_thread(&owner));
+}
+
+#[cfg(target_os = "macos")]
+fn start_on_main_thread(app: &AppHandle) {
     use tauri::Manager;
     extern "C" {
+        fn classicchat_screen_access() -> bool;
         fn classicchat_capture(view: *mut std::ffi::c_void);
+    }
+    if !unsafe { classicchat_screen_access() } {
+        return;
     }
     for label in ["mini", "main"] {
         if let Some(window) = app.get_webview_window(label) {

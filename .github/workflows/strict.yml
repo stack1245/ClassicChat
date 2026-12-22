@@ -22,5 +22,5 @@ jobs:
           "$RUNNER_TEMP/recovery"
       - name: Verify selected image paste using a synthetic PNG
         run: |
-          clang -fobjc-arc -fblocks -framework WebKit -framework Cocoa tests/capture.m -o "$RUNNER_TEMP/capture"
+          clang -fobjc-arc -fblocks -framework WebKit -framework Cocoa -framework CoreGraphics tests/capture.m -o "$RUNNER_TEMP/capture"
           "$RUNNER_TEMP/capture"
