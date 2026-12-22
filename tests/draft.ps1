@@ -3,6 +3,13 @@ param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop only' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
+Add-Type @'
+using System.Runtime.InteropServices;
+public static class DraftMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,System.UIntPtr info);
+}
+'@
 $exe = $Owner.Path
 function Invoke-InstanceCommand($command) {
     $p = Start-Process $exe -ArgumentList $command -WindowStyle Hidden -PassThru
@@ -23,8 +30,11 @@ function Test-Editor($title, $expected, [switch]$WriteDraft) {
         if ($inputs.Count -eq 1) { break }
     }
     if ($i -eq 40) { throw "No unique editor in $title" }
-    if ($title -eq 'ClassicChat') { $window.SetFocus() }
-    $inputs[0].SetFocus()
+    $point = $inputs[0].GetClickablePoint()
+    if (![DraftMouse]::SetCursorPos($point.X,$point.Y)) { throw 'Cursor unavailable' }
+    Start-Sleep -Milliseconds 200
+    [DraftMouse]::mouse_event(2,0,0,0,0)
+    [DraftMouse]::mouse_event(4,0,0,0,0)
     Start-Sleep -Milliseconds 500
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     if ($WriteDraft) {
@@ -54,7 +64,8 @@ Test-Editor 'Mini Chat' 'mini draft 456' -WriteDraft
 [System.Windows.Forms.SendKeys]::SendWait('% ')
 Start-Sleep -Seconds 2
 Test-Editor ClassicChat 'main draft 123'
-Invoke-InstanceCommand '--open-companion'
+[System.Windows.Forms.SendKeys]::SendWait('% ')
+Start-Sleep -Seconds 2
 Test-Editor 'Mini Chat' 'mini draft 456'
 Invoke-InstanceCommand '--quit'
 if (!$Owner.WaitForExit(15000)) { throw 'Quit failed' }
@@ -63,7 +74,7 @@ $Owner = Start-Process $exe -WindowStyle Hidden -PassThru
 try {
     Start-Sleep -Seconds 10
     Test-Editor ClassicChat 'mini draft 456'
-    Invoke-InstanceCommand '--open-companion'
+    [System.Windows.Forms.SendKeys]::SendWait('% ')
     Start-Sleep -Seconds 8
     Test-Editor 'Mini Chat' 'mini draft 456'
     Invoke-InstanceCommand '--quit'
