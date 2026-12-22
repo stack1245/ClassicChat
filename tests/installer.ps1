@@ -97,6 +97,8 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public static class LaunchFocus {
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(long point);
@@ -122,11 +124,16 @@ public static class LaunchFocus {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
-                    $pending = Get-Process -Name wsl -ErrorAction Ignore
-                    if ($pending -or $foregroundName -in 'wsl','WindowsTerminal','OneDrive','WWAHost') {
+                    # A background WSL process can outlive the terminal prompt.
+                    # Only a visible setup window can obstruct this desktop.
+                    $pending = @(Get-Process -Name wsl,WindowsTerminal -ErrorAction Ignore |
+                        Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and
+                            [LaunchFocus]::IsWindowVisible($_.MainWindowHandle) -and
+                            ![LaunchFocus]::IsIconic($_.MainWindowHandle) })
+                    if ($pending.Count -or $foregroundName -in 'wsl','WindowsTerminal','OneDrive','WWAHost') {
                         $quiet.Restart()
                         if ($last -ne $foregroundName) {
-                            Write-Host "::notice::Waiting for runner setup, foreground=$foregroundName WSL processes=$(@($pending).Count)"
+                            Write-Host "::notice::Waiting for runner setup, foreground=$foregroundName visible prompts=$($pending.Count)"
                             $last = $foregroundName
                         }
                     } elseif ($foregroundName -ne $last) {
@@ -188,6 +195,7 @@ public static class LaunchFocus {
             try {
                 Show-ClassicTestLauncher $launcher
                 $app = Start-Process $exe -WindowStyle Normal -PassThru
+                $handoff = 0
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
                     $app.Refresh()
@@ -196,9 +204,12 @@ public static class LaunchFocus {
                     [uint32]$frontId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId($front,[ref]$frontId)
                     if ($frontId -eq $app.Id -and $front -eq $app.MainWindowHandle -and $app.MainWindowTitle -eq 'ClassicChat') {
-                        Write-Host '::notice::Verified ClassicChat main window owns foreground before launcher disposal'
-                        break
-                    }
+                        $handoff++
+                        if ($handoff -ge 6) {
+                            Write-Host '::notice::Verified stable ClassicChat foreground before launcher disposal'
+                            break
+                        }
+                    } else { $handoff = 0 }
                     Start-Sleep -Milliseconds 100
                 }
                 if ($n -eq 100) {
