@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## a236669 Windows 최초 실행 포커스와 로그인 취소
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51012538446)에서 설치본을 일반 창으로 시작하고 포커스를 얻기 위한 중복 실행을 제거했다. Windows x64 두 검사와 ARM64 100·125·150·175% 모두 최초 메인 창의 WebView 포커스와 500ms 뒤 포커스를 확인했다. 시험 실행 조건을 변경한 결과이며 이전 포커스 실패의 원인을 확정하지 않았다.
+
+통합 ZIP SHA-256은 `1ca0213c600fb3fab1317f31982bbd4c4be6ef580d45412a7f066b9881e36c73`이다. [업그레이드 및 재설치 4건](https://github.com/Stack1245/ClassicChat/actions/runs/51014420608)과 [Windows 로그인 8건](https://github.com/Stack1245/ClassicChat/actions/runs/51017330144)에서 같은 ZIP과 세 설치 파일의 해시를 대조했다.
+
+ARM64 메인 창 Apple 경로에서 [초안 클릭 지점 확인](https://github.com/Stack1245/ClassicChat/actions/runs/51014420843)과 [취소 후 복귀](https://github.com/Stack1245/ClassicChat/actions/runs/51015758204)가 차례로 실패했다. 시험에 UI Automation으로 동일 입력란 소속을 확인하는 대체 클릭 지점을 추가하고 활성 창과 소유 프로세스를 확인한 뒤 SendInput으로 Escape를 한 번 전송했다. 최종 검사에서 메인·미니 창의 초안 보존 및 Google·Apple 진입을 확인했다. 계정 정보 입력과 인증 후 세션 검증은 포함하지 않았다.
+
 ## 39fb239 캡처 대기 중 대화 전환과 설치본 검사
 
 [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51006274515)에서 같은 입력란을 둔 채 주소를 변경하고 원래 주소로 되돌리면 이전 캡처가 붙지 않고 초안이 유지됐다. 주소를 바꾸지 않은 기록 갱신에서는 합성 PNG가 한 번만 전달됐다. 격리된 WebView2 시험이며 실제 대화 첨부를 확인한 것은 아니다. Navigation API가 없는 구형 런타임에서 replaceState 왕복은 미검증이다.
