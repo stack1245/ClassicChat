@@ -85,7 +85,7 @@ jobs:
           done
       - name: Verify signed-out login controls in both WKWebViews
         if: "!cancelled() && steps.compile.outcome == 'success'"
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: WINDOW_RUN=7 WINDOW_PASS=login src-tauri/target/debug/classicchat
       - name: Verify provider account inputs without submitting credentials
         if: "!cancelled() && steps.compile.outcome == 'success'"
@@ -98,8 +98,11 @@ jobs:
             for provider in Google Apple; do
               run=$((run+1))
               echo "Checking $window $provider"
-              WINDOW_RUN="$run" WINDOW_PASS=login LOGIN_WINDOW="$window" LOGIN_PROVIDER="$provider" \
-                src-tauri/target/debug/classicchat || failed=1
+              if ! WINDOW_RUN="$run" WINDOW_PASS=login LOGIN_WINDOW="$window" LOGIN_PROVIDER="$provider" \
+                src-tauri/target/debug/classicchat; then
+                echo "::error::Login check failed for $window $provider"
+                failed=1
+              fi
             done
           done
           exit "$failed"

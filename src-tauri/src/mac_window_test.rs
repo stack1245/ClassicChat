@@ -321,7 +321,7 @@ fn check_login(app: &AppHandle) {
         let window = app.get_webview_window(label).unwrap();
         let mut clicked = false;
         let mut verified = false;
-        for attempt in 0..100 {
+        for _ in 0..100 {
             thread::sleep(Duration::from_millis(250));
             if !clicked {
                 clicked = js(
@@ -350,25 +350,25 @@ fn check_login(app: &AppHandle) {
                 );
                 if clicked {
                     println!("PASS {label} invoked Log in");
+                    break;
                 }
-            } else if attempt == 45 {
-                let (tx, rx) = std::sync::mpsc::channel();
-                window.eval_with_callback(r#"(() => {
-                    if(location.origin!=='https://chatgpt.com') return 'outside';
-                    return [innerWidth,innerHeight,...[...document.querySelectorAll('button,a,[role=button],input[type=email]')]
-                        .filter(b=>b.type==='email'||/Google|Apple/.test(b.textContent+' '+b.getAttribute('aria-label')))
-                        .map(b=>{
-                            const r=b.getBoundingClientRect();
-                            const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-                            return [b.type==='email'?'email':b.innerText.slice(0,30),r.x,r.y,r.width,r.height,
-                                b.contains(hit),hit?.tagName,b.disabled];
-                        })];
-                })()"#,move |value|{let _=tx.send(value);}).unwrap();
-                println!(
-                    "Login geometry {:?}",
-                    rx.recv_timeout(Duration::from_secs(2))
-                );
-            } else if (50..=52).contains(&attempt) {
+            }
+        }
+        if !clicked {
+            let challenge = js(
+                &window,
+                "/Just a moment|Access denied|Attention Required/i.test(document.title)",
+            );
+            let ready = js(
+                &window,
+                "location.origin==='https://chatgpt.com' && document.readyState==='complete'",
+            );
+            println!("::error::Login entry unavailable window={label} provider={provider} ready={ready} challenge={challenge}");
+            panic!("Login entry unavailable");
+        }
+        for attempt in 0..100 {
+            thread::sleep(Duration::from_millis(250));
+            if (50..=52).contains(&attempt) {
                 let target = ["Google", "Apple", "email"][attempt - 50];
                 let script = r#"(() => {
                     if(location.origin!=='https://chatgpt.com') return false;
@@ -411,11 +411,16 @@ fn check_login(app: &AppHandle) {
             ) {
                 println!("PASS {label} visible email, Google and Apple login controls");
                 if !provider.is_empty() {
-                    wait_attempts(&format!("{label} {provider} account input"), 150, || {
-                        app.webview_windows().values().any(|view| {
-                            view.is_visible().unwrap_or(false)
-                                && view.url().is_ok_and(|url| origins.contains(&url.origin().ascii_serialization().as_str()))
-                                && js(view, &format!(r#"(() => {{
+                    let mut reached = false;
+                    let mut found = false;
+                    for _ in 0..150 {
+                        found = app.webview_windows().values().any(|view| {
+                            if !view.is_visible().unwrap_or(false)
+                                || !view.url().is_ok_and(|url| origins.contains(&url.origin().ascii_serialization().as_str())) {
+                                return false;
+                            }
+                            reached = true;
+                            js(view, &format!(r#"(() => {{
                                     if (!{origins:?}.includes(location.origin)) return false;
                                     return [...document.querySelectorAll('input[type=email],input[autocomplete=username],input#account_name_text_field')].some(el => {{
                                         const r = el.getBoundingClientRect();
@@ -423,33 +428,21 @@ fn check_login(app: &AppHandle) {
                                             document.elementFromPoint(r.left+r.width/2,r.top+r.height/2) === el;
                                     }});
                                 }})()"#))
-                        })
-                    });
+                        });
+                        if found { break; }
+                        thread::sleep(Duration::from_millis(100));
+                    }
+                    if !found {
+                        println!("::error::Account input unavailable window={label} provider={provider} reachedOrigin={reached}");
+                        panic!("Provider account input unavailable");
+                    }
+                    println!("PASS {label} {provider} account input");
                 }
                 verified = true;
                 break;
             }
         }
         if !verified {
-            let (tx, rx) = std::sync::mpsc::channel();
-            window
-                .eval_with_callback(
-                    r#"(() => {
-                if(location.origin!=='https://chatgpt.com') return 'outside';
-                return [...document.querySelectorAll('button,a,[role=button]')]
-                  .map(b=>[b.innerText,b.getAttribute('aria-label')].filter(Boolean).join(' '))
-                  .filter(s=>/Google|Apple|Continue|more options/i.test(s))
-                  .map(s=>s.slice(0,60)).slice(0,10);
-            })()"#,
-                    move |value| {
-                        let _ = tx.send(value);
-                    },
-                )
-                .unwrap();
-            println!(
-                "Provider labels {:?}",
-                rx.recv_timeout(Duration::from_secs(2))
-            );
             let ready = js(
                 &window,
                 "location.origin==='https://chatgpt.com' && document.readyState==='complete'",
@@ -466,7 +459,8 @@ fn check_login(app: &AppHandle) {
                 &window,
                 "document.body.innerText.includes('Continue with Apple')",
             );
-            panic!("{label} login controls missing or clipped: ready={ready} clicked={clicked} email={email} google={google} apple={apple}");
+            println!("::error::Login form unavailable window={label} provider={provider} ready={ready} email={email} google={google} apple={apple}");
+            panic!("Login form missing or clipped");
         }
     }
 }
