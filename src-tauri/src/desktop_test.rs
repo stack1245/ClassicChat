@@ -643,38 +643,58 @@ fn reload_cache(app: &AppHandle) {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     let (stop, stopped) = mpsc::channel();
     let server = thread::spawn(move || {
-        let mut hits = 0;
-        while let Err(mpsc::TryRecvError::Empty) = stopped.try_recv() {
-            let (mut stream, _) = match listener.accept() {
-                Ok(pair) => pair,
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(10));
-                    continue;
-                }
-                Err(e) => panic!("Cache fixture: {e}"),
-            };
+        let hits = AtomicUsize::new(0);
+        thread::scope(|scope| {
+            // WebView2 may preconnect without sending a request. An idle socket
+            // must not delay another connection's document or stylesheet.
+            let count = &hits;
+            let mut connections = 0;
+            while let Err(mpsc::TryRecvError::Empty) = stopped.try_recv() {
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(10));
+                        continue;
+                    }
+                    Err(e) => panic!("Cache fixture: {e}"),
+                };
+                connections += 1;
+                assert!(
+                    connections <= 32,
+                    "unexpected cache fixture connection count"
+                );
+                scope.spawn(move || {
             stream
                 .set_read_timeout(Some(Duration::from_secs(1)))
                 .unwrap();
             let mut lines = BufReader::new((&stream).take(32768)).lines();
             let Some(Ok(request)) = lines.next() else {
-                continue;
+                return;
             };
             if !lines.any(|line| line.is_ok_and(|s| s.is_empty())) {
-                continue;
+                return;
             }
             let (mime, cache, body) = match request.split_whitespace().nth(1) {
                 Some("/version.css") => {
-                    hits += 1;
+                    let hits = count.fetch_add(1, Ordering::SeqCst) + 1;
+                    println!("::notice::Cache fixture stylesheet request {hits}");
                     ("text/css", "public, max-age=3600", format!(":root{{--version:{hits}}}"))
                 }
-                Some("/first" | "/second") => ("text/html", "no-store",
-                    "<!doctype html><link rel=icon href='data:,'><link rel=stylesheet href='/version.css'><body>Reload</body>".to_owned()),
-                _ => continue,
+                Some(path @ ("/first" | "/second")) => {
+                    println!("::notice::Cache fixture document {path}");
+                    ("text/html", "no-store",
+                    "<!doctype html><link rel=icon href='data:,'><link rel=stylesheet href='/version.css'><body>Reload</body>".to_owned())
+                }
+                _ => return,
             };
-            let _ = write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nCache-Control: {cache}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len());
-        }
-        hits
+            if let Err(error) = write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nCache-Control: {cache}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()) {
+                println!("::error::Cache fixture {mime} write failed: {error}");
+                panic!("fixture response failed");
+            }
+                });
+            }
+        });
+        hits.load(Ordering::SeqCst)
     });
     let url = |path: &str| format!("{origin}/{path}").parse::<Url>().unwrap();
     let view = Builder::new(app, "cache-test", WebviewUrl::External(url("first")))
