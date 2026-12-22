@@ -54,6 +54,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     $edit = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
     $inputs = @()
     $dismissedCookies = $false
+    $requestedFocus = $false
     for ($i=0;$i -lt 80;$i++) {
         Start-Sleep -Milliseconds 500
         try {
@@ -81,7 +82,14 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             # repositioning its caret or clicking through a transient overlay.
             $alreadyFocused = $inputs[0].Current.HasKeyboardFocus
             if ($alreadyFocused) {
-                if ([DraftMouse]::GetForegroundWindow() -ne [IntPtr]$window.Current.NativeWindowHandle) { continue }
+                if ([DraftMouse]::GetForegroundWindow() -ne [IntPtr]$window.Current.NativeWindowHandle) {
+                    if (!$requestedFocus) {
+                        $requestedFocus = $true
+                        Write-Host "::notice::Requesting foreground for the verified $title window before draft input"
+                        $window.SetFocus()
+                    }
+                    continue
+                }
                 break
             }
             $point = $inputs[0].Current.BoundingRectangle.TopLeft

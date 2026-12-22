@@ -90,6 +90,11 @@ public static class ClassicTrayTest {
         Console.WriteLine("::notice::Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
             available,IsWindowVisible(window),info.active==window,IsChild(window,info.focus),IsIconic(window));
     }
+    public static void ReportInitialFocus(IntPtr window) {
+        GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
+        bool available=GetGUIThreadInfo(0,ref info);
+        Console.WriteLine($"::notice::First launch GUI={available} visible={IsWindowVisible(window)} minimized={IsIconic(window)} foreground={GetForegroundWindow()==window} active={info.active==window} childFocus={IsChild(window,info.focus)}");
+    }
     public static IntPtr FocusedBrowser(IntPtr window) {
         GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
         if(!GetGUIThreadInfo(0,ref info) || info.active!=window || IsIconic(window)
@@ -473,6 +478,7 @@ function Test-ClassicCompanionFrame([IntPtr]$Window) {
     }
 }
 function Test-ClassicKeys {
+    [ClassicTrayTest]::ReportInitialFocus($main)
     Wait-ClassicCondition 'first launch stabilizes on the main browser without recall' {
         $browser = [ClassicTrayTest]::FocusedBrowser($main)
         if ($browser -eq [IntPtr]::Zero) { return $false }
