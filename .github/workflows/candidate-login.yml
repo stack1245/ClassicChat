@@ -1,5 +1,8 @@
 name: Windows candidate login
 on:
+  push:
+    branches: [main]
+    paths: [tests/candidate.json]
   workflow_dispatch:
     inputs:
       run_id:

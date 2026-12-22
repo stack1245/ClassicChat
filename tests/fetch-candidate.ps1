@@ -1,4 +1,12 @@
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main' -and
+    $env:GITHUB_WORKFLOW -in 'Windows candidate login','Cross-platform candidate upgrades') {
+    $pin = Get-Content "$PSScriptRoot/candidate.json" -Raw | ConvertFrom-Json
+    $env:SOURCE_RUN = $pin.run_id
+    $env:ZIP_SHA = $pin.archive_sha256
+    if ($env:SOURCE_RUN -notmatch '^[0-9]+$') { throw 'Invalid pinned run' }
+    "SOURCE_RUN=$env:SOURCE_RUN" >> $env:GITHUB_ENV
+}
 if ($env:SOURCE_RUN -notmatch '^[0-9]+$' -or $env:ZIP_SHA -notmatch '^[a-f0-9]{64}$') { throw 'Invalid inputs' }
 $headers = @{Authorization="Bearer $env:GH_TOKEN"}
 $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:SOURCE_RUN"

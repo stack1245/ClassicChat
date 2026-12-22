@@ -1,5 +1,8 @@
 name: Cross-platform candidate upgrades
 on:
+  push:
+    branches: [main]
+    paths: [tests/candidate.json]
   workflow_dispatch:
     inputs:
       run_id:
