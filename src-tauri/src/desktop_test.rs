@@ -8,6 +8,10 @@ use std::{
 
 // Use OS input only on the dedicated hosted runner with our own foreground WebView.
 fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
+    hosted_input(window, keys, false)
+}
+
+fn hosted_input(window: &Window, keys: &[u16], menu: bool) -> bool {
     use windows::Win32::UI::{
         Input::KeyboardAndMouse::*, WindowsAndMessaging::GetForegroundWindow,
     };
@@ -17,12 +21,14 @@ fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
     {
         return false;
     }
-    if !foreground_window(window) || !js(window, "document.hasFocus()") {
-        show(window).unwrap();
+    if !menu {
+        if !foreground_window(window) || !js(window, "document.hasFocus()") {
+            show(window).unwrap();
+        }
+        eventually("shortcut target has keyboard focus", || {
+            foreground_window(window) && js(window, "document.hasFocus()")
+        });
     }
-    eventually("shortcut target has keyboard focus", || {
-        foreground_window(window) && js(window, "document.hasFocus()")
-    });
     let input: Vec<_> = keys
         .iter()
         .chain(keys.iter().rev())
@@ -208,7 +214,7 @@ fn context_commands(w: &Window, page: &str) {
             if let Some(args) = args {
                 let spell = check_spelling.load(Ordering::SeqCst);
                 context_menu::filter(&args, Some(&undo))?;
-                args.SetHandled(true)?;
+                args.SetHandled(!spell)?;
                 let items = args.MenuItems()?;
                 let mut count = 0;
                 items.Count(&mut count)?;
@@ -237,19 +243,10 @@ fn context_commands(w: &Window, page: &str) {
                     }
                     if (count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation"))
                         || (!spell && name == "undo" && enabled.as_bool())
-                        // WebView2 can expose empty labels for spelling commands.
-                        || (spell && index == 0 && name == "spellcheck")
                         || name == image_command
                     {
                         let mut id = 0;
                         item.CommandId(&mut id)?;
-                        if spell {
-                            println!(
-                                "::notice::Spelling first id={id} enabled={} kind={} label={label}",
-                                enabled.as_bool(),
-                                kind.0
-                            );
-                        }
                         args.SetSelectedCommandId(id)?;
                         if name == "copyImage" {
                             copied.set(true);
@@ -417,6 +414,17 @@ fn context_commands(w: &Window, page: &str) {
                 ]
             ),
             "spelling" => {
+                // Suggestions are populated when the native menu is displayed.
+                thread::sleep(Duration::from_millis(1500));
+                assert!(hosted_input(w, &[0x24], true));
+                thread::sleep(Duration::from_millis(200));
+                assert!(hosted_input(w, &[0x0d], true));
+                thread::sleep(Duration::from_millis(400));
+                println!(
+                    "::notice::Spelling unchanged={} corrected={} ",
+                    js(w, "document.activeElement.value==='helllo '"),
+                    js(w, "document.activeElement.value==='hello '")
+                );
                 assert_eq!(commands.first().map(String::as_str), Some("spellcheck"));
                 eventually(
                     "native suggestion corrects the word and preserves trailing space",
