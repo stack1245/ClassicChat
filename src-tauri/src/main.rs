@@ -203,12 +203,29 @@ fn chat(app: &AppHandle, label: &str) -> tauri::Result<Window> {
     Ok(w)
 }
 fn show(w: &Window) -> tauri::Result<()> {
+    show_on(w, placement::DisplayTarget::Pointer)
+}
+
+fn open_companion(app: &AppHandle) -> tauri::Result<()> {
+    let mini = match app.get_webview_window("mini") {
+        Some(window) => window,
+        None => chat(app, "mini")?,
+    };
+    // Explicit Windows shell commands restore the existing companion in place.
+    #[cfg(windows)]
+    let target = placement::DisplayTarget::Current;
+    #[cfg(not(windows))]
+    let target = placement::DisplayTarget::Pointer;
+    show_on(&mini, target)
+}
+
+fn show_on(w: &Window, target: placement::DisplayTarget) -> tauri::Result<()> {
     let restoring = w.is_minimized()?;
     if restoring {
         w.unminimize()?;
     }
     if w.label() == "mini" {
-        placement::prepare(w, false)?;
+        placement::recall(w, target)?;
     }
     // The monitor layout can change while a window is hidden in the tray.
     if matches!(w.label(), "main" | "mini") {
@@ -532,11 +549,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                     }
                 }
                 "mini" => {
-                    if let Some(w) = app.get_webview_window("mini") {
-                        let _ = show(&w);
-                    } else {
-                        let _ = toggle(app, "mini");
-                    }
+                    let _ = open_companion(app);
                 }
                 "reload" => reload_chats(app),
                 "top" => {
@@ -617,10 +630,7 @@ fn main() {
                     Some(w) => show(&w),
                     None => toggle(&app, "main"),
                 },
-                Launch::ShowCompanion => match app.get_webview_window("mini") {
-                    Some(w) => show(&w),
-                    None => toggle(&app, "mini"),
-                },
+                Launch::ShowCompanion => open_companion(&app),
             };
             if let Err(error) = result {
                 eprintln!("Launcher: {error}");
@@ -716,7 +726,7 @@ fn main() {
                     return Ok(());
                 }
                 if task(&args) == Some(jumplist::MINI) {
-                    toggle(a, "mini")?;
+                    open_companion(a)?;
                     return Ok(());
                 }
             }

@@ -97,6 +97,20 @@ pub(super) fn client_size(
     pixels
 }
 
+pub(super) enum DisplayTarget {
+    Pointer,
+    #[cfg(windows)]
+    Current,
+}
+
+pub(super) fn recall(w: &Window, target: DisplayTarget) -> tauri::Result<()> {
+    match target {
+        DisplayTarget::Pointer => prepare(w, false),
+        #[cfg(windows)]
+        DisplayTarget::Current => apply_layout(w, false, None),
+    }
+}
+
 pub(super) fn prepare(w: &Window, initial: bool) -> tauri::Result<()> {
     let app = w.app_handle();
     let target = app

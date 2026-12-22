@@ -1224,6 +1224,22 @@ fn exercise(app: &AppHandle) {
     println!("PASS initial mini work area {bounds:?}, offset {left},{top}, size {size:?}");
     check_recall(app, &mini);
     assert_eq!(mini.outer_position().unwrap(), actual);
+    let moved = tauri::PhysicalPosition::new(actual.x + 12, actual.y - 8);
+    mini.set_position(moved).unwrap();
+    eventually("manual companion position", || {
+        mini.outer_position().unwrap() == moved
+    });
+    mini.hide().unwrap();
+    for _ in 0..2 {
+        open_companion(app).unwrap();
+        eventually("explicit open restores the same companion in place", || {
+            mini.is_visible().unwrap()
+                && foreground_window(&mini)
+                && mini.outer_position().unwrap() == moved
+                && app.get_webview_window("mini").unwrap().hwnd().unwrap() == mini.hwnd().unwrap()
+        });
+    }
+    mini.set_position(actual).unwrap();
     settings(app).unwrap();
     let local = app.get_webview_window("settings").unwrap();
     settings(app).unwrap();
