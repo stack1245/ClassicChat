@@ -117,7 +117,15 @@ public static class LaunchFocus {
                 $deadline = [Diagnostics.Stopwatch]::StartNew()
                 $quiet = [Diagnostics.Stopwatch]::StartNew()
                 $last = ''
-                while ($quiet.Elapsed.TotalSeconds -lt 10 -and $deadline.Elapsed.TotalSeconds -lt 150) {
+                # Several separate provisioning prompts can occur in the first
+                # minutes of a new hosted sign-in, even after Explorer is ready.
+                $session = (Get-Process -Id $PID).SessionId
+                $shell = Get-Process -Name explorer | Where-Object SessionId -eq $session |
+                    Sort-Object StartTime | Select-Object -First 1
+                if (!$shell) { throw 'No Explorer shell in interactive session' }
+                $warmup = [Math]::Clamp(180 - [int]((Get-Date) - $shell.StartTime).TotalSeconds,0,180)
+                while (($deadline.Elapsed.TotalSeconds -lt $warmup -or $quiet.Elapsed.TotalSeconds -lt 10) -and
+                    $deadline.Elapsed.TotalSeconds -lt 210) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
