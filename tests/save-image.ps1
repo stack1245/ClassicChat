@@ -7,16 +7,40 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
 $path = Join-Path $env:RUNNER_TEMP "classicchat-$($env:CLASSICCHAT_TEST_ID).png"
 if (Test-Path -LiteralPath $path) { throw 'Unexpected existing image' }
-$dialogs = [PropertyCondition]::new([AutomationElement]::ClassNameProperty,'#32770')
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
+public static class ImageDialogs {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    public static int Visible;
+    public static IntPtr[] Owned(int app, int browser) {
+        var result=new List<IntPtr>();
+        IntPtr hwnd=IntPtr.Zero;
+        Visible=0;
+        while ((hwnd=FindWindowEx(IntPtr.Zero,hwnd,"#32770",null))!=IntPtr.Zero) {
+            if (!IsWindowVisible(hwnd)) continue;
+            Visible++;
+            GetWindowThreadProcessId(hwnd,out uint pid);
+            GetWindowThreadProcessId(GetAncestor(hwnd,3),out uint root);
+            if (pid==app || pid==browser || root==app || root==browser) result.Add(hwnd);
+        }
+        return result.ToArray();
+    }
+}
+'@
 $edits = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
 $buttons = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Button)
 $submitted = $false
 for ($attempt=0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
-    $owned = @([AutomationElement]::RootElement.FindAll([TreeScope]::Children,$dialogs) |
-        Where-Object { $_.Current.ProcessId -in $AppId,$BrowserId -and !$_.Current.IsOffscreen })
+    $owned = [ImageDialogs]::Owned($AppId,$BrowserId)
     if ($owned.Count -ne 1) { continue }
-    $dialog = $owned[0]
+    $dialog = [AutomationElement]::FromHandle($owned[0])
     $file = @($dialog.FindAll([TreeScope]::Descendants,$edits) |
         Where-Object { $_.Current.AutomationId -eq '1001' -and $_.Current.IsEnabled })
     $save = @($dialog.FindAll([TreeScope]::Descendants,$buttons) |
@@ -29,7 +53,10 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
     $submitted = $true
     break
 }
-if (!$submitted) { throw "Save dialog unavailable, owned dialogs=$($owned.Count)" }
+if (!$submitted) {
+    $png = @(Get-ChildItem -LiteralPath "$HOME/Downloads" -Filter '*.png' -ErrorAction Ignore)
+    throw "Save dialog unavailable, visible=$([ImageDialogs]::Visible) owned=$($owned.Count) fileFields=$($file.Count) saveButtons=$($save.Count) downloadedPNG=$($png.Count)"
+}
 for ($attempt=0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
     if (Test-Path -LiteralPath $path -PathType Leaf) { break }
