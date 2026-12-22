@@ -22,6 +22,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
       - name: Verify Universal macOS build origin
         env:
           GH_TOKEN: ${{ github.token }}
@@ -241,6 +245,7 @@ jobs:
           exit(frames.count == (CommandLine.arguments[2] == "visible" ? 1 : 0) ? 0 : 1)
           SWIFT
           swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
+          swiftc tests/mac-tray.swift -o "$RUNNER_TEMP/tray"
           probe="$RUNNER_TEMP/window"
           "$probe" control
           open "$app"
@@ -254,6 +259,20 @@ jobs:
           test "$(plutil -extract launcherTarget raw "$config")" = mini
           echo "Launch and single instance verified"
           "$RUNNER_TEMP/window" "$pid" visible | tee "$RUNNER_TEMP/initial.frame"
+          "$RUNNER_TEMP/tray" "$pid" "Open companion window"
+          sleep 3
+          "$probe" "$pid" companion
+          "$probe" "$pid" close
+          sleep 2
+          "$probe" "$pid" visible | diff -u "$RUNNER_TEMP/initial.frame" -
+          "$probe" "$pid" close
+          sleep 2
+          "$probe" "$pid" hidden
+          "$RUNNER_TEMP/tray" "$pid" "Open ClassicChat window"
+          sleep 3
+          "$probe" "$pid" focus
+          "$probe" "$pid" visible | diff -u "$RUNNER_TEMP/initial.frame" -
+          echo "PASS tray companion and main activation"
           check_background() {
             "$probe" "$pid" close
             sleep 2
