@@ -1313,7 +1313,27 @@ fn native_windows() {
     let finished = result.clone();
     let code = app.run_return(move |app, event| {
         if matches!(event, tauri::RunEvent::Ready) {
-            app.manage(Model::load(app).unwrap());
+            if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("selection") {
+                use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey,UnregisterHotKey,MOD_ALT,VK_SPACE};
+                let (ready,wait)=mpsc::channel();
+                let (release,hold)=mpsc::channel();
+                let owner=thread::spawn(move || unsafe {
+                    RegisterHotKey(None,43,MOD_ALT,VK_SPACE.0.into()).unwrap();
+                    ready.send(()).unwrap();
+                    let _=hold.recv();
+                    UnregisterHotKey(None,43).unwrap();
+                });
+                wait.recv().unwrap();
+                app.manage(Model::load(app).unwrap());
+                let cfg=serde_json::to_value(prefs::current(app)).unwrap();
+                assert_eq!(cfg["shortcut"],"Alt+Space");
+                assert!(cfg["activeShortcut"].is_null());
+                assert!(cfg["error"].as_str().unwrap().contains("Alt+Space"));
+                release.send(()).unwrap();
+                owner.join().unwrap();
+            } else {
+                app.manage(Model::load(app).unwrap());
+            }
             tray(app).unwrap();
             chat(app, "main").unwrap();
             let a = app.clone();
@@ -1322,6 +1342,10 @@ fn native_windows() {
                 let b = a.clone();
                 let ok = thread::spawn(move || {
                     if std::env::var("CLASSICCHAT_DRAFT_TEST").as_deref()==Ok("selection"){
+                        let cfg=serde_json::to_value(prefs::change(&b,json!({"shortcut":"Alt+Space"})).unwrap()).unwrap();
+                        assert_eq!(cfg["activeShortcut"],"Alt+Space");
+                        assert!(cfg["error"].is_null());
+                        println!("Shortcut conflict cleared and configured key restored");
                         local_selection(&b);
                         record_launcher(&b);
                         reload_cache(&b);

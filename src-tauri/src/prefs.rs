@@ -8,7 +8,6 @@ use tauri_plugin_global_shortcut::Shortcut;
 
 const FILE: &str = "settings.json";
 const DEFAULT: &str = r#"{"version":1,"shortcut":"Alt+Space","shortcutEnabled":true,"classicMode":false,"alwaysOnTop":false,"launcherTarget":"mini","closeToTray":true,"startHidden":false}"#;
-const FALLBACK: [&str; 2] = ["Ctrl+Alt+Space", "Alt+Shift+Space"];
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Prefs {
@@ -54,38 +53,23 @@ pub struct State {
     mac_key_names: bool,
 }
 pub struct Model(Mutex<State>);
-fn register_first(
+fn register_configured(
     p: &Prefs,
-    mut register: impl FnMut(&str) -> Result<(), String>,
+    register: impl FnOnce(&str) -> Result<(), String>,
 ) -> (Option<String>, Option<String>) {
-    let mut errors = vec![];
-    if p.shortcut_enabled {
-        let mut seen = Vec::new();
-        for s in std::iter::once(p.shortcut.as_str()).chain(FALLBACK) {
-            if let Ok(k) = key(s) {
-                if seen.contains(&k) {
-                    continue;
-                }
-                seen.push(k);
-            }
-            match register(s) {
-                Ok(()) => {
-                    return (
-                        Some(s.into()),
-                        (!errors.is_empty()).then(|| errors.join(" ")),
-                    )
-                }
-                Err(e) => errors.push(format!("{s}: {e}")),
-            }
-        }
+    if !p.shortcut_enabled {
+        return (None, None);
     }
-    (None, (!errors.is_empty()).then(|| errors.join(" ")))
+    match register(&p.shortcut) {
+        Ok(()) => (Some(p.shortcut.clone()), None),
+        Err(e) => (None, Some(format!("{}: {e}", p.shortcut))),
+    }
 }
 impl Model {
     pub fn load(app: &AppHandle) -> Result<Self, Box<dyn std::error::Error>> {
         let path = app.path().app_data_dir()?.join(FILE);
         let prefs = read_settings(&path)?;
-        let (active_shortcut, error) = register_first(&prefs, |s| {
+        let (active_shortcut, error) = register_configured(&prefs, |s| {
             app.global_shortcut()
                 .register(key(s)?)
                 .map_err(|e| e.to_string())
@@ -137,7 +121,7 @@ fn write_settings(path: &Path, p: &Prefs) -> std::io::Result<()> {
     }
     result
 }
-fn current(app: &AppHandle) -> State {
+pub(super) fn current(app: &AppHandle) -> State {
     app.state::<Model>().0.lock().unwrap().clone()
 }
 pub fn snapshot(app: &AppHandle) -> Prefs {
@@ -297,21 +281,16 @@ fn validation() {
 #[test]
 fn collisions() {
     let p = serde_json::from_str(DEFAULT).unwrap();
-    for failures in 0..=3 {
-        let mut tried = vec![];
-        let (active, error) = register_first(&p, |s| {
-            tried.push(s.to_string());
-            if tried.len() <= failures {
-                Err("busy".into())
-            } else {
-                Ok(())
-            }
-        });
-        let order = ["Alt+Space", FALLBACK[0], FALLBACK[1]];
-        assert_eq!(tried, order[..(failures + 1).min(3)]);
-        assert_eq!(active.as_deref(), order.get(failures).copied());
-        assert_eq!(error.is_some(), failures > 0);
-    }
+    let (active, error) = register_configured(&p, |s| {
+        assert_eq!(s, "Alt+Space");
+        Err("busy".into())
+    });
+    assert_eq!(active, None);
+    assert_eq!(error.as_deref(), Some("Alt+Space: busy"));
+    assert_eq!(
+        register_configured(&p, |_| Ok(())),
+        (Some(p.shortcut), None)
+    );
 }
 #[test]
 fn recovery_preserves_backups_and_saved_target() {
@@ -352,13 +331,13 @@ fn shortcuts_are_unique() {
     let mut p: Prefs = serde_json::from_str(DEFAULT).unwrap();
     p.shortcut = "Alt+Ctrl+Space".into();
     let mut count = 0;
-    register_first(&p, |_| {
+    register_configured(&p, |_| {
         count += 1;
         Err("busy".into())
     });
-    assert_eq!(count, 2);
+    assert_eq!(count, 1);
     p.shortcut_enabled = false;
-    assert_eq!(register_first(&p, |_| panic!()), (None, None));
+    assert_eq!(register_configured(&p, |_| panic!()), (None, None));
 }
 #[test]
 fn rollback_at_each_failure() {
@@ -366,7 +345,7 @@ fn rollback_at_each_failure() {
     let mut next = old.clone();
     next.always_on_top = true;
     let a = key(&old.shortcut).unwrap();
-    let b = key(FALLBACK[0]).unwrap();
+    let b = key("Ctrl+Alt+Space").unwrap();
     for stage in 0..4 {
         let mut removed = vec![];
         let mut applied = vec![];
