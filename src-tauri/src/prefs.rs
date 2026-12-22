@@ -251,7 +251,7 @@ fn local(window: &Window) -> Result<(), String> {
     }
 }
 #[tauri::command]
-pub fn recording_changed(window: Window, active: bool) -> Result<(), String> {
+pub async fn recording_changed(window: Window, active: bool) -> Result<(), String> {
     local(&window)?;
     #[cfg(windows)]
     return super::recording::set(window, active).map_err(|e| e.to_string());

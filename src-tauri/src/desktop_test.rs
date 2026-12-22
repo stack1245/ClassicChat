@@ -128,6 +128,20 @@ fn local_selection(app: &AppHandle) {
 }
 
 fn record_launcher(app: &AppHandle) {
+    let (progress, stages) = mpsc::channel();
+    thread::spawn(move || {
+        let mut stage = "settings";
+        loop {
+            match stages.recv_timeout(Duration::from_secs(90)) {
+                Ok(next) => stage = next,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    println!("::error::Recorder stalled during {stage}");
+                    std::process::exit(1);
+                }
+            }
+        }
+    });
     let mini = app.get_webview_window("mini").unwrap();
     mini.hide().unwrap();
     settings(app).unwrap();
@@ -164,6 +178,7 @@ fn record_launcher(app: &AppHandle) {
         mini.is_visible().unwrap()
     });
     println!("::notice::Registered Alt+Space recorded once then reopened companion");
+    progress.send("switch launcher").unwrap();
     mini.hide().unwrap();
     change(app, json!({"shortcut":"Ctrl+Shift+F9"})).unwrap();
     show(&panel).unwrap();
@@ -185,6 +200,7 @@ fn record_launcher(app: &AppHandle) {
     };
     assert!(available());
     for action in ["capture", "cancel", "timeout", "close"] {
+        progress.send(action).unwrap();
         println!("::notice::Starting reservation test {action}");
         eventually("recorder ready for next input", || {
             js(
