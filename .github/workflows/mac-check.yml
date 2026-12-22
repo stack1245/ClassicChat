@@ -273,6 +273,20 @@ jobs:
           "$probe" "$pid" focus
           "$probe" "$pid" visible | diff -u "$RUNNER_TEMP/initial.frame" -
           echo "PASS tray companion and main activation"
+          tray="$RUNNER_TEMP/tray"
+          "$tray" "$pid" Reload
+          "$tray" "$pid" "Settings…"
+          "$probe" "$pid" close
+          sleep 2
+          "$probe" "$pid" visible | diff -u "$RUNNER_TEMP/initial.frame" -
+          "$tray" "$pid" "Open companion window"
+          sleep 3
+          "$probe" "$pid" companion
+          "$tray" "$pid" "Log Out"
+          sleep 4
+          "$probe" "$pid" focus
+          "$probe" "$pid" visible | diff -u "$RUNNER_TEMP/initial.frame" -
+          echo "PASS tray signed-out logout closes companion and focuses main"
           "$RUNNER_TEMP/tray" "$pid" "Copy app info: ClassicChat 1.0.0"
           sleep 1
           arch=$(uname -m)
@@ -342,6 +356,18 @@ jobs:
             "$probe" "$pid" repeat
           }
           check_toggle "$RUNNER_TEMP/initial.frame"
+          printf 'cancel-selection' | pbcopy
+          "$tray" "$pid" "Take Screenshot…"
+          for attempt in {1..50}; do
+            if pgrep -P "$pid" -x screencapture; then break; fi
+            sleep 0.1
+          done
+          pgrep -P "$pid" -x screencapture
+          "$tray" "$pid" escape
+          sleep 2
+          ! pgrep -P "$pid" -x screencapture || exit 1
+          test "$(pbpaste)" = cancel-selection
+          echo "PASS tray screenshot cancellation preserves clipboard"
           stop_app() {
             if [[ "${1:-}" == tray ]]; then
               "$RUNNER_TEMP/tray" "$pid" "Quit ClassicChat"
