@@ -2,6 +2,17 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 1d191ea 재시작 후 명령줄 호출
+
+--open-companion을 받는 동기 WM_COPYDATA 처리 중 WebView2를 만들지 않도록 단축키와 같은 직렬 작업 큐에 표시 요청을 전달한다. 이미 열려 있으면 숨기지 않고 다시 표시한다. [x64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50948907986), [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50948911341), [x64 업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50950065405), [ARM64 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50950068745) 통과. 로컬 fmt, Clippy, Rust 17건(1건 제외), JavaScript 10건 통과.
+
+새 호스트에서 최초 호출, 재시작 후 호출, 표시 중 재호출을 각각 검사했다. 재시작 후 발신 프로세스 종료와 원래 PID 소유 미니창 표시를 호출 시작부터 50ms 간격으로 관찰했다. [x64 1차](https://github.com/Stack1245/ClassicChat/actions/runs/50950055011) 60/183ms, [2차](https://github.com/Stack1245/ClassicChat/actions/runs/50950503217) 65/129ms, [ARM64 1차](https://github.com/Stack1245/ClassicChat/actions/runs/50950058034) 58/196ms, [2차](https://github.com/Stack1245/ClassicChat/actions/runs/50950506504) 72/217ms였다. 네 실행 모두 두 창의 재시작 후 초안 및 재호출 후 미니창 초안을 복사해 확인했다. 이전 후보에서 발생한 시간 초과는 재현되지 않았다. 표시 시간은 웹 콘텐츠 로딩 완료 시간과 구분한다.
+
+dist/candidate-1d191ea/v1.0.0에서 아래 두 설치본과 기존 ee82452 DMG의 SHA256SUMS.txt를 생성하고 복사본을 재검증했다.
+
+- x64 7b79ccb0c2bf68dd2b11416876873114625c5ce94b08efa4dfd63ead1dae3c7d
+- ARM64 10048b9fbb8633aa4b7a4dfbed13d7cbd66a890dfebea2c566cd3d7d8ed949a7
+
 ## Windows 설치본의 초안 유지와 재시작
 
 2566bdd 후보 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50948328857)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50948332724)에서 비로그인 메인 창 및 --open-companion으로 연 미니창에 각각 다른 시험 문구를 붙여넣었다. Alt+Space로 미니창을 숨기고 다시 표시한 뒤 각 입력란을 클릭해 전체 선택과 복사를 실행했다. 두 창에서 각각 입력한 문구가 유지됐다.
