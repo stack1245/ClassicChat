@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 594d271 Windows 로그인 취소와 재진입
+
+Windows x64·ARM64 설치본에서 메인·미니 창에 서로 다른 시험 문구를 입력하고 로그인 양식을 Escape로 닫았다. 입력란의 접근성 텍스트와 복사값을 원문에 대조하고 다시 로그인 양식을 열어 Google 또는 Apple의 계정 입력란이 표시되는지 확인했다. [전체 실행](https://github.com/Stack1245/ClassicChat/actions/runs/50977256969)은 8개 중 7개 통과했다. ARM64 미니 창 Apple 경로는 [단독 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/50978378769)에서 통과했다. 로그인 정보를 입력하거나 메시지를 보내지 않았다. 실제 인증과 세션 유지 여부는 미확인이다.
+
+[초기 복사값 불일치](https://github.com/Stack1245/ClassicChat/actions/runs/50976274773)와 [입력란 탐색 실패](https://github.com/Stack1245/ClassicChat/actions/runs/50976706190) 이후 두 창의 시험 문구를 구분하고 입력란 로딩 대기를 늘렸다. 단독 재검사에서는 사라진 이메일 필드의 포커스 요청을 다시 검사했다. 이전 실패 원인은 확정되지 않았고 8개 조합의 단일 실행 전체 통과 기록은 없다.
+
 ## 594d271 Windows 트레이 Reload 후 미니 창 초안과 선택 영역
 
 [실행 50975581766](https://github.com/Stack1245/ClassicChat/actions/runs/50975581766)에서 x64·ARM64 설치본의 미니 창에 `companion draft 456`을 입력하고 끝 세 글자를 선택했다. 트레이 Reload로 메인 문서가 바뀌고 미니 창과 문서가 유지된 뒤, 입력란을 다시 클릭하기 전에 UI Automation으로 선택 문자열이 `456`인지 확인했다. 이어 전체 초안을 복사해 원문과 대조했다. 두 환경 모두 통과했고 고정 작업 표시줄 검사도 통과했다. 로그인하지 않은 임시 환경에서 메시지는 전송하지 않았다.
