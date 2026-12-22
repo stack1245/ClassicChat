@@ -497,6 +497,15 @@ fn live_draft(app: &AppHandle) {
         "original composer, draft, focus and selection restored",
         || js(&mini, intact),
     );
+    let handle = mini.hwnd().unwrap();
+    mini.close().unwrap();
+    eventually("close hides live companion", || !mini.is_visible().unwrap());
+    open_companion(app).unwrap();
+    eventually(
+        "close retained the live composer, draft and selection",
+        || mini.hwnd().unwrap() == handle && foreground_window(&mini) && js(&mini, intact),
+    );
+    println!("::notice::Live companion close retained composer, draft and selection");
     offline_handoff(&main, &mini);
 }
 
