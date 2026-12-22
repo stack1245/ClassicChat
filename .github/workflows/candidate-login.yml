@@ -18,6 +18,7 @@ jobs:
   login:
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         os: [windows-latest, windows-11-arm]
         provider: [Google, Apple]

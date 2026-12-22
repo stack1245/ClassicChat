@@ -95,6 +95,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
 }
 if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
     . "$PSScriptRoot/draft-editor.ps1"
+    Start-Sleep -Seconds 8
     $draft = 'unsent login draft 276'
     Test-Editor 'ClassicChat' $draft -WriteDraft
     Test-LoginEntry $Owner.MainWindowHandle 'main' -Cancel
@@ -118,6 +119,7 @@ for ($attempt=0;$attempt -lt 40;$attempt++) {
 if (!$mini -or $mini.Current.IsOffscreen) { throw 'Visible companion not found' }
 if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
     $draft = 'unsent companion draft 584'
+    Start-Sleep -Seconds 8
     Test-Editor 'Mini Chat' $draft -WriteDraft
     Test-LoginEntry ([IntPtr]$mini.Current.NativeWindowHandle) 'mini' -Cancel
     Test-Editor 'Mini Chat' $draft
