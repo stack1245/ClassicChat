@@ -1,8 +1,5 @@
 name: Cross-platform candidate upgrades
 on:
-  push:
-    branches: [main]
-    paths: [tests/local-upgrade.ps1]
   workflow_dispatch:
     inputs:
       run_id:
@@ -25,8 +22,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env:
-      SOURCE_RUN: ${{ inputs.run_id || '50994538345' }}
-      ZIP_SHA: ${{ inputs.archive_sha256 || '24764e31cfc7579ac0e92cbadf7befd13dfd0bb6ed0104501bfe9f0c2b341bc2' }}
+      SOURCE_RUN: ${{ inputs.run_id }}
+      ZIP_SHA: ${{ inputs.archive_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:

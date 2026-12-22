@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 4217283 업그레이드와 Windows 프로필 식별자 유지
+
+[실행 50996196734](https://github.com/Stack1245/ClassicChat/actions/runs/50996196734)에서 통합 ZIP과 설치 파일별 해시를 검증한 뒤 네 환경 모두 통과했다. Windows x64와 macOS 15 Intel·Apple Silicon에서 v0.1.0을 후보로 업그레이드해 사용자 지정 설정과 창 상태 유지를 확인했다. Windows ARM64는 v0.1.0 설치본이 없어 후보를 재설치했다.
+
+두 Windows 환경에서 설치 직후 식별자 파일이 없음을 확인하고 앱을 실행해 트레이의 Copy app info를 두 번 호출했다. 앱 종료 후 같은 후보를 덮어 설치하고 다시 두 번 복사했다. 매회 클립보드의 device_id가 로컬 파일과 일치했고 재설치 전후 파일 해시도 같았다. 시험용 프로필에서 확인한 앱 식별자이며 실제 계정 로그인 세션을 검증하지 않았다.
+
 ## 4217283 통합 후보
 
 [통합 실행 50994538345](https://github.com/Stack1245/ClassicChat/actions/runs/50994538345)가 통과했다. Windows x64·ARM64 설치본 트레이 검사, macOS 15 Intel·Apple Silicon의 네이티브 창과 WebKit 검사, 세 설치 파일의 SHA256SUMS.txt 생성과 다운로드 후 대조를 포함한다. ZIP SHA-256은 `24764e31cfc7579ac0e92cbadf7befd13dfd0bb6ed0104501bfe9f0c2b341bc2`다.
