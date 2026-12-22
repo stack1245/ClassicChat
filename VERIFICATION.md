@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 1d191ea 고정된 작업 표시줄 메뉴
+
+GitHub 임시 호스트에서 앱을 고정하고 어두운 모드로 비교했다. [x64 기본](https://github.com/Stack1245/ClassicChat/actions/runs/50951629587)과 [ARM64 기본](https://github.com/Stack1245/ClassicChat/actions/runs/50951633129)에서는 고정 해제 다음에 창 닫기가 표시됐다. Windows 작업 끝내기 설정을 활성화한 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50952067594)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50952070185)에서는 두 항목 사이에 End task가 추가됐다. 네 실행 모두 Reload, Open companion window, Quit ClassicChat을 실제 클릭해 동작을 확인했다.
+
+활성화한 화면은 dist/50952067594-jump-0.png와 dist/50952070185-jump-0.png에 보존했다. 100% 배율에서 메뉴 본체 약 294×265픽셀, 작업 행 간격 32픽셀과 항목 순서가 사용자 제공 화면과 일치했다. Windows 표시 언어, 앱 이름과 제품 아이콘은 다르다. 작업 끝내기는 OS가 제공하며 앱이나 설치 프로그램에서 사용자 설정을 변경하지 않는다.
+
 ## Windows 1d191ea 작업 표시줄 및 트레이 회귀 시험
 
 [x64 밝게](https://github.com/Stack1245/ClassicChat/actions/runs/50951020812), [어둡게](https://github.com/Stack1245/ClassicChat/actions/runs/50951024002), [실행 중 모드 전환](https://github.com/Stack1245/ClassicChat/actions/runs/50951026828), [ARM64 밝게](https://github.com/Stack1245/ClassicChat/actions/runs/50951029770), [어둡게](https://github.com/Stack1245/ClassicChat/actions/runs/50951032634) 모두 통과했다. 실제 작업 표시줄 메뉴에서 Reload로 같은 메인 창의 ChatGPT 문서 교체, Open companion window로 미니창 표시, Quit ClassicChat으로 종료를 확인했다. [ARM64 트레이](https://github.com/Stack1245/ClassicChat/actions/runs/50951035617)도 통과했다.
