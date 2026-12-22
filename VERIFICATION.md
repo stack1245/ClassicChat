@@ -2,7 +2,16 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
-## macOS 15 설치본 메뉴 막대
+## macOS 15 설치본 메뉴 막대 전체 명령
+
+[Intel·Apple Silicon 설치본 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50934459898)에서 두 환경 모두 기존 6개 명령과 아래 4개 명령을 실행했다. 각 명령을 선택할 때마다 상태 아이콘의 위치와 메뉴 10개 항목의 순서를 확인했다.
+
+- Reload 후 기존 ChatGPT 버튼의 접근성 요소가 무효화되고 chatgpt.com 웹 영역에 새 버튼이 나타났다.
+- Settings… 실행 후 포커스된 창의 settings.html 웹 영역에 체크박스가 나타났다. Command+W로 닫은 뒤 기존 메인 창의 위치와 크기가 유지됐다.
+- Log Out 실행 후 미니창이 닫히고 기존 메인 창이 전경에서 포커스를 받았다. 비로그인 프로필이므로 인증 세션 무효화는 확인하지 않았다.
+- Take Screenshot… 실행 후 ClassicChat의 screencapture 자식 프로세스를 확인했다. Escape로 취소하자 해당 프로세스가 종료되고 클립보드의 시험 문자열이 유지됐다. 화면 선택과 실제 대화 첨부는 수행하지 않았다.
+
+## macOS 15 설치본 메뉴 막대 6개 명령 선행 시험
 
 [창 호출 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50932664677)과 [확장 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50933401455)에서 Intel과 Apple Silicon 양쪽 모두 통과했다. 설치본 PID의 상태 아이콘과 실제 좌표의 접근성 요소를 대조하고 우클릭했다. 표시된 10개 항목의 문구와 순서를 ClassicChat의 메뉴 정의와 비교했다. 메뉴에서 440×572 미니창을 열고 두 창을 닫은 뒤 메인 창을 호출해 포커스와 원래 창 좌표·크기를 확인했다.
 
