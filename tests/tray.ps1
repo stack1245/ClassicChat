@@ -84,15 +84,16 @@ public static class ClassicTrayTest {
     [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent,IntPtr child);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd,int command);
-    public static void ReportFocus(IntPtr window) {
+    public static void ReportFocus(IntPtr window, bool failure=false) {
+        var level=failure ? "error" : "notice";
         GuiInfo info=new GuiInfo {size=Marshal.SizeOf<GuiInfo>()};
         bool available=GetGUIThreadInfo(0,ref info);
         GetWindowThreadProcessId(GetForegroundWindow(),out var foregroundPid);
         try {
             using var process = System.Diagnostics.Process.GetProcessById((int)foregroundPid);
-            Console.WriteLine($"::notice::Focus probe foreground={process.ProcessName}");
+            Console.WriteLine($"::{level}::Focus probe foreground={process.ProcessName}");
         } catch (ArgumentException) { Console.WriteLine("::notice::Foreground process gone"); }
-        Console.WriteLine("::notice::Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
+        Console.WriteLine("::"+level+"::Focus probe GUI={0} visible={1} active={2} child={3} minimized={4}",
             available,IsWindowVisible(window),info.active==window,IsChild(window,info.focus),IsIconic(window));
     }
     public static void ReportInitialFocus(IntPtr window) {
@@ -448,7 +449,7 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
             [ClassicTrayTest]::FocusedBrowser($Window) -ne [IntPtr]::Zero
         }
     } catch {
-        [ClassicTrayTest]::ReportFocus($Window)
+        [ClassicTrayTest]::ReportFocus($Window,$true)
         throw
     }
     $browser = [ClassicTrayTest]::FocusedBrowser($Window)
@@ -560,7 +561,7 @@ function Test-ClassicKeys {
             return $true
         }
     } catch {
-        [ClassicTrayTest]::ReportFocus($mini)
+        [ClassicTrayTest]::ReportFocus($mini,$true)
         throw
     }
     Test-ClassicCompanionFrame $mini

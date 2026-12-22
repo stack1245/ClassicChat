@@ -225,6 +225,8 @@ fn open_companion(app: &AppHandle) -> tauri::Result<()> {
 
 fn show_on(w: &Window, target: placement::DisplayTarget) -> tauri::Result<()> {
     let restoring = w.is_minimized()?;
+    #[cfg(windows)]
+    let needs_focus_check = restoring || !w.is_visible()?;
     if restoring {
         w.unminimize()?;
     }
@@ -246,7 +248,7 @@ fn show_on(w: &Window, target: placement::DisplayTarget) -> tauri::Result<()> {
     w.set_focus()?;
     tauri::Webview::set_focus(w.as_ref())?;
     #[cfg(windows)]
-    if restoring && matches!(w.label(), "main" | "mini") {
+    if needs_focus_check && matches!(w.label(), "main" | "mini") {
         check_restored_focus(w.clone());
     }
     Ok(())
@@ -254,7 +256,7 @@ fn show_on(w: &Window, target: placement::DisplayTarget) -> tauri::Result<()> {
 
 #[cfg(windows)]
 fn check_restored_focus(w: Window) {
-    // A native restore can finish after WebView2's initial MoveFocus.
+    // A native show or restore can finish after WebView2's initial MoveFocus.
     // Only repair focus left on the frame itself, never reactivate a window.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(250));

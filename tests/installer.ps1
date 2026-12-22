@@ -249,6 +249,7 @@ public static class LaunchFocus {
                 if ($n -eq 100) {
                     $frontName = (Get-Process -Id $frontId -ErrorAction Ignore).ProcessName
                     if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
+                    Write-Host "::error::Application did not receive foreground from launcher (foreground process $frontName)"
                     throw "Application did not receive foreground from launcher (foreground process $frontName)"
                 }
             } finally { $launcher.Dispose() }
