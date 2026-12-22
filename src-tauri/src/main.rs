@@ -114,6 +114,8 @@ fn style(enabled: bool) -> String {
 mod placement;
 struct MainCreated;
 struct MiniCreated;
+#[cfg(target_os = "macos")]
+struct FirstMiniPlacement(AtomicBool);
 
 fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
     let mini = w.label() == "mini";
@@ -151,6 +153,8 @@ fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
             })?;
             if mini {
                 placement::prepare(w, true)?;
+                #[cfg(target_os = "macos")]
+                app.manage(FirstMiniPlacement(AtomicBool::new(true)));
             } else {
                 placement::center(w)?;
             }
@@ -211,6 +215,13 @@ fn show(w: &Window) -> tauri::Result<()> {
         placement::recover(w)?;
     }
     w.show()?;
+    #[cfg(target_os = "macos")]
+    if w.label() == "mini"
+        && w.try_state::<FirstMiniPlacement>()
+            .is_some_and(|pending| pending.0.swap(false, Ordering::Relaxed))
+    {
+        placement::align_visible_mini(w)?;
+    }
     w.set_focus()?;
     tauri::Webview::set_focus(w.as_ref())?;
     #[cfg(windows)]

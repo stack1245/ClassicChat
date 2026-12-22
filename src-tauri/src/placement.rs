@@ -30,11 +30,55 @@ fn position(
     // Subtract rounded physical extents directly. Converting the work area
     // to logical units and back can shift a centered window by one pixel.
     let size = LogicalSize::new(plan.size.0, plan.size.1).to_physical::<u32>(scale);
+    bottom_center(origin, work, size, scale)
+}
+
+fn bottom_center(
+    origin: PhysicalPosition<i32>,
+    work: PhysicalSize<u32>,
+    size: PhysicalSize<u32>,
+    scale: f64,
+) -> PhysicalPosition<i32> {
     let gap = (12. * scale).round() as u32;
     PhysicalPosition::new(
         origin.x + (work.width.saturating_sub(size.width) / 2) as i32,
         origin.y + work.height.saturating_sub(size.height + gap) as i32,
     )
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn align_visible_mini(w: &Window) -> tauri::Result<()> {
+    // AppKit can adjust a hidden frame on first presentation. Use the visible
+    // frame and its actual screen, even if the pointer has changed screens.
+    if let Some(screen) = w.current_monitor()? {
+        let area = screen.work_area();
+        let target = bottom_center(
+            area.position,
+            area.size,
+            w.outer_size()?,
+            screen.scale_factor(),
+        );
+        if w.outer_position()? != target {
+            w.set_position(target)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn visible_mini_uses_final_work_area() {
+    for scale in [1u32, 2] {
+        let actual = bottom_center(
+            PhysicalPosition::new(0, 25 * scale as i32),
+            PhysicalSize::new(1024 * scale, 684 * scale),
+            PhysicalSize::new(440 * scale, 572 * scale),
+            scale as f64,
+        );
+        assert_eq!(
+            actual,
+            PhysicalPosition::new(292 * scale as i32, 125 * scale as i32)
+        );
+    }
 }
 
 pub(super) fn client_size(
