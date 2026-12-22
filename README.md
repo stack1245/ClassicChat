@@ -8,6 +8,7 @@ Lightweight desktop wrapper for ChatGPT. ClassicChat is an unofficial project an
 
 - Windows에서 Alt+Space, macOS에서 Option+Space로 창을 표시하거나 숨깁니다. 1.0.0부터 새 설치의 기본 대상은 미니 창이며 기존에 저장한 대상은 유지됩니다. 충돌하면 Ctrl+Alt+Space, Alt+Shift+Space 순으로 시도합니다. Windows에서는 Ctrl+,로, macOS에서는 트레이의 Settings로 설정을 열어 실제 등록 결과를 확인하고 단축키와 대상 창을 변경할 수 있습니다.
 - 트레이 아이콘을 왼쪽 클릭하면 미니 창이 열리거나 숨겨집니다. Copy app info는 앱 이름과 버전, 운영체제 이름과 버전, 아키텍처를 클립보드에 복사합니다.
+- Windows에서는 Copy app info에 사용자 로캘과 ClassicChat 프로필 전용 식별자도 포함됩니다. 첫 복사 때 임의로 생성한 UUID를 `%LOCALAPPDATA%\io.github.stack1245.classicchat\device-id`에 보관합니다. 하드웨어 번호나 다른 앱의 식별자를 읽지 않습니다. 공개 게시물에 붙여넣기 전에 `device_id`를 지우는 편이 좋습니다.
 - 기본적으로 메인 창을 닫으면 트레이에 남습니다. 완전히 종료하려면 Windows 트레이에서 Quit, macOS에서 Quit ClassicChat을 선택합니다.
 - 미니 창은 항상 위에 표시됩니다. 메인 창은 Settings의 Main window always on top으로 설정합니다. Classic Mode는 일부 업그레이드 안내를 숨기고 사용자 메시지의 모서리를 각지게 표시합니다.
 - 미니 창은 처음에 포인터가 있는 모니터의 하단 중앙에 뜹니다. 같은 화면에서는 이동한 위치를 기억합니다. 다른 화면에서 호출하면 그 화면의 작업 영역 하단으로 이동합니다.

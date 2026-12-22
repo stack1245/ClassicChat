@@ -589,7 +589,18 @@ if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     Write-Host 'PASS tray reload preserved companion draft and selection'
 }
 if ($env:CHECK_CONTRAST -ne 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') { Invoke-ClassicMenu 0 }
-Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
+$infoPath = Join-Path $env:LOCALAPPDATA 'io.github.stack1245.classicchat/device-id'
+$arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x86_64' }
+Wait-ClassicCondition 'app info copied' {
+    $text = (Get-Clipboard -Raw) -replace "\r\n","`n"
+    $text -cmatch '^name: ClassicChat\nversion: 1\.0\.0\nlocale: ([a-zA-Z0-9-]+)\ndevice_id: ([0-9a-f-]{36})\nos_name: Windows_NT\nos_version: [0-9.]+\narch: (arm64|x86_64)\n\z' -and
+        $Matches[1] -eq (Get-Culture).Name -and $Matches[3] -ceq $arch -and
+        (Test-Path $infoPath) -and $Matches[2] -ceq (Get-Content $infoPath -Raw)
+}
+$firstInfo = Get-Clipboard -Raw
+Set-Clipboard -Value 'reset'
+Invoke-ClassicMenu 0
+Wait-ClassicCondition 'repeat copy retains profile identifier' { (Get-Clipboard -Raw) -ceq $firstInfo }
 
 try {
     if ($env:INTERACTION -match '^tray-(125|150|175)$') {

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js, .github/workflows/mac-window.yml]
+    paths: [src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, ui/attach.js, .github/workflows/mac-window.yml]
 permissions:
   contents: read
 jobs:
