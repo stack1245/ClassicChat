@@ -105,6 +105,32 @@ jobs:
             "$tray" "$pid" "Classic Mode"
             sleep 2
             "$tray" "$pid" read-mini
+            for last in mini main; do
+              if [[ "$last" == main ]]; then
+                "$tray" "$pid" toggle
+                "$tray" "$pid" "Open ClassicChat window"
+                sleep 2
+                "$tray" "$pid" write-main
+                sleep 3
+              fi
+              previous="$pid"
+              "$tray" "$pid" "Quit ClassicChat"
+              for attempt in {1..20}; do
+                if ! kill -0 "$previous" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              ! pgrep -f "^$bin( |$)" || exit 1
+              printf 'clipboard reset' | pbcopy
+              open "$app"
+              sleep 10
+              pid=$(pgrep -f "^$bin( |$)")
+              test "$pid" != "$previous"
+              "$tray" "$pid" read-main "$last"
+              "$tray" "$pid" "Open companion window"
+              sleep 8
+              "$tray" "$pid" read-mini "$last"
+              echo "PASS installed restart both editors last=$last"
+            done
             "$tray" "$pid" "Quit ClassicChat"
             exit 0
           fi

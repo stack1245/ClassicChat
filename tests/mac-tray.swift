@@ -44,7 +44,8 @@ if action == "toggle" {
 }
 if action.hasPrefix("write-") || action.hasPrefix("read-") {
     let mini = action.hasSuffix("-mini")
-    let draft = mini ? "mini draft 456" : "main draft 123"
+    let expectedMini = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] == "mini" : mini
+    let draft = expectedMini ? "mini draft 456" : "main draft 123"
     guard let focus = attribute(root, "AXFocusedWindow"),
           let bounds = attribute(focus as! AXUIElement, "AXSize"),
           let web = focusedWeb(), let url = attribute(web, "AXURL") as? URL,
