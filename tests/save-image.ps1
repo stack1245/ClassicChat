@@ -43,6 +43,22 @@ public static class ImageDialogs {
         },IntPtr.Zero);
         return found;
     }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr length,
+        System.Text.StringBuilder text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
+    public static void Save(IntPtr dialog, string path) {
+        var controls=Controls(dialog);
+        IntPtr edit=controls[1001], save=controls[1];
+        var text = new System.Text.StringBuilder(path);
+        if (SendMessageTimeout(edit,0x000C,IntPtr.Zero,text,2,3000,out var ok)==IntPtr.Zero ||
+            ok==IntPtr.Zero) throw new Exception("WM_SETTEXT failed");
+        var actual = new System.Text.StringBuilder(path.Length+2);
+        if (SendMessageTimeout(edit,0x000D,(IntPtr)actual.Capacity,actual,2,3000,out _)==IntPtr.Zero ||
+            actual.ToString()!=path) throw new Exception("Save path mismatch");
+        if (!PostMessage(save,0x00F5,IntPtr.Zero,IntPtr.Zero)) throw new Exception("BM_CLICK failed");
+    }
     public static int Visible;
     public static IntPtr[] Owned(int app, int browser) {
         var result=new List<IntPtr>();
@@ -71,17 +87,16 @@ for ($attempt=0; $attempt -lt 80; $attempt++) {
     if ($attempt % 10 -eq 0) {
         Write-Host "::notice::Image picker title=$title native IDs=$($native.Keys -join ',')"
     }
+    if ($native.ContainsKey(1001) -and $native.ContainsKey(1)) {
+        [ImageDialogs]::Save($owned[0],$path)
+        $submitted = $true
+        break
+    }
     $dialog = [AutomationElement]::FromHandle($owned[0])
     $file = @($dialog.FindAll([TreeScope]::Descendants,$edits) |
         Where-Object { $_.Current.AutomationId -eq '1001' -and $_.Current.IsEnabled })
     $save = @($dialog.FindAll([TreeScope]::Descendants,$buttons) |
         Where-Object { $_.Current.AutomationId -eq '1' -and $_.Current.Name -eq 'Save' })
-    if ($file.Count -eq 0 -and $native.ContainsKey(1001)) {
-        $file = @([AutomationElement]::FromHandle($native[1001]))
-    }
-    if ($save.Count -eq 0 -and $native.ContainsKey(1)) {
-        $save = @([AutomationElement]::FromHandle($native[1]))
-    }
     if ($file.Count -ne 1 -or $save.Count -ne 1) { continue }
     $value = $file[0].GetCurrentPattern([ValuePattern]::Pattern)
     $value.SetValue($path)
