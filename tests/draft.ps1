@@ -6,13 +6,37 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class DraftMouse {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string cls,string title);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hwnd,out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr hwnd);
+  public static bool MiniVisible(int owner) {
+      var hwnd = FindWindow(null,"Mini Chat");
+      uint pid;
+      return IsWindowVisible(hwnd) && GetWindowThreadProcessId(hwnd,out pid) != 0 && pid == owner;
+  }
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,System.UIntPtr info);
 }
 '@
 $exe = $Owner.Path
 function Invoke-InstanceCommand($command) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $p = Start-Process $exe -ArgumentList $command -WindowStyle Hidden -PassThru
+    if ($command -eq '--open-companion') {
+        $shown = $null
+        $returned = $null
+        while ($clock.ElapsedMilliseconds -lt 20000) {
+            if ($null -eq $returned -and $p.HasExited) { $returned = $clock.ElapsedMilliseconds }
+            if ($null -eq $shown -and [DraftMouse]::MiniVisible($Owner.Id)) { $shown = $clock.ElapsedMilliseconds }
+            if ($null -ne $returned -and $null -ne $shown) { break }
+            Start-Sleep -Milliseconds 50
+        }
+        Write-Host "Companion senderMs=$returned visibleMs=$shown"
+        if ($null -eq $returned -or $returned -gt 10000 -or $null -eq $shown -or $p.ExitCode) {
+            throw 'Failed companion dispatch or display'
+        }
+        return
+    }
     if (!$p.WaitForExit(45000) -or $p.ExitCode) { throw "Failed $command" }
 }
 function Test-Editor($title, $expected, [switch]$WriteDraft) {
@@ -74,8 +98,11 @@ $Owner = Start-Process $exe -WindowStyle Hidden -PassThru
 try {
     Start-Sleep -Seconds 10
     Test-Editor ClassicChat 'mini draft 456'
-    [System.Windows.Forms.SendKeys]::SendWait('% ')
+    Invoke-InstanceCommand '--open-companion'
     Start-Sleep -Seconds 8
+    Test-Editor 'Mini Chat' 'mini draft 456'
+    Invoke-InstanceCommand '--open-companion'
+    Start-Sleep -Seconds 1
     Test-Editor 'Mini Chat' 'mini draft 456'
     Invoke-InstanceCommand '--quit'
     if (!$Owner.WaitForExit(15000)) { throw 'Restarted process did not quit' }
