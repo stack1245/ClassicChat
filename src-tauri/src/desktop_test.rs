@@ -173,6 +173,7 @@ fn record_launcher(app: &AppHandle) {
         },
     );
     println!("::notice::Recorded first physical launcher");
+    thread::sleep(Duration::from_millis(400));
     assert!(hosted_keys(&panel, &[0x12, 0x20]));
     eventually("Alt+Space resumes after recording", || {
         mini.is_visible().unwrap()
@@ -201,7 +202,7 @@ fn record_launcher(app: &AppHandle) {
     assert!(available());
     for action in ["capture", "cancel", "timeout", "close"] {
         progress.send(action).unwrap();
-        println!("::notice::Starting reservation test {action}");
+        println!("Starting reservation test {action}");
         eventually("recorder ready for next input", || {
             js(
                 &panel,
@@ -247,8 +248,9 @@ fn record_launcher(app: &AppHandle) {
         });
         assert!(available());
         assert!(app.global_shortcut().is_registered("Ctrl+Shift+F9"));
-        println!("::notice::Alt+Space released after {action} with custom launcher intact");
+        println!("Alt+Space released after {action} with custom launcher intact");
     }
+    println!("::notice::Custom launcher retained and Alt+Space released after capture, cancel, timeout and close");
 }
 
 fn live_draft(app: &AppHandle) {

@@ -132,7 +132,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x56)
         Start-Sleep -Seconds 2
     }
-    if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+    if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
         $pattern = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
         $editorText = $pattern.DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
         if ($editorText -cne $expected) {
@@ -143,7 +143,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     Set-Clipboard -Value 'reset'
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before copy in $title" }
     [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
-    if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+    if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
         for ($n=0;$n -lt 20;$n++) {
             Start-Sleep -Milliseconds 150
             $selection = $pattern.GetSelection()

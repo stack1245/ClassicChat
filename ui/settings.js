@@ -113,11 +113,17 @@ function edit() {
 
 let recording = false;
 let recordingTimeout;
+let reservationRequested = false;
+let reservationQueue = Promise.resolve();
 function setRecording(active, message) {
-  if (saved?.windowsStartup && (!active || saved.activeShortcut !== "Alt+Space")) {
-    window.__TAURI__.core.invoke("recording_changed", {active}).catch(() => {
-      if (recording) capture.textContent = "Could not reserve Alt+Space.";
-    });
+  const reserve = Boolean(active && saved?.windowsStartup && saved.activeShortcut !== "Alt+Space");
+  if (reserve !== reservationRequested) {
+    reservationRequested = reserve;
+    reservationQueue = reservationQueue
+      .then(() => window.__TAURI__.core.invoke("recording_changed", {active: reserve}))
+      .catch(() => {
+        if (recording) capture.textContent = "Could not reserve Alt+Space.";
+      });
   }
   clearTimeout(recordingTimeout);
   if (active) recordingTimeout = setTimeout(cancelRecording, 15000);
