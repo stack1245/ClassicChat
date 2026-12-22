@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 25afe69 Windows 이동 완료 시 미니 창 크기 제한
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50999134713)와 [네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50999134878)가 통과했다. Windows 11 ARM64 설치본에서 이동 완료 메시지 WM_EXITSIZEMOVE를 보내고 좌표 (60, 60)과 크기 800×500이 유지됨을 확인했다. 이어 해상도를 낮추자 같은 창의 너비가 500픽셀로 줄었다. 단일 가상 화면 시험이므로 동일 배율의 물리 모니터 간 이동은 별도로 검증해야 한다.
+
+설치 파일 3종의 SHA256SUMS.txt 대조가 통과했다. 통합 ZIP SHA-256은 `49211d140b6af7b1c32aaf8dc56db45229ca33a7eac815f4216fbba6141080d8`다.
+
 ## b806a87 Windows 해상도 변경과 미니 창
 
 [통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50997446936)와 [네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/50997446796)가 통과했다. Windows 11 ARM64 설치본에서 1920×1080 화면에 너비 800픽셀로 미니 창을 열고 1024×768로 전환했다. 재호출 없이 동일한 창 핸들이 표시된 상태로 너비가 500픽셀로 줄었다. 원본 Windows 앱의 작업 영역 너비 절반에서 12를 빼는 계산과 일치한다. 물리 모니터 분리와 서로 다른 배율의 모니터 간 이동은 별도 확인 대상이다.
