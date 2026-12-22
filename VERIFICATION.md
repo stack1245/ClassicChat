@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 설치본의 초안 유지와 재시작
+
+2566bdd 후보 [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50948328857)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50948332724)에서 비로그인 메인 창 및 --open-companion으로 연 미니창에 각각 다른 시험 문구를 붙여넣었다. Alt+Space로 미니창을 숨기고 다시 표시한 뒤 각 입력란을 클릭해 전체 선택과 복사를 실행했다. 두 창에서 각각 입력한 문구가 유지됐다.
+
+--quit로 종료한 뒤 클립보드를 초기화하고 재실행했다. 메인 창과 Alt+Space로 연 미니창 모두 마지막 미니창 문구가 복원됐다. 메시지는 전송하지 않았다. [이전 x64 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50947012361)은 재시작 후 메인 창 확인 뒤 시간 초과됐고 [ARM64 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50946630653)에서 재시작 후 --open-companion 호출이 실패했다. 재시작 직후 명령줄 경로는 별도 확인이 필요하다.
+
 ## macOS 15 설치본 재시작 후 초안
 
 [Intel·Apple Silicon 재시작 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50945142892)에서 ee82452 설치본을 아키텍처별 두 번씩 트레이로 종료했다. 실행 프로세스가 사라진 것을 확인하고 클립보드를 시험 문자열로 덮은 뒤 새 PID로 재실행했다. 로그인하지 않은 홈 화면에서 미니창을 마지막으로 편집한 경우와 메인 창을 마지막으로 편집한 경우 모두 두 창의 입력란에서 복사한 값이 마지막 편집 문구와 일치했다.
