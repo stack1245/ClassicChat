@@ -99,20 +99,37 @@ using System.Runtime.InteropServices;
 public static class LaunchFocus {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(long point);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+    public static void ClickLauncher(IntPtr form,int x,int y) {
+        long point=((long)y<<32)|(uint)x;
+        if (WindowFromPoint(point)!=form || !SetCursorPos(x,y) || WindowFromPoint(point)!=form) return;
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+    }
 }
 '@
-            $launcher = [Windows.Forms.Form]::new()
-            try {
-                $launcher.Text = 'ClassicChat launch test'
-                $launcher.Show()
-                $launcher.Activate()
+            function Show-ClassicTestLauncher([Windows.Forms.Form]$Form) {
+                if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
+                $Form.Text = 'ClassicChat launch test'
+                $Form.StartPosition = 'CenterScreen'
+                $Form.Show()
+                $Form.Activate()
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
-                    if ([LaunchFocus]::GetForegroundWindow() -eq $launcher.Handle) { break }
-                    if ($n % 10 -eq 9) { $launcher.Activate() }
+                    if ([LaunchFocus]::GetForegroundWindow() -eq $Form.Handle) { return }
+                    if ($n % 10 -eq 9) {
+                        $point = $Form.PointToScreen([Drawing.Point]::new(40,40))
+                        [LaunchFocus]::ClickLauncher($Form.Handle,$point.X,$point.Y)
+                    }
                     Start-Sleep -Milliseconds 100
                 }
-                if ($n -eq 100) { throw 'Test launcher did not receive foreground focus' }
+                throw 'Test launcher did not receive foreground focus'
+            }
+            $launcher = [Windows.Forms.Form]::new()
+            try {
+                Show-ClassicTestLauncher $launcher
                 $app = Start-Process $exe -WindowStyle Normal -PassThru
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
@@ -129,6 +146,7 @@ public static class LaunchFocus {
                 }
                 if ($n -eq 100) {
                     $frontName = (Get-Process -Id $frontId -ErrorAction Ignore).ProcessName
+                    if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
                     throw "Application did not receive foreground from launcher (foreground process $frontName)"
                 }
             } finally { $launcher.Dispose() }

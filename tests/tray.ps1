@@ -447,8 +447,29 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label) {
     Wait-ClassicCondition "$Label minimized" { [ClassicTrayTest]::IsIconic($Window) }
     $start = @{FilePath=$Owner.Path;PassThru=$true;WindowStyle='Hidden'}
     if ($Label -eq 'mini') { $start.ArgumentList='--open-companion' }
-    $second=Start-Process @start
-    if (!$second.WaitForExit(15000) -or $second.ExitCode -ne 0) { throw 'Duplicate process failed to exit cleanly' }
+    $launcher = $null
+    try {
+        if ($env:RUNNER_ARCH -eq 'ARM64' -and (Get-Command Show-ClassicTestLauncher -CommandType Function -ErrorAction Ignore)) {
+            $launcher = [Windows.Forms.Form]::new()
+            Show-ClassicTestLauncher $launcher
+            if (![ClassicTrayTest]::IsIconic($Window)) { throw 'Window restored before duplicate launch' }
+        }
+        $second=Start-Process @start
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (!$second.WaitForExit(50)) {
+            if ($launcher) { [Windows.Forms.Application]::DoEvents() }
+            if ($timer.ElapsedMilliseconds -ge 15000) { throw 'Duplicate process did not exit' }
+        }
+        if ($second.ExitCode -ne 0) { throw 'Duplicate process failed to exit cleanly' }
+        if ($launcher) {
+            Wait-ClassicCondition "$Label restored before launcher disposal" {
+                [Windows.Forms.Application]::DoEvents()
+                [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
+            }
+        }
+    } finally {
+        if ($launcher) { $launcher.Dispose() }
+    }
     # A single focus sample can catch the middle of the restore animation.
     Wait-ClassicCondition "$Label duplicate restored stable original browser focus" {
         foreach ($sample in 1..3) {
