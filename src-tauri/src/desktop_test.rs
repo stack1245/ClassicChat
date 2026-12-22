@@ -113,6 +113,77 @@ fn js(window: &Window, script: &str) -> bool {
         .is_ok_and(|v| v == "true")
 }
 
+fn check_frame_repair(window: &Window, background: Option<Window>) {
+    use windows::Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        UI::{
+            Input::KeyboardAndMouse::{GetFocus, SetFocus},
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::WM_SETFOCUS,
+        },
+    };
+    // Reproduce a restore where the frame retains keyboard focus. Suppress
+    // automatic forwarding for one synchronous test event only.
+    unsafe extern "system" fn hold(
+        hwnd: HWND,
+        msg: u32,
+        wp: WPARAM,
+        lp: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
+        if msg == WM_SETFOCUS {
+            return LRESULT(0);
+        }
+        unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
+    }
+    let original = focused_child(window).unwrap();
+    let target = window.clone();
+    let (send, receive) = mpsc::channel();
+    window
+        .run_on_main_thread(move || {
+            let run = || -> tauri::Result<bool> {
+                let hwnd = HWND(target.hwnd()?.0);
+                if repair_frame_focus(&target)? {
+                    return Ok(false);
+                }
+                if let Some(other) = background {
+                    if repair_frame_focus(&other)? {
+                        return Ok(false);
+                    }
+                }
+                if !foreground_window(&target) {
+                    return Ok(false);
+                }
+                unsafe {
+                    if !SetWindowSubclass(hwnd, Some(hold), 0x4643, 0).as_bool() {
+                        return Ok(false);
+                    }
+                    let _ = SetFocus(Some(hwnd));
+                    if !RemoveWindowSubclass(hwnd, Some(hold), 0x4643).as_bool()
+                        || GetFocus() != hwnd
+                    {
+                        return Ok(false);
+                    }
+                }
+                repair_frame_focus(&target)
+            };
+            let _ = send.send(run());
+        })
+        .unwrap();
+    assert!(receive
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap()
+        .unwrap());
+    eventually("frame-only focus returned to same browser", || {
+        focused_child(window) == Some(original)
+    });
+    println!(
+        "::notice::Verified frame-only focus repair on {}",
+        window.label()
+    );
+}
+
 fn local_selection(app: &AppHandle) {
     assert_eq!(
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
@@ -129,6 +200,14 @@ fn local_selection(app: &AppHandle) {
             js(&w, "location.href==='http://tauri.localhost/offline.html' && document.readyState==='complete' && document.hasFocus()")
         });
         check_recall(app, &w);
+        check_frame_repair(
+            &w,
+            if label == "mini" {
+                app.get_webview_window("main")
+            } else {
+                None
+            },
+        );
         for tag in ["textarea", "div"] {
             for pass in 1..=5 {
                 let sample = format!("한글 초안 {label} {tag} {pass} 📎");

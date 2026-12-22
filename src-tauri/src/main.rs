@@ -228,22 +228,31 @@ fn check_restored_focus(w: Window) {
         std::thread::sleep(std::time::Duration::from_millis(250));
         let restored = w.clone();
         let _ = w.run_on_main_thread(move || {
-            use windows::Win32::UI::{
-                Input::KeyboardAndMouse::GetFocus,
-                WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible},
-            };
-            let Ok(frame) = restored.hwnd() else { return };
-            let frame = windows::Win32::Foundation::HWND(frame.0);
-            if unsafe {
-                GetForegroundWindow() == frame
-                    && IsWindowVisible(frame).as_bool()
-                    && !IsIconic(frame).as_bool()
-                    && GetFocus() == frame
-            } {
-                let _ = tauri::Webview::set_focus(restored.as_ref());
+            if let Err(error) = repair_frame_focus(&restored) {
+                eprintln!("{} restore focus: {error}", restored.label());
             }
         });
     });
+}
+
+// GetFocus is thread-local. Call only on the window's UI thread.
+#[cfg(windows)]
+fn repair_frame_focus(restored: &Window) -> tauri::Result<bool> {
+    use windows::Win32::UI::{
+        Input::KeyboardAndMouse::GetFocus,
+        WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible},
+    };
+    let frame = windows::Win32::Foundation::HWND(restored.hwnd()?.0);
+    if unsafe {
+        GetForegroundWindow() == frame
+            && IsWindowVisible(frame).as_bool()
+            && !IsIconic(frame).as_bool()
+            && GetFocus() == frame
+    } {
+        tauri::Webview::set_focus(restored.as_ref())?;
+        return Ok(true);
+    }
+    Ok(false)
 }
 fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(label) {
