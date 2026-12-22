@@ -15,6 +15,8 @@ mod offline;
 mod prefs;
 #[cfg(any(windows, target_os = "macos"))]
 mod retry;
+#[cfg(windows)]
+mod tray_style;
 use prefs::{change, snapshot, Model};
 #[cfg(any(not(windows), test))]
 use std::sync::atomic::AtomicBool;
@@ -365,6 +367,8 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
+    #[cfg(windows)]
+    tray_style::install();
     Ok(())
 }
 #[cfg(windows)]

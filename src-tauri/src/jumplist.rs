@@ -24,6 +24,9 @@ const TASKS: [(&str, &str, &str); 3] = [
 ];
 
 fn light_shell() -> bool {
+    light_mode(w!("SystemUsesLightTheme"))
+}
+pub(super) fn light_mode(value: windows::core::PCWSTR) -> bool {
     use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
     let mut light = 0u32;
     let mut size = std::mem::size_of_val(&light) as u32;
@@ -32,7 +35,7 @@ fn light_shell() -> bool {
         RegGetValueW(
             HKEY_CURRENT_USER,
             w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
-            w!("SystemUsesLightTheme"),
+            value,
             RRF_RT_REG_DWORD,
             None,
             Some(std::ptr::addr_of_mut!(light).cast()),

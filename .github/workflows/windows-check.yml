@@ -176,5 +176,11 @@ jobs:
       - name: Verify installed x64 tray and window behavior
         shell: pwsh
         env:
+          TRAY_IMAGE: 'true'
           PACKAGE_SHA: ${{ needs.verify.outputs.sha256 }}
         run: ./tests/installer.ps1 -PackageHash $env:PACKAGE_SHA
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tray-image
+          path: ${{ runner.temp }}/tray.png
