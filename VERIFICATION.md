@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## c60c7a6 Windows 실행 취소와 원본 이미지 복사
+
+WebView2가 실행 취소 명령을 제공하지 않는 새 입력란에는 비활성 Undo와 구분선을 추가했다. 편집 기록이 있으면 기존 브라우저 명령을 사용한다. [Windows x64·ARM64 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51171322041)에서 편집 전의 비활성 상태와 편집 후 명령이 한 개만 나타나는 것을 검증하고, 선택한 문자열을 실제 키 입력으로 교체한 뒤 메뉴 명령으로 원문을 복원했다.
+
+[5588f50 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51177759087)에서 두 아키텍처 모두 로컬 테스트 페이지의 4×3 PNG를 90×90으로 표시하고 이미지 복사 명령을 실행했다. Windows 클립보드의 CF_DIB 크기와 12개 픽셀의 RGB 값이 원본과 일치했다. 오프라인 페이지 보안 정책은 변경하지 않았다. x64 캡처 검사에서는 편집 가능 상태와 포커스를 확인한 뒤 선택한 문자열이 PNG 첨부 이후에도 유지됐다. 이미지 저장 대화상자와 맞춤법 제안은 미검증이다.
+
+로컬 Rust 22건과 Clippy가 통과했다. [설치 및 패키지 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51171321956)는 macOS 15 양쪽 아키텍처, Windows x64와 ARM64 150·175%, 패키지 검증이 통과했다. ARM64 100%에서 중복 실행 후 포커스, 125%에서 테스트 실행기 활성화가 실패했다.
+
 ## c546a5f Windows 채팅 우클릭 메뉴
 
 Windows Classic 1.2026.190의 대상별 메뉴 구성을 대조했다. 메인·미니 창의 https://chatgpt.com 프레임에서 WebView2 기본 명령을 재사용한다. 인증 제공자 화면은 변경하지 않는다. [기본 명령 조사](https://github.com/Stack1245/ClassicChat/actions/runs/51164588318) 후 [Windows x64·ARM64 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51168562520)에서 격리된 페이지에 Windows 메뉴 키를 보내 동일한 필터를 실행했다.
