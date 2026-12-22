@@ -44,8 +44,14 @@ unsafe extern "system" fn event(
 ) -> LRESULT {
     match msg {
         WM_HOTKEY if wp.0 == ID => {
-            if let Some(panel) = release(hwnd).filter(foreground_window) {
-                let _ = panel.eval("document.hasFocus() && window.recordLauncher?.('Alt+Space')");
+            if let Some(panel) = release(hwnd) {
+                // Leave the native key callback before entering WebView2.
+                tauri::async_runtime::spawn_blocking(move || {
+                    if foreground_window(&panel) {
+                        let _ = panel
+                            .eval("document.hasFocus() && window.recordLauncher?.('Alt+Space')");
+                    }
+                });
             }
             return LRESULT(0);
         }
@@ -69,7 +75,9 @@ pub fn set(panel: Window, active: bool) -> tauri::Result<()> {
     panel.clone().run_on_main_thread(move || {
         let hwnd = HWND(handle as _);
         release(hwnd);
-        if !active || !foreground_window(&panel) {
+        if !active
+            || unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } != hwnd
+        {
             return;
         }
         unsafe {

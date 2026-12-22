@@ -186,7 +186,21 @@ fn record_launcher(app: &AppHandle) {
     assert!(available());
     for action in ["capture", "cancel", "timeout", "close"] {
         println!("::notice::Starting reservation test {action}");
-        assert!(js(&panel, "(()=>{document.getElementById('shortcut').value='Ctrl+F8';document.getElementById('record').click();return document.activeElement.id==='record'})()"));
+        eventually("recorder ready for next input", || {
+            js(
+                &panel,
+                r#"(()=>{
+                const button = document.getElementById('record');
+                if (!document.hasFocus() || !button || button.matches(':disabled')) return false;
+                if (button.getAttribute('aria-pressed') !== 'true') {
+                    document.getElementById('shortcut').value='Ctrl+F8';
+                    button.focus();
+                    button.click();
+                }
+                return document.activeElement===button && button.getAttribute('aria-pressed')==='true';
+            })()"#,
+            )
+        });
         eventually("Alt+Space temporarily reserved", || {
             recording::RESERVED.load(Ordering::SeqCst)
         });
