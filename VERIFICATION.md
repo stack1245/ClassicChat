@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## macOS 15 설치본 메뉴 막대
+
+[창 호출 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50932664677)과 [확장 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50933401455)에서 Intel과 Apple Silicon 양쪽 모두 통과했다. 설치본 PID의 상태 아이콘과 실제 좌표의 접근성 요소를 대조하고 우클릭했다. 표시된 10개 항목의 문구와 순서를 ClassicChat의 메뉴 정의와 비교했다. 메뉴에서 440×572 미니창을 열고 두 창을 닫은 뒤 메인 창을 호출해 포커스와 원래 창 좌표·크기를 확인했다.
+
+확장 시험에서 앱 정보 복사 결과를 제품명, 버전, macOS 버전과 CPU 아키텍처로 만든 예상 문자열과 바이트 단위로 비교했다. 항상 위와 Classic Mode를 각각 켰다가 끄면서 settings.json의 값을 확인했다. Quit ClassicChat 선택 후 프로세스 종료를 확인했다. 총 6개 명령의 동작을 검사했다. 설정의 시각적 효과, 나머지 4개 명령 실행과 원본 macOS 앱 대조는 이 시험에 포함되지 않는다.
+
 ## macOS 15 Dock 재호출과 창 포커스
 
 [최종 시험](https://github.com/Stack1245/ClassicChat/actions/runs/50931417894)에서 Intel과 Apple Silicon의 새 설치 및 재설치 후 각각 두 경로로 Dock을 호출했다. 설치 번들 경로와 Dock 아이콘의 AXURL을 대조하고 좌표의 접근성 요소가 같은 아이콘인지 검사했다. 메인 창과 미니창을 닫은 뒤 아이콘의 AXPress를 호출했다. 이어서 메인 창을 다시 닫고 Finder로 전환한 뒤 Dock 프로세스에 아이콘 좌표의 마우스 누름·뗌을 전달했다.
