@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner,[switch]$JumpList)
+param([Parameter(Mandatory)][System.Diagnostics.Process]$Owner,[switch]$JumpList,[switch]$InfoOnly)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop required' }
 $process = $Owner
@@ -525,6 +525,30 @@ function Test-ClassicKeys {
         $form.Dispose()
     }
 }
+function Test-ClassicInfo {
+    Invoke-ClassicMenu 0
+    $infoPath = Join-Path $env:LOCALAPPDATA 'io.github.stack1245.classicchat/device-id'
+    $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x86_64' }
+    Wait-ClassicCondition 'app info copied' {
+        $text = (Get-Clipboard -Raw) -replace "\r\n","`n"
+        $text -cmatch '^name: ClassicChat\nversion: 1\.0\.0\nlocale: ([a-zA-Z0-9-]+)\ndevice_id: ([0-9a-f-]{36})\nos_name: Windows_NT\nos_version: [0-9.]+\narch: (arm64|x86_64)\n\z' -and
+            $Matches[1] -eq (Get-Culture).Name -and $Matches[3] -ceq $arch -and
+            (Test-Path $infoPath) -and $Matches[2] -ceq (Get-Content $infoPath -Raw)
+    }
+    $firstInfo = Get-Clipboard -Raw
+    Set-Clipboard -Value 'reset'
+    Invoke-ClassicMenu 0
+    Wait-ClassicCondition 'repeat copy retains profile identifier' { (Get-Clipboard -Raw) -ceq $firstInfo }
+
+    Write-Host '::notice::Verified app information fields and repeat copy'
+}
+if ($InfoOnly) {
+    Wait-ClassicCondition 'notification area ready' { (Find-ClassicWindow 'tray_icon_app') -ne [IntPtr]::Zero }
+    $tray = Find-ClassicWindow 'tray_icon_app'
+    Set-Clipboard -Value 'reset'
+    Test-ClassicInfo
+    return
+}
 Start-Sleep 3
 [ClassicTrayTest]::ReportFocus($main)
 $keyboardFailure = $null
@@ -572,21 +596,7 @@ if ($env:CHECK_CONTRAST -eq 'true') {
     Wait-ClassicCondition 'high contrast off' { ![ClassicTrayTest]::HighContrast() }
     Start-Sleep 3
 }
-Invoke-ClassicMenu 0
-$infoPath = Join-Path $env:LOCALAPPDATA 'io.github.stack1245.classicchat/device-id'
-$arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x86_64' }
-Wait-ClassicCondition 'app info copied' {
-    $text = (Get-Clipboard -Raw) -replace "\r\n","`n"
-    $text -cmatch '^name: ClassicChat\nversion: 1\.0\.0\nlocale: ([a-zA-Z0-9-]+)\ndevice_id: ([0-9a-f-]{36})\nos_name: Windows_NT\nos_version: [0-9.]+\narch: (arm64|x86_64)\n\z' -and
-        $Matches[1] -eq (Get-Culture).Name -and $Matches[3] -ceq $arch -and
-        (Test-Path $infoPath) -and $Matches[2] -ceq (Get-Content $infoPath -Raw)
-}
-$firstInfo = Get-Clipboard -Raw
-Set-Clipboard -Value 'reset'
-Invoke-ClassicMenu 0
-Wait-ClassicCondition 'repeat copy retains profile identifier' { (Get-Clipboard -Raw) -ceq $firstInfo }
-
-Write-Host '::notice::Verified app information fields and repeat copy'
+Test-ClassicInfo
 if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     . "$PSScriptRoot/draft-editor.ps1"
     $draft = 'companion draft 456'

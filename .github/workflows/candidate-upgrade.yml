@@ -1,5 +1,8 @@
 name: Cross-platform candidate upgrades
 on:
+  push:
+    branches: [main]
+    paths: [tests/local-upgrade.ps1]
   workflow_dispatch:
     inputs:
       run_id:
@@ -22,8 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env:
-      SOURCE_RUN: ${{ inputs.run_id }}
-      ZIP_SHA: ${{ inputs.archive_sha256 }}
+      SOURCE_RUN: ${{ inputs.run_id || '50994538345' }}
+      ZIP_SHA: ${{ inputs.archive_sha256 || '24764e31cfc7579ac0e92cbadf7befd13dfd0bb6ed0104501bfe9f0c2b341bc2' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,10 +50,12 @@ jobs:
           BASELINE: ${{ runner.os == 'macOS' && 'ClassicChat_0.1.0_universal.dmg' || 'ClassicChat-0.1.0-x64.exe' }}
         shell: pwsh
         run: gh release download v0.1.0 --pattern $env:BASELINE --dir dist
+      - if: matrix.os == 'windows-11-arm'
+        run: ./tests/arm-desktop.ps1
       - name: Verify Windows installation and profile
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./tests/local-upgrade.ps1 -CandidateSHA256 $env:PACKAGE_SHA -TestProfile -Arm64Reinstall:($env:RUNNER_ARCH -eq 'ARM64')
+        run: ./tests/local-upgrade.ps1 -CandidateSHA256 $env:PACKAGE_SHA -TestProfile -CheckProfileId -Arm64Reinstall:($env:RUNNER_ARCH -eq 'ARM64')
       - name: Verify macOS in-place upgrade
         if: runner.os == 'macOS'
         run: bash tests/mac-upgrade.sh

@@ -1,7 +1,7 @@
 # Only for the ephemeral windows-11-arm image. Never change a local desktop.
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true' -or
-    $env:RUNNER_ARCH -ne 'ARM64' -or $env:GITHUB_WORKFLOW -notin 'ARM64 candidate package','Windows companion restart','Windows candidate menus','Windows candidate login','Windows native interaction','Cross-platform candidate') {
+    $env:RUNNER_ARCH -ne 'ARM64' -or $env:GITHUB_WORKFLOW -notin 'ARM64 candidate package','Windows companion restart','Windows candidate menus','Windows candidate login','Windows native interaction','Cross-platform candidate','Cross-platform candidate upgrades') {
     throw 'Expected disposable ARM64 package job'
 }
 Add-Type -AssemblyName System.Drawing

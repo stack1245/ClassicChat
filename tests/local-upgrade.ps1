@@ -1,6 +1,6 @@
 # The original 0.1.0 installer has a fixed AppId and only shipped for x64 on Windows.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$CandidateSHA256,[switch]$TestProfile,[switch]$Arm64Reinstall)
+param([Parameter(Mandatory)][string]$CandidateSHA256,[switch]$TestProfile,[switch]$Arm64Reinstall,[switch]$CheckProfileId)
 $ErrorActionPreference = 'Stop'
 if ($Arm64Reinstall) {
     if (!$TestProfile -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Expected ARM64 test host' }
@@ -34,6 +34,8 @@ if ($TestProfile -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:GITHUB_ACTIONS -ne 'true' -or (Test-Path $profileDir))) {
     throw 'Profile fixtures require an empty GitHub-hosted desktop'
 }
+$idPath = Join-Path $env:LOCALAPPDATA 'io.github.stack1245.classicchat/device-id'
+if ($CheckProfileId -and (!$TestProfile -or (Test-Path $idPath))) { throw 'Expected fresh test profile' }
 function Invoke-TestPackage([string]$File, [string]$Options) {
     $result = Start-Process -FilePath $File -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS $Options" -WindowStyle Hidden -Wait -PassThru
     if ($result.ExitCode) { throw "Package failed with code $($result.ExitCode)" }
@@ -97,22 +99,39 @@ public static class UpgradeWindow {
     }
 }
 '@
-        $app = Start-Process $exe -WindowStyle Hidden -PassThru
-        try {
-            for ($i=0;$i -lt 80;$i++) {
-                Start-Sleep -Milliseconds 250
-                $app.Refresh()
-                if ($app.HasExited) { throw 'Upgraded app exited' }
-                if ([UpgradeWindow]::Restored($app.MainWindowHandle)) { break }
+        function Test-InstalledProfile {
+            $app = Start-Process $exe -WindowStyle Hidden -PassThru
+            try {
+                for ($i=0;$i -lt 80;$i++) {
+                    Start-Sleep -Milliseconds 250
+                    $app.Refresh()
+                    if ($app.HasExited) { throw 'Upgraded app exited' }
+                    if ([UpgradeWindow]::Restored($app.MainWindowHandle)) { break }
+                }
+                if ($i -eq 80) { throw 'Upgraded app did not restore location, size and always-on-top' }
+                Write-Output 'PASS candidate restored main position, client size and always-on-top'
+                if ($CheckProfileId) {
+                    & "$PSScriptRoot/tray.ps1" -Owner $app -InfoOnly
+                }
+                $quit = Start-Process $exe -ArgumentList '--quit' -WindowStyle Hidden -PassThru
+                if (!$quit.WaitForExit(15000) -or $quit.ExitCode -or !$app.WaitForExit(15000) -or $app.ExitCode) {
+                    throw 'Upgraded app did not exit cleanly'
+                }
+            } finally {
+                if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
             }
-            if ($i -eq 80) { throw 'Upgraded app did not restore location, size and always-on-top' }
-            Write-Output 'PASS candidate restored main position, client size and always-on-top'
-            $quit = Start-Process $exe -ArgumentList '--quit' -WindowStyle Hidden -PassThru
-            if (!$quit.WaitForExit(15000) -or $quit.ExitCode -or !$app.WaitForExit(15000) -or $app.ExitCode) {
-                throw 'Upgraded app did not exit cleanly'
+        }
+        if ($CheckProfileId -and (Test-Path $idPath)) { throw 'Installer created a profile ID' }
+        Test-InstalledProfile
+        if ($CheckProfileId) {
+            $identifierDigest = (Get-FileHash $idPath).Hash
+            Invoke-TestPackage $new.FullName '/TASKS="!desktopicon"'
+            if ((Confirm-UpgradePath) -ne '1.0.0' -or (Get-FileHash $exe).Hash -ne $hash) {
+                throw 'Unexpected reinstalled candidate'
             }
-        } finally {
-            if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
+            Test-InstalledProfile
+            if ((Get-FileHash $idPath).Hash -ne $identifierDigest) { throw 'Profile ID changed across reinstall' }
+            Write-Host '::notice::Reinstalled app retained the same profile ID in both storage and clipboard'
         }
     }
 } finally {
