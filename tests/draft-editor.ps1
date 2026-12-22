@@ -40,6 +40,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             $docs = $window.FindAll([TreeScope]::Descendants,[PropertyCondition]::new(
                 [AutomationElement]::ControlTypeProperty,[ControlType]::Document))
             $chat = @($docs | Where-Object { $_.Current.Name -match 'ChatGPT' }).Count
+            $interstitial = @($docs | Where-Object { $_.Current.Name -match 'Just a moment|Access denied|Attention Required' }).Count
+            $offline = $window.FindFirst([TreeScope]::Descendants,[PropertyCondition]::new(
+                [AutomationElement]::NameProperty,'Unable to connect'))
+            Write-Host "::error::Access interstitials=$interstitial offline=$($null -ne $offline)"
             Write-Host "::error::Window visible=$(!$window.Current.IsOffscreen) documents=$($docs.Count) chatDocuments=$chat"
         }
         Write-Host "::error::No unique draft editor in $title write=$WriteDraft visibleInputs=$($inputs.Count)"
@@ -67,8 +71,17 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         }
     }
     Set-Clipboard -Value 'reset'
+    if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before copy in $title" }
     [System.Windows.Forms.SendKeys]::SendWait('^a')
-    Start-Sleep -Milliseconds 400
+    if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+        for ($n=0;$n -lt 20;$n++) {
+            Start-Sleep -Milliseconds 150
+            $selection = $pattern.GetSelection()
+            if ($selection.Count -eq 1 -and $selection[0].GetText(-1).TrimEnd([char[]]"`r`n") -ceq $expected) { break }
+        }
+        if ($n -eq 20) { throw "Draft selection not confirmed in $title" }
+    } else { Start-Sleep -Milliseconds 400 }
+    if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost selection focus in $title" }
     [System.Windows.Forms.SendKeys]::SendWait('^c')
     for ($n=0;$n -lt 30;$n++) {
         Start-Sleep -Milliseconds 200
