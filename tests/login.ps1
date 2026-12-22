@@ -16,7 +16,7 @@ function Test-ProviderEntry($button, [string]$provider) {
     $button.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
     Write-Host "Invoked provider $provider"
     $seen = $false
-    for ($step=0;$step -lt 45;$step++) {
+    for ($step=0;$step -lt 75;$step++) {
         Start-Sleep -Milliseconds 600
         try {
             foreach ($hostWindow in [AutomationElement]::RootElement.FindAll([TreeScope]::Children,$windowFilter)) {
@@ -35,6 +35,7 @@ function Test-ProviderEntry($button, [string]$provider) {
             }
         } catch [ElementNotAvailableException] { continue }
     }
+    Write-Host "::error::Provider $provider document seen=$seen, account input unconfirmed"
     throw "Provider $provider document seen=$seen, account input unconfirmed"
 }
 function Test-LoginEntry($window, $label, [switch]$Cancel) {

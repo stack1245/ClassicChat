@@ -36,6 +36,12 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         } catch [ElementNotAvailableException] { continue }
     }
     if ($i -eq 80) {
+        if ($window) {
+            $docs = $window.FindAll([TreeScope]::Descendants,[PropertyCondition]::new(
+                [AutomationElement]::ControlTypeProperty,[ControlType]::Document))
+            $chat = @($docs | Where-Object { $_.Current.Name -match 'ChatGPT' }).Count
+            Write-Host "::error::Window visible=$(!$window.Current.IsOffscreen) documents=$($docs.Count) chatDocuments=$chat"
+        }
         Write-Host "::error::No unique draft editor in $title write=$WriteDraft visibleInputs=$($inputs.Count)"
         throw "No unique editor in $title"
     }
