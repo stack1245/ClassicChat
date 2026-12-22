@@ -665,7 +665,7 @@ fn check(app: &AppHandle) {
     let size = if restart { resized } else { size };
     let expected = if restart { custom } else { first };
     println!(
-        "work area {area:?} scale {scale} actual {:?} expected {expected:?} {size:?}",
+        "::notice::work area {area:?} scale {scale} actual {:?} expected {expected:?} {size:?}",
         frame()
     );
     wait(

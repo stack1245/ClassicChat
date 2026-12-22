@@ -54,7 +54,6 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     $edit = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
     $inputs = @()
     $dismissedCookies = $false
-    $requestedFocus = $false
     for ($i=0;$i -lt 80;$i++) {
         Start-Sleep -Milliseconds 500
         try {
@@ -80,20 +79,9 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             if ($inputs.Count -ne 1 -or $inputs[0].Current.Name -match 'email|phone|Apple ID|Apple Account') { continue }
             # A focused composer already receives keyboard input. Avoid
             # repositioning its caret or clicking through a transient overlay.
-            $alreadyFocused = $inputs[0].Current.HasKeyboardFocus
-            if ($alreadyFocused) {
-                if ([DraftMouse]::GetForegroundWindow() -ne [IntPtr]$window.Current.NativeWindowHandle) {
-                    if (!$requestedFocus) {
-                        $requestedFocus = $true
-                        Write-Host "::notice::Requesting foreground for the verified $title window before draft input"
-                        $window.SetFocus()
-                    }
-                    continue
-                }
-                break
-            }
-            $point = $inputs[0].Current.BoundingRectangle.TopLeft
-            if ($inputs[0].TryGetClickablePoint([ref]$point)) { break }
+            $alreadyFocused = $inputs[0].Current.HasKeyboardFocus -and
+                [DraftMouse]::GetForegroundWindow() -eq [IntPtr]$window.Current.NativeWindowHandle
+            if ($alreadyFocused) { break }
             # A WebView may expose only a nested text node at the default point.
             # Never click through a dialog or a different window.
             $rect = $inputs[0].Current.BoundingRectangle
