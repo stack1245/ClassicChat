@@ -1,0 +1,27 @@
+name: Windows companion restart
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/scale-check.yml, tests/tray.ps1]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  scale:
+    strategy:
+      fail-fast: false
+      matrix:
+        interaction: [tray-125, tray-150, tray-175]
+    uses: ./.github/workflows/arm64-check.yml
+    with:
+      interaction: ${{ matrix.interaction }}
+      run_id: ${{ inputs.run_id || '50961386204' }}
+      sha256: ${{ inputs.sha256 || 'aad4b66de5dc8d2699adff09a99a202feff6a8bab96a4e0d21f4443d2baa8a49' }}

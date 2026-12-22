@@ -1,5 +1,19 @@
 name: ARM64 candidate package
 on:
+  workflow_call:
+    inputs:
+      interaction:
+        required: true
+        type: string
+      run_id:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+      pinned:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       pinned:
@@ -80,7 +94,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && (startsWith(inputs.interaction, 'jump-') || startsWith(inputs.interaction, 'tray'))
         with:
-          name: taskbar-region
+          name: taskbar-region-${{ inputs.interaction }}
           path: ${{ runner.temp }}/${{ startsWith(inputs.interaction, 'tray') && 'tray*.png' || 'jump-*.png' }}
           retention-days: 1
           if-no-files-found: ignore

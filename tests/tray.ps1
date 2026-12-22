@@ -102,6 +102,8 @@ public static class ClassicTrayTest {
         [FieldOffset(8)] public KeyInput key;
     }
     [DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] keys,int size);
+    [DllImport("user32.dll")]
+    public static extern bool MoveWindow(IntPtr hwnd,int x,int y,int width,int height,bool repaint);
     public static void Launcher(IntPtr target) {
         if(IntPtr.Size!=8 || FocusedBrowser(target)==IntPtr.Zero) throw new Exception("Launcher focus");
         SendLauncher();
@@ -563,6 +565,41 @@ Invoke-ClassicMenu 1
 if ($env:CHECK_CONTRAST -ne 'true') { Invoke-ClassicMenu 0 }
 Wait-ClassicCondition 'app info copied' { (Get-Clipboard -Raw) -match '^name: ClassicChat\r?\nversion: 1\.0\.0\r?\nos_name: Windows\r?\nos_version: [0-9.]+\r?\narch: (aarch64|x86_64)$' }
 
+if ($env:INTERACTION -match '^tray-(125|150|175)$') {
+    $ratio = [int]$Matches[1] / 100
+    $exePath = $process.MainModule.FileName
+    $target = [Windows.Rect]::new(64,72,384*$ratio,360*$ratio)
+    if (![ClassicTrayTest]::MoveWindow($mini,64,72,$target.Width,$target.Height,$true)) { throw 'Move failed' }
+    Wait-ClassicCondition 'custom companion frame' {
+        [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle -eq $target
+    }
+    Invoke-ClassicMenu 5
+    if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'First quit failed' }
+    $process = Start-Process -FilePath $exePath -WindowStyle Hidden -PassThru
+    try {
+        $AppProcessId = $process.Id
+        Wait-ClassicCondition 'restart main' {
+            $process.Refresh()
+            $process.MainWindowTitle -eq 'ClassicChat'
+        }
+        $main = $process.MainWindowHandle
+        [ClassicTrayTest]::Main = $main
+        Wait-ClassicCondition 'restart tray' { (Find-ClassicWindow 'tray_icon_app') -ne [IntPtr]::Zero }
+        $tray = Find-ClassicWindow 'tray_icon_app'
+        Invoke-ClassicMenu 3
+        Wait-ClassicCondition 'restart companion' { (Find-ClassicWindow 'mini') -ne [IntPtr]::Zero }
+        $mini = Find-ClassicWindow 'mini'
+        foreach ($delay in 0,1500) {
+            Start-Sleep -Milliseconds $delay
+            $actual = [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle
+            Write-Host "Restart frame $actual expected $target"
+            if ($actual -ne $target) { throw 'Companion frame changed across restart' }
+        }
+    } catch {
+        if (!$process.HasExited) { Stop-Process -InputObject $process; $process.WaitForExit() }
+        throw
+    }
+}
 Invoke-ClassicMenu 4
 Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }
 Invoke-ClassicMenu 5
