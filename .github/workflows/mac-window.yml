@@ -19,16 +19,33 @@ jobs:
       - name: Compile isolated native window test
         id: compile
         run: cargo rustc --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --bin classicchat -- --cfg mac_window_test
-      - name: Test first launch and restart
-        timeout-minutes: 3
+      - name: Test first launch and restart (profile 1)
+        timeout-minutes: 2
+        env:
+          WINDOW_RUN: '1'
+        run: |
+          WINDOW_PASS=first src-tauri/target/debug/classicchat
+          WINDOW_PASS=restart src-tauri/target/debug/classicchat
+      - name: Test first launch and restart (profile 2)
+        timeout-minutes: 2
+        env:
+          WINDOW_RUN: '2'
+        run: |
+          WINDOW_PASS=first src-tauri/target/debug/classicchat
+          WINDOW_PASS=restart src-tauri/target/debug/classicchat
+      - name: Test first launch and restart (profile 3)
+        timeout-minutes: 2
+        env:
+          WINDOW_RUN: '3'
+        run: |
+          WINDOW_PASS=first src-tauri/target/debug/classicchat
+          WINDOW_PASS=restart src-tauri/target/debug/classicchat
+      - name: Recover offscreen main and companion windows
+        timeout-minutes: 2
+        env:
+          WINDOW_RUN: '3'
         run: |
           set -euo pipefail
-          for run in 1 2 3; do
-            export WINDOW_RUN="$run"
-            for pass in first restart; do
-              WINDOW_PASS="$pass" src-tauri/target/debug/classicchat
-            done
-          done
           state="$HOME/Library/Application Support/io.github.stack1245.classicchat.windowqa$WINDOW_RUN/.window-state.json"
           node - "$state" <<'JS'
           const fs = require('node:fs'), file = process.argv[2];
