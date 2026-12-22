@@ -124,7 +124,7 @@ jobs:
           }
           let pid = Int32(CommandLine.arguments[1])!
           let app = NSRunningApplication(processIdentifier: pid)!
-          if CommandLine.arguments[2] == "dock" {
+          if CommandLine.arguments[2].hasPrefix("dock") {
               guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
                     app.bundleIdentifier == "io.github.stack1245.classicchat",
                     let bundle = app.bundleURL, AXIsProcessTrusted(), CGPreflightPostEventAccess(),
@@ -156,9 +156,19 @@ jobs:
               guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
                     let hit, CFEqual(hit, icon) else { fatalError("Dock hit test failed") }
               print("Before Dock action active=\(app.isActive)")
-              guard AXUIElementPerformAction(icon, kAXPressAction as CFString) == .success else { fatalError("Dock press failed") }
+              if CommandLine.arguments[2] == "dockMouse" {
+                  guard !app.isActive else { fatalError("Expected inactive app") }
+                  for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+                      let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!
+                      event.setIntegerValueField(.mouseEventClickState, value: 1)
+                      event.postToPid(dock.processIdentifier)
+                      usleep(100_000)
+                  }
+              } else {
+                  guard AXUIElementPerformAction(icon, kAXPressAction as CFString) == .success else { fatalError("Dock press failed") }
+              }
               usleep(400_000)
-              print("Clicked verified ClassicChat Dock icon at \(point) via AXPress active=\(app.isActive)")
+              print("Clicked verified ClassicChat Dock icon at \(point) via \(CommandLine.arguments[2]) active=\(app.isActive)")
               exit(0)
           }
           if CommandLine.arguments[2] == "close" {
@@ -250,6 +260,16 @@ jobs:
             test "$(pgrep -f "^$bin( |$)")" = "$pid"
             "$probe" "$pid" visible | diff -u "$1" -
             echo "PASS Command-W background, companion-only launch, close and main reopen"
+            "$probe" "$pid" close
+            sleep 2
+            "$probe" "$pid" hidden
+            open -a Finder
+            sleep 2
+            "$probe" "$pid" dockMouse
+            sleep 3
+            test "$(pgrep -f "^$bin( |$)")" = "$pid"
+            "$probe" "$pid" visible | diff -u "$1" -
+            echo "PASS Command-W and Dock mouse reopen from Finder"
           }
           check_background "$RUNNER_TEMP/initial.frame"
           check_toggle() {
