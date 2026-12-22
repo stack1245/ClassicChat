@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## Windows 84ed238 고대비 트레이 수정
+
+c7397be에서는 고대비 전환 시 접근성 이름과 명령이 유지돼도 화면의 여섯 항목이 모두 사라졌다. 기존 그리기 방식을 유지하고 고대비에서는 Windows의 메뉴·선택 배경 및 글자색을 사용하도록 수정했다. [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50960080157)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50960083438)에서 실행 중 어두운 테마, 고대비, 해제 후 밝은 테마로 전환했다. 세 단계 모두 267×179픽셀과 각 행의 글자 픽셀을 검사하고 화면 6장을 직접 확인했다. 고대비에서 앱 정보 복사도 통과했다. 100% 배율에서 시험했으며 다른 배율은 미확인이다.
+
+[x64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50958887827), [ARM64 빌드](https://github.com/Stack1245/ClassicChat/actions/runs/50958890882), [x64 업그레이드](https://github.com/Stack1245/ClassicChat/actions/runs/50960086458), [ARM64 재설치](https://github.com/Stack1245/ClassicChat/actions/runs/50960089336) 통과. dist/candidate-84ed238/v1.0.0에서 새 Windows 설치본 두 개와 기존 ee82452 DMG의 SHA256SUMS.txt를 생성하고 세 복사본을 대조했다.
+
 ## Windows c7397be 트레이 메뉴
 
 기존 설치본의 어두운 트레이 메뉴는 267×138픽셀, 왼쪽 텍스트 여백 약 38픽셀이었다. Windows 기본 메뉴의 명령 ID와 이름을 유지하면서 항목을 직접 그리도록 변경했다. [x64](https://github.com/Stack1245/ClassicChat/actions/runs/50957956600)와 [ARM64](https://github.com/Stack1245/ClassicChat/actions/runs/50957959912)에서 100% 배율 기준 267×179픽셀, 행 간격 28픽셀, 왼쪽 여백 약 13픽셀, 배경 #1F1F1F를 확인했다. 여섯 항목의 이름과 호출 시험이 통과했다. 화면은 dist/50957956600-tray.png와 dist/50957959912-tray.png에 보존했다. 제품명·버전 및 시스템 외곽선 1픽셀 차이가 남는다. 고대비 모드에서는 기본 그리기를 사용하도록 구현했으며 고대비·다른 배율은 미검증이다.
