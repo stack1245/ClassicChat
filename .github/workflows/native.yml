@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src-tauri/src/placement.rs, src-tauri/src/desktop_test.rs]
+    paths: [src-tauri/src/placement.rs, src-tauri/src/recording.rs, src-tauri/src/desktop_test.rs, .github/workflows/native.yml]
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,9 @@ jobs:
         run: |
           rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
           rustup default stable-aarch64-pc-windows-msvc
-          ./tests/arm-desktop.ps1
+      - if: matrix.os == 'windows-11-arm'
+        name: Prepare Windows ARM64 desktop
+        run: ./tests/arm-desktop.ps1
       - run: ./tests/native.ps1 -SelectionOnly
   native:
     runs-on: windows-latest

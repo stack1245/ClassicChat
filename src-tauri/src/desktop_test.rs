@@ -52,7 +52,11 @@ fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
 }
 
 fn eventually(name: &str, mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(20);
+    wait_until(name, Duration::from_secs(20), &mut condition);
+}
+
+fn wait_until(name: &str, timeout: Duration, mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + timeout;
     while !condition() {
         if Instant::now() >= deadline {
             println!("::error::Windows native timeout: {name}");
@@ -276,10 +280,17 @@ fn live_draft(app: &AppHandle) {
     show(&main).unwrap();
     tray_click(app).unwrap();
     let mini = app.get_webview_window("mini").unwrap();
-    eventually("empty live companion composer", || {
-        js(
-            &mini,
-            r#"(()=>{
+    let mut retried = false;
+    wait_until(
+        "empty live companion composer",
+        Duration::from_secs(45),
+        || {
+            if !retried && mini.url().is_ok_and(|url| offline::local(&url)) {
+                retried = js(&mini, "(()=>{const link=document.querySelector('a'); if(location.href!=='http://tauri.localhost/offline.html'||!link)return false;link.click();return true})()");
+            }
+            js(
+                &mini,
+                r#"(()=>{
         if(location.origin!=='https://chatgpt.com' || document.readyState!=='complete')return false;
         [...document.querySelectorAll('button')].find(b=>/^(Reject non-essential|Reject non-essential cookies|Reject all)$/i.test(b.textContent.trim()))?.click();
         const c=[...document.querySelectorAll('textarea,[contenteditable=true]')].find(e=>
@@ -290,8 +301,9 @@ fn live_draft(app: &AppHandle) {
         if(window.__draftField!==c){window.__draftField=c;window.__draftSince=performance.now();}
         return document.activeElement===c && performance.now()-window.__draftSince>600;
     })()"#,
-        )
-    });
+            )
+        },
+    );
     for (key, expected) in [(0x51, "q"), (0x41, "qa"), (0x54, "qat")] {
         assert!(hosted_keys(&mini, &[key]));
         eventually(

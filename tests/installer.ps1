@@ -109,7 +109,11 @@ try {
                 for ($n=0;$n -lt 100;$n++) {
                     [Windows.Forms.Application]::DoEvents()
                     $app.Refresh()
-                    if ($app.HasExited -or $app.MainWindowHandle -ne [IntPtr]::Zero) { break }
+                    if ($app.HasExited) { break }
+                    if ($app.MainWindowHandle -ne [IntPtr]::Zero -and [Windows.Forms.Form]::ActiveForm -ne $launcher) {
+                        Write-Host '::notice::Foreground handoff observed before launcher disposal'
+                        break
+                    }
                     Start-Sleep -Milliseconds 100
                 }
             } finally { $launcher.Dispose() }
