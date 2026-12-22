@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 4a731a4 Windows 미니 창 호출 경로
+
+Windows Classic 1.2026.190의 트레이 메뉴와 점프 목록은 기존 창을 복원하고 표시한다. 단축키와 트레이 왼쪽 클릭으로 표시할 때만 포인터 화면으로 이동하는 경로를 사용한다. ClassicChat도 메뉴의 명시적 열기와 표시 전환을 구분했다. 사라진 모니터의 창을 복구하는 동작은 유지했다.
+
+로컬 Rust 테스트 19건과 Clippy 통과. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51143757348)의 x64 데스크톱에서 미니 창을 이동하고 숨긴 뒤 명시적 열기 함수를 두 번 호출해 동일한 창 핸들, 위치, 활성 상태를 확인했다. 서로 다른 물리 모니터에서 커서 위치에 따른 차이는 아직 검증하지 않았다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51143757270)에서 macOS 15 Intel·Apple Silicon의 창 동작과 WebKit, Windows x64 및 ARM64 100% 설치, 패키지 생성과 해시 대조가 통과했다. ARM64 125·175%에서 물리 좌표의 창 소유자가 hosted-compute-agent여서 실행기 클릭을 보내지 않았다. 150%에서는 최초 실행 시 메인 웹뷰의 안정적인 포커스를 확인하지 못했다. 전체 실행 실패로 설치 후보 ZIP은 갱신하지 않았다.
+
 ## 45e727c macOS 최초 위치와 Windows 포커스 보정 검증
 
 [이전 Apple Silicon 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51133046331)에서 작업 영역 (0, 25), 1024×684, 배율 1일 때 미니 창이 (292, 122)에 나타나 기준보다 3px 높았다. 저장된 위치가 없는 첫 표시 직후 실제 모니터와 외곽 크기로 하단 중앙을 다시 계산한다. [수정 후 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51135325405)에서 같은 작업 영역의 최초 위치 (292, 125), 크기 440×572와 재시작 위치 (48, 59), 크기 390×418이 모두 일치했다. Intel 및 Apple Silicon의 macOS 15 창·WebKit 검사와 Universal 빌드가 통과했다. 로컬에서 두 배율의 계산을 포함해 Rust 19건과 Clippy가 통과했다.
