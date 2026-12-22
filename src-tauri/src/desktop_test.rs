@@ -228,6 +228,15 @@ fn local_selection(app: &AppHandle) {
                     clipboard_win::set_clipboard_string("reset").is_ok()
                 });
                 assert!(hosted_keys(&w, &[0x11, 0x41]));
+                let selected = || {
+                    js(&w, &r#"(()=>{
+                    const el=document.activeElement;
+                    if(el.id!=='prompt-textarea')return false;
+                    return (el.tagName==='TEXTAREA' ? el.value.slice(el.selectionStart,el.selectionEnd) :
+                        getSelection().toString())==='SAMPLE';
+                })()"#.replace("SAMPLE",&sample))
+                };
+                eventually("Ctrl+A selected complete draft before close", selected);
                 if pass == 5 {
                     use windows::Win32::{
                         Foundation::{HWND, LPARAM, WPARAM},
@@ -245,15 +254,9 @@ fn local_selection(app: &AppHandle) {
                             "document.hasFocus() && document.activeElement.id==='prompt-textarea'",
                         )
                     });
+                    eventually("close and recall retained the original selection", selected);
+                    println!("::notice::{label} {tag} close preserved draft and selection");
                 }
-                eventually("Ctrl+A selected complete draft", || {
-                    js(&w, &r#"(()=>{
-                    const el=document.activeElement;
-                    if(el.id!=='prompt-textarea')return false;
-                    return (el.tagName==='TEXTAREA' ? el.value.slice(el.selectionStart,el.selectionEnd) :
-                        getSelection().toString())==='SAMPLE';
-                })()"#.replace("SAMPLE",&sample))
-                });
                 assert!(hosted_keys(&w, &[0x11, 0x43]));
                 eventually("Ctrl+C copied complete draft", || {
                     clipboard_win::get_clipboard_string().is_ok_and(|s| s == sample)
