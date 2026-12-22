@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## bf01d28 시작 단축키 충돌과 중복 실행
+
+Windows Classic 1.2026.190의 단축키 등록 경로와 대조해 시작 시 임의의 다른 조합을 등록하던 동작을 제거했다. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51088305075)에서 x64·ARM64 모두 별도 스레드가 Alt+Space를 점유하면 설정은 보존되고 활성 단축키는 비어 있으며 오류가 표시용 상태에 남았다. 점유 해제 후 같은 키를 다시 적용하고 실제 호출을 확인했다. 메인 창 재호출은 미니 창과 같이 중복 실행 메시지 처리와 분리했다. 로컬 Rust 테스트 18건 통과, 전용 데스크톱 검사 1건 제외, fmt와 Clippy 통과.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51098623871)에서 설치 파일 세 개와 SHA256SUMS.txt를 검증했다. ZIP SHA-256은 `fd20c94e6616d8bef1a65975dd9efe7743489fad7e702bb0c0f25306cb7caaa0`이다. 같은 ZIP으로 [업그레이드·재설치](https://github.com/Stack1245/ClassicChat/actions/runs/51101070511)는 통과했다. [메뉴](https://github.com/Stack1245/ClassicChat/actions/runs/51101070592)와 [로그인 진입](https://github.com/Stack1245/ClassicChat/actions/runs/51101070822)에서 ARM64 활성 창 불일치가 발생했다.
+
+0446670에서 테스트 실행기의 포커스 상실만 보던 검사를 실제 활성 창 핸들·프로세스 확인으로 바꿨다. [통합 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51104074710)는 ARM64 100·125·150·175%와 패키지 검증을 통과했으나 Apple Silicon의 인증 제공자 입력란 확인이 실패했다. 기존 ZIP [메뉴 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51104075245)에서 ARM64 중복 실행 후 기존 웹뷰 포커스 복원과 점프 목록 실패, [로그인 재검사](https://github.com/Stack1245/ClassicChat/actions/runs/51104074855)에서 테스트 실행기 활성화와 편집기 탐색 실패가 발생했다. 최초 실행과 재호출의 안정성은 아직 입증되지 않았다. 실제 계정 인증은 수행하지 않았다.
+
 ## 2ab1024 Windows Alt+Space 임시 예약
 
 [네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51081362353)에서 x64와 ARM64 모두 기본 Alt+Space 기록 후 두 번째 입력이 미니 창을 다시 열었다. 호출 키를 Ctrl+Shift+F9로 변경하고 기록 중 별도 스레드에서 Alt+Space 등록이 거부되는지 확인했다. 입력 완료, Escape 취소, 15초 만료, 설정 창 종료 뒤에는 모두 등록할 수 있었고 기존 호출 키도 유지됐다. [이전 x64 시험](https://github.com/Stack1245/ClassicChat/actions/runs/51075149199)에서 일반 호출이 웹뷰 응답을 기다리다 누락돼, 활성 창에 귀속된 기록 상태를 한 번만 소비하도록 수정했다.
