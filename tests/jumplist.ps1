@@ -65,7 +65,7 @@ function Invoke-JumpTask([int]$Index) {
                     # Compare the vertical ink count in each column. The selected
                     # background changes antialiasing along a few glyph edges.
                     # Fourth profile is the first row highlighted after opening mini.
-                    $profile = if ($row -eq 0 -and $Index -eq 2 -and $image.GetPixel(332,176).G -gt 50) { 3 } else { $row }
+                    $profile = if ($row -eq 0 -and $image.GetPixel(332,176).G -gt 50) { 3 } else { $row }
                     $reference = [Convert]::FromBase64String($profiles[$profile])
                     $difference = 0
                     $ink = 0
@@ -94,6 +94,25 @@ function Invoke-JumpTask([int]$Index) {
                 if ($hash -cne $expected[$row]) { Write-Host "Mask $row $hash"; $match = $false }
             }
             if ($match) {
+                if ($env:PIN_SHELL -eq 'true') {
+                    # On these English 100% desktops the Unpin label extends beyond Pin.
+                    $ink = 0
+                    foreach ($u in 233..261) {
+                        foreach ($v in 301..317) {
+                            $green = $image.GetPixel($u,$v).G
+                            if (($dark -and $green -gt 135) -or (!$dark -and $green -lt 155)) { $ink++ }
+                        }
+                    }
+                    Write-Host "Pin row trailing ink $ink"
+                    if ($Index -eq 3) {
+                        if ($ink) { throw 'Unexpected initial pin state' }
+                        Invoke-JumpClick @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+299),76,20)}}
+                        Start-Sleep 3
+                        return
+                    }
+                    if ($ink -lt 12) { throw 'Expected Unpin from taskbar' }
+                    Write-Host 'PASS pinned taskbar row'
+                }
                 $target = @{Current=@{BoundingRectangle=[Drawing.Rectangle]::new(($x+140),($screen.Height-420+166+32*$Index),120,20)}}
                 Invoke-JumpClick $target
                 Write-Host "PASS visual jump list order and click $($tasks[$Index])"
@@ -105,6 +124,7 @@ function Invoke-JumpTask([int]$Index) {
             $image.Dispose()
         }
     }
+    if ($env:PIN_SHELL -eq 'true') { throw 'Unable to verify pinned menu geometry' }
     $condition = [PropertyCondition]::new([AutomationElement]::NameProperty,$tasks[0])
     $first = [AutomationElement]::RootElement.FindFirst([TreeScope]::Descendants,$condition)
     if (!$first) {
@@ -222,6 +242,7 @@ Wait-ClassicCondition 'accessible ChatGPT document before Reload' { !!(Get-ChatD
 $before = Get-ChatDocumentId
 Start-Sleep 1
 if (!$before -or (Get-ChatDocumentId) -ne $before) { throw 'Unstable document before Reload' }
+if ($env:PIN_SHELL -eq 'true') { Invoke-JumpTask 3 }
 Invoke-JumpTask 1
 $Owner.Refresh()
 if ($Owner.HasExited -or !$Owner.Responding) { throw 'Main process lost after Reload' }

@@ -2,6 +2,10 @@ name: Windows installed jump list
 on:
   workflow_dispatch:
     inputs:
+      pinned:
+        description: Pin ClassicChat on the disposable taskbar before testing
+        type: boolean
+        default: false
       switch_shell:
         description: Toggle Windows mode only while ClassicChat runs
         type: boolean
@@ -61,6 +65,7 @@ jobs:
       - name: Install and exercise candidate
         env:
           SWITCH_SHELL: ${{ inputs.switch_shell }}
+          PIN_SHELL: ${{ inputs.pinned }}
           PACKAGE_SHA: ${{ inputs.sha256 }}
         run: ./tests/installer.ps1 -Installer dist/ClassicChat-1.0.0-x64.exe -JumpList -PackageHash $env:PACKAGE_SHA
       - uses: actions/upload-artifact@v4

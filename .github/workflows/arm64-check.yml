@@ -2,6 +2,10 @@ name: ARM64 candidate package
 on:
   workflow_dispatch:
     inputs:
+      pinned:
+        description: Pin ClassicChat on the disposable taskbar before testing
+        type: boolean
+        default: false
       interaction:
         description: Installed shell interaction to verify
         type: choice
@@ -60,6 +64,7 @@ jobs:
         env:
           PACKAGE_SHA: ${{ inputs.sha256 }}
           INTERACTION: ${{ inputs.interaction }}
+          PIN_SHELL: ${{ inputs.pinned }}
           LOGIN_PROVIDER: ${{ matrix.provider }}
           LOGIN_WINDOW: ${{ matrix.window }}
         run: |
