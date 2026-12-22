@@ -31,6 +31,7 @@ pub fn install() {
 }
 
 thread_local! {
+    static SYSTEM_COLORS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     // WM_MEASUREITEM supplies the command ID but no menu handle.
     static LAST_COMMAND: std::cell::Cell<u32> = const { std::cell::Cell::new(u32::MAX) };
 }
@@ -40,7 +41,7 @@ unsafe fn prepare(menu: HMENU) {
         cbSize: size_of::<HIGHCONTRASTW>() as u32,
         ..Default::default()
     };
-    let native = SystemParametersInfoW(
+    let high_contrast = SystemParametersInfoW(
         SPI_GETHIGHCONTRAST,
         contrast.cbSize,
         Some((&mut contrast as *mut HIGHCONTRASTW).cast()),
@@ -55,7 +56,8 @@ unsafe fn prepare(menu: HMENU) {
     // USER32 paints the padding outside the owner-drawn rows. Keep this
     // shared brush alive for the lifetime of the process and its popup.
     static DARK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let background = if native {
+    SYSTEM_COLORS.set(high_contrast);
+    let background = if high_contrast {
         GetSysColorBrush(COLOR_MENU)
     } else if super::jumplist::light_mode(w!("AppsUseLightTheme")) {
         HBRUSH(GetStockObject(WHITE_BRUSH).0)
@@ -77,11 +79,9 @@ unsafe fn prepare(menu: HMENU) {
             ..Default::default()
         };
         if GetMenuItemInfoW(menu, i as u32, true, &mut item).is_ok() {
-            if native {
-                item.fType &= !MFT_OWNERDRAW;
-            } else {
-                item.fType |= MFT_OWNERDRAW;
-            }
+            // Changing the drawing mode on an existing popup can leave
+            // cached rows blank. Switch palettes without replacing the rows.
+            item.fType |= MFT_OWNERDRAW;
             let _ = SetMenuItemInfoW(menu, i as u32, true, &item);
         }
     }
@@ -132,12 +132,23 @@ unsafe extern "system" fn popup(
                     (false, false) => 0xffffff,
                     (false, true) => 0xeeeeee,
                 };
-                let brush = CreateSolidBrush(COLORREF(color));
-                FillRect(item.hDC, &item.rcItem, brush);
-                let _ = DeleteObject(brush.into());
+                let foreground = if SYSTEM_COLORS.get() {
+                    let (bg, fg) = if selected {
+                        (COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT)
+                    } else {
+                        (COLOR_MENU, COLOR_MENUTEXT)
+                    };
+                    FillRect(item.hDC, &item.rcItem, GetSysColorBrush(bg));
+                    COLORREF(GetSysColor(fg))
+                } else {
+                    let brush = CreateSolidBrush(COLORREF(color));
+                    FillRect(item.hDC, &item.rcItem, brush);
+                    let _ = DeleteObject(brush.into());
+                    COLORREF(if dark { 0xffffff } else { 0 })
+                };
                 let saved = SaveDC(item.hDC);
                 SetBkMode(item.hDC, TRANSPARENT);
-                SetTextColor(item.hDC, COLORREF(if dark { 0xffffff } else { 0 }));
+                SetTextColor(item.hDC, foreground);
                 let mut rect = item.rcItem;
                 rect.left += px(10);
                 rect.bottom = rect.top + px(22);

@@ -34,16 +34,7 @@ public static class ClassicTrayTest {
         value.flags=enabled ? value.flags|1u : value.flags & ~1u;
         if(!SystemParametersInfoW(0x43,value.size,ref value,2)) throw new System.ComponentModel.Win32Exception();
     }
-    [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
-    [DllImport("user32.dll")] static extern uint GetMenuState(IntPtr menu,uint index,uint flags);
-    public static void VerifyDrawing(IntPtr hwnd,bool native) {
-        var menu=SendMessageW(hwnd,0x1e1,IntPtr.Zero,IntPtr.Zero);
-        for(uint i=0;i<6;i++) {
-            uint state=GetMenuState(menu,i,0x400);
-            if(state==uint.MaxValue || ((state & 0x100)!=0)==native)
-                throw new Exception("Unexpected drawing state "+state+" at "+i);
-        }
-    }
+    [DllImport("user32.dll")] public static extern uint GetSysColor(int index);
     [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd,uint objectId, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IClassicAccessible result);
     public static bool InvokeMenu(uint pid, string[] labels, int index) {
         IntPtr hwnd = Menu(pid);
@@ -352,7 +343,25 @@ function Invoke-ClassicMenu([int]$Index) {
                 $bitmap.Save((Join-Path $env:RUNNER_TEMP $file),[Drawing.Imaging.ImageFormat]::Png)
                 Write-Host "Menu bounds $box background $($bitmap.GetPixel(8,8))"
                 if ($env:CHECK_CONTRAST -eq 'true') {
-                    [ClassicTrayTest]::VerifyDrawing($hwnd,($Index -eq 0))
+                    if ($bitmap.Width -ne 267 -or $bitmap.Height -ne 179) { throw "Unexpected menu size $box" }
+                    foreach ($row in 0..5) {
+                        $y = 14 + 28*$row
+                        $bg = $bitmap.GetPixel(8,$y)
+                        $ink = 0
+                        if ($Index -eq 0) {
+                            $rgb = $bg.R + 256*$bg.G + 65536*$bg.B
+                            if ($rgb -notin @([ClassicTrayTest]::GetSysColor(4),[ClassicTrayTest]::GetSysColor(13))) {
+                                throw "Unexpected high contrast background $rgb"
+                            }
+                        }
+                        foreach ($u in 12..175) {
+                            foreach ($v in ($y-8)..($y+8)) {
+                                $p = $bitmap.GetPixel($u,$v)
+                                if ([Math]::Abs([int]$p.R-$bg.R)+[Math]::Abs([int]$p.G-$bg.G)+[Math]::Abs([int]$p.B-$bg.B) -gt 270) { $ink++ }
+                            }
+                        }
+                        if ($ink -lt 25) { throw "Missing visible text in row $row of $file" }
+                    }
                     Write-Host "PASS contrast drawing $file"
                 }
             } finally {
