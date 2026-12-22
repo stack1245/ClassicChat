@@ -6,6 +6,8 @@ guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hoste
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let screen = NSScreen.screens[0]
+print("Selection display \(screen.frame) capture access \(CGPreflightScreenCaptureAccess())")
+fflush(stdout)
 let scale = Int(screen.backingScaleFactor)
 let frame = NSRect(x: 80, y: screen.frame.height - 360, width: 320, height: 240)
 let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -31,20 +33,24 @@ Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
         sent = true
         var events: [(CGEventType, CGFloat, CGFloat)] = [
             (.mouseMoved, 160, 180), (.leftMouseDown, 160, 180)]
-        for step in 0...40 {
+        for step in 1...40 {
             events.append((.leftMouseDragged, CGFloat(160 + 4*step), CGFloat(180 + 3*step)))
         }
         events.append((.leftMouseUp, 320, 300))
         for (kind, x, y) in events {
             let event = CGEvent(mouseEventSource: nil, mouseType: kind,
                                 mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!
+            if kind == .leftMouseDragged {
+                event.setIntegerValueField(.mouseEventDeltaX, value: 4)
+                event.setIntegerValueField(.mouseEventDeltaY, value: 3)
+            }
             event.post(tap: .cghidEventTap)
             usleep(kind == .leftMouseDragged ? 20_000 : 150_000)
         }
         return
     }
-    guard board.changeCount != generation, let image = NSImage(pasteboard: board),
-          let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else { return }
+    guard board.changeCount != generation, let data = board.data(forType: .png) ?? board.data(forType: .tiff),
+          let bitmap = NSBitmapImageRep(data: data) else { return }
     let w = bitmap.pixelsWide, h = bitmap.pixelsHigh
     print("Selection dimensions \(w)x\(h) scale \(scale)")
     fflush(stdout)
