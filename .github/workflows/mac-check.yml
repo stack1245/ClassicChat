@@ -68,6 +68,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -E
+          trap 'echo "::error::macOS package check failed in ${FUNCNAME[0]:-main} at script line $LINENO (status $?)"' ERR
           uname -m
           sw_vers
           dmg=ClassicChat_1.0.0_universal.dmg
@@ -102,6 +104,7 @@ jobs:
             echo "$cpu deployment target $min"
             test -n "$min"
             node -e 'const [major,minor,patch=0]=process.argv[1].split(".").map(Number);if(!(major<14 || (major===14 && minor===0 && patch===0)))process.exit(1)' "$min"
+            echo "::notice::Universal binary $cpu deployment target $min, bundle minimum 14.0"
           done
           cat > "$RUNNER_TEMP/window.swift" <<'SWIFT'
           import Cocoa
