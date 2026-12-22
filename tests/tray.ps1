@@ -657,12 +657,11 @@ if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
     . "$PSScriptRoot/draft-editor.ps1"
     $draft = 'companion draft 456'
     $draftEditor = Test-Editor 'Mini Chat' $draft -WriteDraft -SelectSuffix
-    Test-DraftSelection $draftEditor '456'
     [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
     Wait-ClassicCondition 'hide companion with draft' { ![ClassicTrayTest]::IsWindowVisible($mini) }
     Invoke-ClassicMenu 3
     Wait-ClassicCondition 'restore companion with draft' { [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero }
-    Test-DraftSelection $draftEditor '456'
+    Test-DraftSelection $draftEditor '456' 'recall'
     Test-Editor 'Mini Chat' $draft
     Write-Host '::notice::Companion recall preserved draft and selection'
     $draftEditor = Test-Editor 'Mini Chat' $draft -SelectSuffix
@@ -689,7 +688,7 @@ if ($env:CHECK_RELOAD_DRAFT -eq 'true') {
         Write-Host '::error::Draft companion document changed on second reload'
         throw 'Expected active companion document to remain'
     }
-    Test-DraftSelection $draftEditor '456'
+    Test-DraftSelection $draftEditor '456' 'Reload'
     Test-Editor 'Mini Chat' $draft
     Write-Host '::notice::Tray Reload preserved companion draft and selection'
 }

@@ -146,16 +146,22 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     Write-Host "PASS draft $title write=$WriteDraft"
     if ($SelectSuffix) {
         if (!$inputs[0].Current.HasKeyboardFocus) { throw 'Focus lost before selection' }
-        [System.Windows.Forms.SendKeys]::SendWait('^{END}')
-        [System.Windows.Forms.SendKeys]::SendWait('+{LEFT 3}')
-        Start-Sleep -Milliseconds 400
+        $text = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
+        $suffix = $expected.Substring($expected.Length-3)
+        $range = $text.DocumentRange.FindText($suffix,$true,$false)
+        if (!$range) { throw 'Draft suffix missing before selection' }
+        $range.Select()
+        Test-DraftSelection $inputs[0] $suffix 'initial selection'
         return $inputs[0]
     }
 }
-function Test-DraftSelection($editor, $expected) {
+function Test-DraftSelection($editor, $expected, $stage='selection') {
     $text = $editor.GetCurrentPattern([TextPattern]::Pattern)
-    $ranges = $text.GetSelection()
-    if ($ranges.Count -ne 1 -or $ranges[0].GetText(-1) -cne $expected) {
-        throw 'Unexpected companion draft selection'
+    for ($i=0;$i -lt 15;$i++) {
+        $ranges = $text.GetSelection()
+        if ($ranges.Count -eq 1 -and $ranges[0].GetText(-1) -ceq $expected) { return }
+        Start-Sleep -Milliseconds 100
     }
+    Write-Host "::error::Companion selection mismatch during $stage"
+    throw 'Unexpected companion draft selection'
 }
