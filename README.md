@@ -7,6 +7,7 @@ Lightweight desktop wrapper for ChatGPT. ClassicChat is an unofficial project an
 1.0.0 후보의 지원 목표는 Windows 10 빌드 17763 이상(x64·ARM64)과 macOS 14 이상(Intel·Apple Silicon)입니다. 현재 검증 범위는 [검증 기록](VERIFICATION.md)과 [출시 기준](MILESTONES.md)을 참고하십시오. Windows에서는 설치 프로그램을 실행합니다. WebView2가 없으면 Microsoft Edge WebView2 Runtime을 설치한 뒤 다시 실행합니다. macOS에서는 Universal DMG에서 앱을 응용 프로그램 폴더로 복사합니다. 두 배포본 모두 서명되지 않았으며 macOS 공증을 받지 않았습니다.
 
 - Windows에서 Alt+Space, macOS에서 Option+Space로 창을 표시하거나 숨깁니다. 1.0.0부터 새 설치의 기본 대상은 미니 창이며 기존에 저장한 대상은 유지됩니다. 시작할 때 단축키가 이미 사용 중이면 다른 키를 자동 등록하지 않습니다. 충돌을 해소한 뒤 설정에서 같은 키를 다시 적용할 수 있습니다. Windows에서는 Ctrl+,로, macOS에서는 트레이의 Settings로 설정을 열어 실제 등록 결과를 확인하고 단축키와 대상 창을 변경할 수 있습니다.
+- Windows 메인 창과 미니 창에서 Ctrl+더하기로 확대하고 Ctrl+빼기로 축소합니다. 두 창의 배율은 50~500% 범위에서 10%포인트씩 함께 바뀝니다. Ctrl+0으로 100%로 돌아갑니다.
 - 트레이 아이콘을 왼쪽 클릭하면 미니 창이 열리거나 숨겨집니다. Copy app info는 앱 이름과 버전, 운영체제 이름과 버전, 아키텍처를 클립보드에 복사합니다.
 - Windows에서는 Copy app info에 사용자 로캘과 ClassicChat 프로필 전용 식별자도 포함됩니다. 첫 복사 때 임의로 생성한 UUID를 `%LOCALAPPDATA%\io.github.stack1245.classicchat\device-id`에 보관합니다. 하드웨어 번호나 다른 앱의 식별자를 읽지 않습니다. 공개 게시물에 붙여넣기 전에 `device_id`를 지우는 편이 좋습니다.
 - 기본적으로 메인 창을 닫으면 트레이에 남습니다. 완전히 종료하려면 Windows 트레이에서 Quit, macOS에서 Quit ClassicChat을 선택합니다.

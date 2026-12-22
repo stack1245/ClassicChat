@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 5780450 Windows 메인 창과 미니 창의 배율 동기화
+
+Windows Classic 1.2026.190의 배율 변경 간격과 상·하한, 새 미니 창의 배율 상속을 확인했다. Windows 채팅 창에서 Ctrl과 더하기·빼기·0을 조합하면 50~500% 범위에서 10%포인트 단위로 두 창이 함께 확대·축소되거나 100%로 초기화된다. 로컬 Rust 21건과 Clippy가 통과했다.
+
+[Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51162977223)에서 x64·ARM64 모두 키 입력으로 메인 창을 110%로 확대한 후 생성한 미니 창의 배율과 두 창의 100%, 90%, 초기화 결과를 웹뷰의 devicePixelRatio로 검증했다. [이전 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51157020805)의 Alt+Space 기록 단계에서 시간 초과가 발생해 다음 기록을 시작하기 전 미니 창이 실제로 포커스를 얻고 다시 반납하는지 검사했다.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51160487268)는 macOS 15 양쪽 아키텍처의 창·WebKit, Windows x64와 ARM64 100·150% 설치 및 패키지 검증을 통과했다. ARM64의 Windows 디스플레이 배율 125·175%에서 테스트 실행기가 hosted-compute-agent에 가려졌다. 앱 내부의 웹 콘텐츠 배율 검증과 구분한다.
+
 ## 740036e Windows 미니 창 닫기와 초안 보존
 
 Windows Classic 1.2026.190은 메인 창과 미니 창에 공통 닫기 처리를 적용한다. Windows 미니 창을 닫아도 웹뷰가 유지되도록 변경했다. 명시적 로그아웃은 미니 창을 제거하며, 메인 창의 기존 종료 설정은 유지한다.
