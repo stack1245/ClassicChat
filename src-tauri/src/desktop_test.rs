@@ -207,21 +207,6 @@ fn context_commands(w: &Window, page: &str) {
         let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
                 let spell = check_spelling.load(Ordering::SeqCst);
-                if spell {
-                    let raw = args.MenuItems()?;
-                    let mut n = 0;
-                    raw.Count(&mut n)?;
-                    let mut labels = Vec::new();
-                    for i in 0..n {
-                        let item = raw.GetValueAtIndex(i)?;
-                        let mut name = PWSTR::null();
-                        let mut label = PWSTR::null();
-                        item.Name(&mut name)?;
-                        item.Label(&mut label)?;
-                        labels.push(format!("{}={}", take_pwstr(name), take_pwstr(label)));
-                    }
-                    println!("::notice::Spelling source {}", labels.join(","));
-                }
                 context_menu::filter(&args, Some(&undo))?;
                 args.SetHandled(true)?;
                 let items = args.MenuItems()?;
@@ -252,13 +237,19 @@ fn context_commands(w: &Window, page: &str) {
                     }
                     if (count == 1 && matches!(name.as_str(), "copy" | "copyLinkLocation"))
                         || (!spell && name == "undo" && enabled.as_bool())
-                        || (spell
-                            && enabled.as_bool()
-                            && label.replace('&', "").eq_ignore_ascii_case("hello"))
+                        // WebView2 can expose empty labels for spelling commands.
+                        || (spell && index == 0 && name == "spellcheck")
                         || name == image_command
                     {
                         let mut id = 0;
                         item.CommandId(&mut id)?;
+                        if spell {
+                            println!(
+                                "::notice::Spelling first id={id} enabled={} kind={} label={label}",
+                                enabled.as_bool(),
+                                kind.0
+                            );
+                        }
                         args.SetSelectedCommandId(id)?;
                         if name == "copyImage" {
                             copied.set(true);
@@ -426,6 +417,7 @@ fn context_commands(w: &Window, page: &str) {
                 ]
             ),
             "spelling" => {
+                assert_eq!(commands.first().map(String::as_str), Some("spellcheck"));
                 eventually(
                     "native suggestion corrects the word and preserves trailing space",
                     || js(w, "document.activeElement.value==='hello '"),
