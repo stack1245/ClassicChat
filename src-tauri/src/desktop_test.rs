@@ -17,11 +17,11 @@ fn hosted_keys(window: &Window, keys: &[u16]) -> bool {
     {
         return false;
     }
-    if !window.is_focused().unwrap() || !js(window, "document.hasFocus()") {
+    if !foreground_window(window) || !js(window, "document.hasFocus()") {
         show(window).unwrap();
     }
     eventually("shortcut target has keyboard focus", || {
-        window.is_focused().unwrap() && js(window, "document.hasFocus()")
+        foreground_window(window) && js(window, "document.hasFocus()")
     });
     let input: Vec<_> = keys
         .iter()
@@ -145,6 +145,11 @@ fn record_launcher(app: &AppHandle) {
         })()"#,
         )
     });
+    println!(
+        "::notice::Recording ready foreground={} focused={}",
+        foreground_window(&panel),
+        panel.is_focused().unwrap()
+    );
     assert!(hosted_keys(&panel, &[0x12, 0x20]));
     eventually(
         "registered Alt+Space reached recorder without toggling mini",
@@ -153,6 +158,7 @@ fn record_launcher(app: &AppHandle) {
             "document.activeElement.id==='apply' && document.getElementById('shortcut').value==='Alt+Space'")
         },
     );
+    println!("::notice::Recorded first physical launcher");
     assert!(hosted_keys(&panel, &[0x12, 0x20]));
     eventually("Alt+Space resumes after recording", || {
         mini.is_visible().unwrap()

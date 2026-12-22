@@ -519,16 +519,23 @@ fn task(args: &[String]) -> Option<&str> {
     }
 }
 #[cfg(windows)]
+fn foreground_window(w: &Window) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    w.hwnd()
+        .is_ok_and(|h| h.0 == unsafe { GetForegroundWindow() }.0)
+}
+
+#[cfg(windows)]
 fn launch_shortcut(app: &AppHandle) -> tauri::Result<()> {
     // Called from the launch worker, never block the WebView message loop.
-    if let Some(panel) = app
-        .get_webview_window("settings")
-        .filter(|p| p.is_focused().unwrap_or(false))
-    {
+    if let Some(panel) = app.get_webview_window("settings").filter(foreground_window) {
         let (tx, rx) = std::sync::mpsc::channel();
-        panel.eval_with_callback("window.recordLauncher?.() === true", move |answer| {
-            let _ = tx.send(answer == "true");
-        })?;
+        panel.eval_with_callback(
+            "document.hasFocus() && window.recordLauncher?.() === true",
+            move |answer| {
+                let _ = tx.send(answer == "true");
+            },
+        )?;
         if !matches!(
             rx.recv_timeout(std::time::Duration::from_secs(1)),
             Ok(false)
