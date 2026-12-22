@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## c546a5f Windows 채팅 우클릭 메뉴
+
+Windows Classic 1.2026.190의 대상별 메뉴 구성을 대조했다. 메인·미니 창의 https://chatgpt.com 프레임에서 WebView2 기본 명령을 재사용한다. 인증 제공자 화면은 변경하지 않는다. [기본 명령 조사](https://github.com/Stack1245/ClassicChat/actions/runs/51164588318) 후 [Windows x64·ARM64 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51168562520)에서 격리된 페이지에 Windows 메뉴 키를 보내 동일한 필터를 실행했다.
+
+- 빈 영역과 내부 링크에는 명령이 없었다. 선택한 글과 외부 링크는 각각 복사 명령 하나만 남았고 실제 클립보드의 문자열과 URL을 확인했다.
+- 이미지는 복사, 다른 이름으로 저장 순서였다. 선택된 입력란은 이모지, 구분선, 잘라내기, 복사, 붙여넣기, 전체 선택 순서였다. WebView2가 실행 취소 명령을 제공하지 않은 입력란에는 별도의 비활성 실행 취소 항목을 추가하지 않았다. 이미지 파일 저장, 맞춤법 제안 및 실제 사이트의 메뉴 외관은 미검증이다.
+- 로컬 Rust 22건과 Clippy 통과. [통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51168562467)는 macOS 15 Intel·Apple Silicon 창과 WebKit, Windows x64 및 ARM64 150% 설치, 패키지 검증이 통과했다. ARM64 100% 중복 실행 후 포커스와 125·175% 테스트 실행기 활성화는 실패했다.
+
 ## 5780450 Windows 메인 창과 미니 창의 배율 동기화
 
 Windows Classic 1.2026.190의 배율 변경 간격과 상·하한, 새 미니 창의 배율 상속을 확인했다. Windows 채팅 창에서 Ctrl과 더하기·빼기·0을 조합하면 50~500% 범위에서 10%포인트 단위로 두 창이 함께 확대·축소되거나 100%로 초기화된다. 로컬 Rust 21건과 Clippy가 통과했다.
