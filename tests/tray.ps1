@@ -649,10 +649,18 @@ try {
     if ($env:INTERACTION -match '^tray-(125|150|175)$') {
         $ratio = [int]$Matches[1] / 100
         $exePath = $process.MainModule.FileName
-        $target = [Windows.Rect]::new(64,72,384*$ratio,360*$ratio)
-        if (![ClassicTrayTest]::MoveWindow($mini,64,72,$target.Width,$target.Height,$true)) { throw 'Move failed' }
+        $target = [Windows.Rect]::new(65,73,384*$ratio+1,360*$ratio+1)
+        if (![ClassicTrayTest]::MoveWindow($mini,65,73,$target.Width,$target.Height,$true)) { throw 'Move failed' }
         Wait-ClassicCondition 'custom companion frame' {
             [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle -eq $target
+        }
+        [ClassicTrayTest]::FinishMove($mini)
+        [ClassicTrayTest]::Notify($AppProcessId,$tray,$true)
+        Wait-ClassicCondition 'custom frame hidden' { ![ClassicTrayTest]::IsWindowVisible($mini) }
+        Invoke-ClassicMenu 3
+        Wait-ClassicCondition 'custom frame recalled' {
+            (Find-ClassicWindow 'mini') -eq $mini -and [ClassicTrayTest]::IsWindowVisible($mini) -and
+                [Windows.Automation.AutomationElement]::FromHandle($mini).Current.BoundingRectangle -eq $target
         }
         Invoke-ClassicMenu 5
         if (!$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'First quit failed' }
@@ -675,6 +683,7 @@ try {
             Write-Host "Restart frame $actual expected $target"
             if ($actual -ne $target) { throw 'Companion frame changed across restart' }
         }
+        Write-Host "::notice::Companion retained $target on recall and restart at scale $ratio"
     }
     Invoke-ClassicMenu 4
     Wait-ClassicCondition 'logout closes companion and shows main' { (Find-ClassicWindow 'mini') -eq [IntPtr]::Zero -and [ClassicTrayTest]::IsWindowVisible($main) }

@@ -13,6 +13,10 @@ jobs:
     uses: ./.github/workflows/arm64.yml
   arm-installed:
     needs: arm
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: [100, 125, 150, 175]
     runs-on: windows-11-arm
     timeout-minutes: 10
     steps:
@@ -24,9 +28,12 @@ jobs:
           name: ClassicChat-arm64
           path: dist
       - run: ./tests/arm-desktop.ps1
+      - if: matrix.scale != 100
+        run: ./tests/display-scale.ps1 -Scale ${{ matrix.scale }}
       - name: Exercise installed ARM64 tray and clipboard
         env:
-          CHECK_DISPLAY_CHANGE: 'true'
+          CHECK_DISPLAY_CHANGE: ${{ matrix.scale == 100 }}
+          INTERACTION: tray-${{ matrix.scale }}
           PACKAGE_SHA: ${{ needs.arm.outputs.sha256 }}
         run: |
           $file = 'dist/ClassicChat-1.0.0-arm64.exe'

@@ -101,9 +101,8 @@ fn apply_layout(w: &Window, initial: bool, target: Option<tauri::Monitor>) -> ta
     if initial || moved || plan.size != requested {
         w.set_size(client(plan.size))?;
     }
-    // AppKit may constrain the origin while applying frame size limits.
-    // Re-anchor only on first placement or a display change, never on recall.
-    #[cfg(target_os = "macos")]
+    // AppKit constraints and Windows DPI transitions can shift the origin.
+    // Never re-anchor a user-positioned frame on same-display recall.
     if initial || moved {
         let area = m.work_area();
         let target = position(area.position, area.size, &plan, scale);
