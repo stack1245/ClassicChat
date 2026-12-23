@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/recording.rs, src-tauri/src/desktop_test.rs, tests/save-image.ps1, tests/sample.png, .github/workflows/native.yml]
+    paths: [src-tauri/src/main.rs, tests/native.ps1, src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/recording.rs, src-tauri/src/desktop_test.rs, tests/save-image.ps1, tests/sample.png, .github/workflows/native.yml]
 permissions:
   contents: read
 jobs:
@@ -27,16 +27,28 @@ jobs:
         run: ./tests/arm-desktop.ps1
       - run: ./tests/native.ps1 -SelectionOnly
   native:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - if: matrix.os == 'windows-11-arm'
+        run: |
+          rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+          rustup default stable-aarch64-pc-windows-msvc
+          if ((rustc -vV) -notcontains 'host: aarch64-pc-windows-msvc') { throw 'Expected native ARM64 Rust' }
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci
+      - if: matrix.os == 'windows-11-arm'
+        name: Prepare Windows ARM64 desktop
+        run: ./tests/arm-desktop.ps1
       - run: ./tests/native.ps1
         shell: pwsh
       - name: Check unsent draft and selection on companion recall
