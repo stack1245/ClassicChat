@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 37474d2 Windows 창 복원과 배율별 설치 검사
+
+활성 미니 창을 숨긴 뒤와 숨겨진 채팅 창을 다시 표시한 뒤 250ms 후에 포커스를 확인한다. Windows가 해당 창을 전경으로 선택했고 창이 보이며 최소화되지 않았고 창 프레임 자체에만 포커스가 있을 때 WebView2에 포커스를 넘긴다. 외부 창을 비활성화하거나 숨은 메인 창을 열지 않는다. 로컬 Clippy 및 Rust 검사 22건 통과, 네이티브 전용 1건은 로컬 제외.
+
+ARM64 검사 실행기는 모니터별 DPI를 사용한다. [175% 실행](https://github.com/Stack1245/ClassicChat/actions/runs/51198757396)에서 168 DPI를 관측했다. 단축키 재호출 후 다음 키 입력 전에 같은 웹뷰의 포커스를 100ms 간격으로 5회 확인한다. [최신 통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51202756110)에서 ARM64 125·150·175%는 통과했다. 100%는 최초 포커스 확인 후 Invoke-ClassicMenu 단계에서 실패했다. macOS 15 Apple Silicon WebKit 검사는 종료 코드 134로 끝났다. 이전 배율별 실행과 합산해 통과 처리하지 않았다.
+
+별도 [Windows 메뉴 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51202755850)는 통과했고 [로그인 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51202755758)는 실패했다. 두 검사는 tests/candidate.json에 지정된 기존 패키지 51098623871을 대상으로 했다. 신규 후보 교체와 정식 릴리스는 진행하지 않았다.
+
 ## 1d67513 Windows 맞춤법 제안과 교정
 
 [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51191092186)에서 x64와 ARM64 모두 영어 입력란에 키보드로 `helllo `를 입력하고 단어 안으로 커서를 이동했다. 앱의 메뉴 필터를 거친 후 맞춤법 명령 세 개가 편집 명령 앞에 남았다. WebView2가 표시한 메뉴에서 Home과 Enter로 첫 제안을 선택한 결과 입력값은 끝 공백을 포함한 `hello `와 일치했다. 두 환경 모두 `Spelling unchanged=false corrected=true`를 기록했다.
@@ -20,7 +28,7 @@ WebView2가 실행 취소 명령을 제공하지 않는 새 입력란에는 비�
 
 [5588f50 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51177759087)에서 두 아키텍처 모두 로컬 테스트 페이지의 4×3 PNG를 90×90으로 표시하고 이미지 복사 명령을 실행했다. Windows 클립보드의 CF_DIB 크기와 12개 픽셀의 RGB 값이 원본과 일치했다. 오프라인 페이지 보안 정책은 변경하지 않았다. x64 캡처 검사에서는 편집 가능 상태와 포커스를 확인한 뒤 선택한 문자열이 PNG 첨부 이후에도 유지됐다. 이미지 저장 대화상자와 맞춤법 제안은 미검증이다.
 
-로컬 Rust 22건과 Clippy가 통과했다. [설치 및 패키지 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51171321956)는 macOS 15 양쪽 아키텍처, Windows x64와 ARM64 150·175%, 패키지 검증이 통과했다. ARM64 100%에서 중복 실행 후 포커스, 125%에서 테스트 실행기 활성화가 실패했다.
+로컬 Rust 22건과 Clippy가 통과했다. [설치 및 패키지 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51171321956)는 macOS 15 양쪽 아키텍처, Windows x64와 ARM64 150·175%, 패키지 검증이 통과했다. ARM64 100%에서 최소화 및 중복 실행 전 메인 웹뷰 포커스, 125%에서 테스트 실행기 활성화가 실패했다.
 
 ## c546a5f Windows 채팅 우클릭 메뉴
 
