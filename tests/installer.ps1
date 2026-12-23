@@ -179,7 +179,13 @@ public static class LaunchFocus {
                 # interval, then validate the actual handoff to the installed app.
                 $requiredQuiet = 10
                 $lastWindow = [IntPtr]::Zero
-                while ($quiet.Elapsed.TotalSeconds -lt $requiredQuiet -and $deadline.Elapsed.TotalSeconds -lt 240) {
+                # On hosted ARM images the first terminal can appear ~20s into
+                # an otherwise idle Explorer session, in the middle of Ctrl+A/C.
+                # Observe that startup interval as well as the final quiet period.
+                $observe = if ($LoginEntry) { 30 } else { 10 }
+                while (($deadline.Elapsed.TotalSeconds -lt $observe -or
+                        $quiet.Elapsed.TotalSeconds -lt $requiredQuiet) -and
+                        $deadline.Elapsed.TotalSeconds -lt 240) {
                     $front = [LaunchFocus]::GetForegroundWindow()
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId($front,[ref]$foregroundId)
@@ -193,7 +199,7 @@ public static class LaunchFocus {
                         $last = $foregroundName
                         $quiet.Restart()
                     }
-                    $requiredQuiet = if ($foregroundName -in 'WindowsTerminal','wsl') { 2 } else { 10 }
+                    $requiredQuiet = if (!$LoginEntry -and $foregroundName -in 'WindowsTerminal','wsl') { 2 } else { 10 }
                     Start-Sleep -Milliseconds 250
                 }
                 Write-Host "::notice::Setup wait $([int]$deadline.Elapsed.TotalSeconds)s, stable $([int]$quiet.Elapsed.TotalSeconds)s, foreground=$last"
