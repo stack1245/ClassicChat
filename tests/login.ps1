@@ -116,6 +116,12 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
             }
         } catch [ElementNotAvailableException] { $readyEmail = $null; continue }
     }
+    if ($Cancel) {
+        [uint32]$foregroundId = 0
+        [void][DraftMouse]::GetWindowThreadProcessId([DraftMouse]::GetForegroundWindow(),[ref]$foregroundId)
+        $foreground = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
+        Write-Host "::error::Cancel state foreground=$foreground browser=$([DraftMouse]::BrowserFocused([IntPtr]$window)) stableEmail=$($null -ne $readyEmail)"
+    }
     Write-Host "::error::Entry diagnostics $label clicked=$clicked escape=$dismissed visible=$($visible.Count) providers=$($providers.Count) email=$($email.Count)"
     throw "No verified login form in $label"
 }

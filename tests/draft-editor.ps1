@@ -167,14 +167,21 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
         Start-Sleep -Milliseconds 400
         if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before paste in $title" }
+        if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x56)
-        Start-Sleep -Seconds 2
+        if ($env:CHECK_LOGIN_CANCEL -ne 'true' -and $env:CHECK_RELOAD_DRAFT -ne 'true') { Start-Sleep -Seconds 2 }
     }
     if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
-        $pattern = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
-        $editorText = $pattern.DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+        # Paste is asynchronous. Read the actual document, never retype a lost draft.
+        $deadline = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $pattern = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
+            $editorText = $pattern.DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+            if (!$WriteDraft -or $editorText -ceq $expected) { break }
+            Start-Sleep -Milliseconds 100
+        } while ($deadline.ElapsedMilliseconds -lt 5000)
         if ($editorText -cne $expected) {
-            Write-Host "::error::Editor mismatch in $title write=$WriteDraft length=$($editorText.Length)"
+            Write-Host "::error::Editor mismatch in $title write=$WriteDraft length=$($editorText.Length) expectedLength=$($expected.Length) browser=$([DraftMouse]::BrowserFocused($handle)) field=$($inputs[0].Current.HasKeyboardFocus)"
             throw 'Unexpected login draft in editor'
         }
     }
