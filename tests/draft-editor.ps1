@@ -94,6 +94,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     $edit = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit)
     $inputs = @()
     $dismissedCookies = $false
+    $readyComposer = $null
     for ($i=0;$i -lt 80;$i++) {
         Start-Sleep -Milliseconds 500
         try {
@@ -117,6 +118,18 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
                 !$_.Current.IsOffscreen -and !$_.Current.IsPassword -and $_.Current.IsEnabled
             })
             if ($inputs.Count -ne 1 -or $inputs[0].Current.Name -match 'email|phone|Apple ID|Apple Account') { continue }
+            if ($WriteDraft -and $env:CHECK_LOGIN_CANCEL -eq 'true') {
+                $login = $window.FindFirst([TreeScope]::Descendants,
+                    [PropertyCondition]::new([AutomationElement]::NameProperty,'Log in'))
+                if (!$login -or !$login.Current.IsEnabled -or $login.Current.IsOffscreen) {
+                    $readyComposer = $null
+                    continue
+                }
+                if (!$readyComposer -or ![Automation]::Compare($readyComposer,$inputs[0])) {
+                    $readyComposer = $inputs[0]
+                    continue
+                }
+            }
             # A focused composer already receives keyboard input. Avoid
             # repositioning its caret or clicking through a transient overlay.
             $alreadyFocused = $inputs[0].Current.HasKeyboardFocus -and
@@ -270,6 +283,15 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         }
     }
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost selection focus in $title" }
+    if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+        Start-Sleep -Milliseconds 150
+        $selection = $pattern.GetSelection()
+        if ($selection.Count -ne 1 -or $selection[0].GetText(-1).TrimEnd([char[]]"`r`n") -cne $expected -or
+            !$inputs[0].Current.HasKeyboardFocus -or ![DraftMouse]::BrowserFocused($handle)) {
+            throw 'Login draft selection or keyboard focus changed before copy'
+        }
+        if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("copy $title") }
+    }
     [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x43)
     for ($n=0;$n -lt 30;$n++) {
         Start-Sleep -Milliseconds 200

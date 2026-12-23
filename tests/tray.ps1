@@ -726,7 +726,7 @@ Write-Output "Taskbar present: $([ClassicTrayTest]::HasTray()) in session $($pro
 if (![ClassicTrayTest]::HasTray()) {
     throw 'Tray interaction unavailable on a runner without a taskbar.'
 }
-Start-Sleep 3
+Wait-ClassicCondition 'native tray window ready' { (Find-ClassicWindow 'tray_icon_app') -ne [IntPtr]::Zero }
 $tray = Find-ClassicWindow 'tray_icon_app'
 [ClassicTrayTest]::Probe($tray)
 if (![ClassicTrayTest]::CloseChatMain($AppProcessId)) { throw 'Initial close failed' }

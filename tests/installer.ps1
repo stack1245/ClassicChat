@@ -178,6 +178,7 @@ public static class LaunchFocus {
                 # Setup tasks can recur throughout the run. Wait for a quiet
                 # interval, then validate the actual handoff to the installed app.
                 $requiredQuiet = 10
+                $sawTerminal = $false
                 while ($quiet.Elapsed.TotalSeconds -lt $requiredQuiet -and $deadline.Elapsed.TotalSeconds -lt 240) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
@@ -188,6 +189,13 @@ public static class LaunchFocus {
                         Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and
                             [LaunchFocus]::IsWindowVisible($_.MainWindowHandle) -and
                             ![LaunchFocus]::IsIconic($_.MainWindowHandle) })
+                    # The hosted terminal periodically reopens. After it closes,
+                    # use the next clear interval for the interactive test.
+                    if ($pending.Count -or $foregroundName -in 'WindowsTerminal','wsl') {
+                        $sawTerminal = $true
+                    } elseif ($sawTerminal) {
+                        $requiredQuiet = 2
+                    }
                     if ($pending.Count -or $foregroundName -in 'wsl','WindowsTerminal','OneDrive','WWAHost') {
                         $quiet.Restart()
                         if ($last -ne $foregroundName) {
