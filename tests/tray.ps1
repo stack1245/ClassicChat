@@ -215,10 +215,15 @@ public static class ClassicTrayTest {
         }
         return uint.MaxValue;
     }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string title);
     public static IntPtr Menu(uint pid){
-        IntPtr menu=FindWindow("#32768",null);
-        uint owner;GetWindowThreadProcessId(menu,out owner);
-        return owner==pid ? menu : IntPtr.Zero;
+        var menu=IntPtr.Zero;
+        while ((menu=FindWindowEx(IntPtr.Zero,menu,"#32768",null))!=IntPtr.Zero) {
+            GetWindowThreadProcessId(menu,out uint owner);
+            if(owner==pid && IsWindowVisible(menu)) return menu;
+        }
+        return IntPtr.Zero;
     }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
     public static IntPtr Taskbar() => FindWindow("Shell_TrayWnd", null);
@@ -439,7 +444,10 @@ function Invoke-ClassicMenu([int]$Index) {
             break
         }
     }
-    if (!$invoked) { throw 'Native menu or accessible items missing' }
+    if (!$invoked) {
+        Write-Host "::error::Tray command index=$Index popup=$hwnd expected=$($labels.Count) accessible=$($items.Count)"
+        throw 'Native menu or accessible items missing'
+    }
     Start-Sleep -Milliseconds 600
     Write-Output "Invoked $($labels[$Index])"
 }
