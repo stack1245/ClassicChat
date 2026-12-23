@@ -2,7 +2,15 @@ name: Windows candidate login
 on:
   push:
     branches: [main]
-    paths: [tests/candidate.json, tests/draft-editor.ps1, tests/login.ps1, tests/installer.ps1]
+    paths: [tests/candidate.json]
+  workflow_call:
+    inputs:
+      artifact_id:
+        required: true
+        type: string
+      manifest_sha:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       run_id:
@@ -29,7 +37,38 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Require this build's artifact identity
+        if: github.workflow == 'Cross-platform candidate'
+        env:
+          ARCHIVE_ID: ${{ inputs.artifact_id }}
+          EXPECTED_MANIFEST: ${{ inputs.manifest_sha }}
+        run: |
+          if ($env:ARCHIVE_ID -notmatch '^[0-9]+$' -or $env:EXPECTED_MANIFEST -notmatch '^[a-f0-9]{64}$') {
+            throw 'Missing same-run archive identity'
+          }
+      - name: Download this build's verified archive
+        if: github.workflow == 'Cross-platform candidate'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          merge-multiple: true
+          path: dist
+      - name: Verify same-run manifest and native installer
+        if: github.workflow == 'Cross-platform candidate'
+        env:
+          EXPECTED_MANIFEST: ${{ inputs.manifest_sha }}
+        run: |
+          $manifest = 'dist/SHA256SUMS.txt'
+          if ((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -ne $env:EXPECTED_MANIFEST) {
+            throw 'Manifest differs from packaging job'
+          }
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $file = "ClassicChat-1.0.0-$arch.exe"
+          $hash = (Get-FileHash -LiteralPath "dist/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content $manifest) -cnotcontains "$hash  $file") { throw 'Wrong installer digest' }
+          "PACKAGE_SHA=$hash" >> $env:GITHUB_ENV
       - name: Verify candidate archive
+        if: github.workflow != 'Cross-platform candidate'
         env:
           SOURCE_RUN: ${{ inputs.run_id }}
           ZIP_SHA: ${{ inputs.archive_sha256 }}

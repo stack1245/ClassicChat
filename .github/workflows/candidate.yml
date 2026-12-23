@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tests/installer.ps1, tests/tray.ps1, src-tauri/src/main.rs, src-tauri/src/companion.rs, src-tauri/src/mac_window_test.rs, src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, src-tauri/src/recording.rs, src-tauri/src/prefs.rs, ui/settings.js, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
+    paths: [.github/workflows/candidate-login.yml, tests/draft-editor.ps1, tests/login.ps1, tests/installer.ps1, tests/tray.ps1, src-tauri/src/main.rs, src-tauri/src/companion.rs, src-tauri/src/mac_window_test.rs, src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/app_info.rs, src-tauri/src/capture_mac.m, src-tauri/src/capture_windows.rs, src-tauri/src/recording.rs, src-tauri/src/prefs.rs, ui/settings.js, ui/attach.js, .github/workflows/mac-window.yml, .github/workflows/candidate.yml]
 permissions:
   contents: read
 jobs:
@@ -45,7 +45,19 @@ jobs:
     uses: ./.github/workflows/mac-window.yml
   webkit:
     uses: ./.github/workflows/strict.yml
+  login:
+    needs: package
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/candidate-login.yml
+    with:
+      artifact_id: ${{ needs.package.outputs.artifact_id }}
+      manifest_sha: ${{ needs.package.outputs.manifest_sha }}
   package:
+    outputs:
+      artifact_id: ${{ steps.archive.outputs.artifact-id }}
+      manifest_sha: ${{ steps.sums.outputs.manifest_sha }}
     needs: [windows, arm, mac]
     runs-on: windows-latest
     timeout-minutes: 10
@@ -73,6 +85,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $folder = "candidate/v$version"
           "folder=$folder" >> $env:GITHUB_OUTPUT
+          "manifest_sha=$((Get-FileHash -Algorithm SHA256 -LiteralPath "$folder/SHA256SUMS.txt").Hash)" >> $env:GITHUB_OUTPUT
           $lines = @(Get-Content "$folder/SHA256SUMS.txt")
           if ($lines.Count -ne 3) { throw 'Expected exactly three installers' }
           foreach ($line in $lines) {
