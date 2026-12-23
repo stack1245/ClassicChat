@@ -1,7 +1,9 @@
 $ErrorActionPreference = 'Stop'
+$pin = $null
 if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main' -and
     $env:GITHUB_WORKFLOW -in 'Windows candidate login','Windows candidate menus','Cross-platform candidate upgrades') {
     $pin = Get-Content "$PSScriptRoot/candidate.json" -Raw | ConvertFrom-Json
+    if ($pin.head_sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid pinned revision' }
     $env:SOURCE_RUN = $pin.run_id
     $env:ZIP_SHA = $pin.archive_sha256
     if ($env:SOURCE_RUN -notmatch '^[0-9]+$') { throw 'Invalid pinned run' }
@@ -14,6 +16,7 @@ $run = Invoke-RestMethod $url -Headers $headers
 if ($run.path -ne '.github/workflows/candidate.yml' -or $run.event -notin 'workflow_dispatch','push' -or
     $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
     $run.conclusion -ne 'success') { throw 'Expected successful candidate from main' }
+if ($pin -and $run.head_sha -cne $pin.head_sha) { throw 'Unexpected candidate revision' }
 $art = @((Invoke-RestMethod "$url/artifacts" -Headers $headers).artifacts |
     Where-Object name -eq "ClassicChat-candidate-$($run.head_sha)")
 if ($art.Count -ne 1 -or $art[0].expired -or $art[0].digest -ne "sha256:$env:ZIP_SHA") { throw 'Wrong candidate archive' }

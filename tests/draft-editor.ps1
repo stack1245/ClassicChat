@@ -45,17 +45,23 @@ public static class DraftMouse {
           throw new System.InvalidOperationException("Incomplete login cancellation input");
   }
   public static void DraftShortcut(int owner,System.IntPtr window,ushort key) {
+      if (!TryDraftShortcut(owner,window,key))
+          throw new System.InvalidOperationException("Draft window is not in the foreground");
+  }
+  // False guarantees no input was sent. Never replay partial input.
+  public static bool TryDraftShortcut(int owner,System.IntPtr window,ushort key) {
       if (System.IntPtr.Size != 8 || (key != 0x41 && key != 0x43 && key != 0x56))
           throw new System.InvalidOperationException("Unsupported draft shortcut");
-      if (window == System.IntPtr.Zero || window != GetForegroundWindow() ||
-          GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
-          throw new System.InvalidOperationException("Draft window is not in the foreground");
       var inputs = new Input64[] {
           Key(0x11), Key(key),
           Key(key,true), Key(0x11,true)
       };
+      if (window == System.IntPtr.Zero || GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
+          throw new System.InvalidOperationException("Unexpected draft window");
+      if (!BrowserFocused(window) || window != GetForegroundWindow()) return false;
       if (SendInput(4,inputs,Marshal.SizeOf<Input64>()) != 4)
           throw new System.InvalidOperationException("Incomplete draft shortcut");
+      return true;
   }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string cls,string title);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hwnd,out uint pid);
@@ -247,11 +253,23 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before select all in $title" }
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
         Start-Sleep -Milliseconds 400
-        if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before paste in $title" }
-        if (![DraftMouse]::BrowserFocused($handle)) { throw 'No browser focus before draft paste' }
-        if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
-        if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("paste $title") }
-        [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x56)
+        for ($attempt=0; $attempt -lt 2; $attempt++) {
+            if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
+            if ($inputs[0].Current.HasKeyboardFocus -and
+                [DraftMouse]::TryDraftShortcut($Owner.Id,$handle,0x56)) {
+                if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("paste sent $title") }
+                break
+            }
+            if ($attempt -or $null -eq $beforePaste -or
+                !(Restore-LoginDraftAfterTerminal $window $inputs[0] $beforePaste)) {
+                throw "Lost browser or editor focus before paste in $title"
+            }
+            # The original paste was never dispatched. Recheck the unmodified field.
+            $current = $inputs[0].GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+            if ($current -cne $beforePaste) { throw 'Editor changed during paste preparation' }
+            [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
+            Start-Sleep -Milliseconds 400
+        }
         if ($env:CHECK_LOGIN_CANCEL -ne 'true' -and $env:CHECK_RELOAD_DRAFT -ne 'true') { Start-Sleep -Seconds 2 }
     }
     if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
