@@ -62,6 +62,31 @@ public static class DraftMouse {
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,System.UIntPtr info);
 }
 '@
+function Restore-LoginDraftAfterTerminal($Window,$Field,[string]$Expected) {
+    # Only recover a known hosted terminal interruption. Never repair a draft
+    # or redirect keys while another application has keyboard focus.
+    if ($env:CHECK_LOGIN_CANCEL -ne 'true' -or $env:RUNNER_ARCH -ne 'ARM64' -or
+        $Window.Current.ProcessId -ne $Owner.Id -or $Window.Current.IsOffscreen -or
+        $Field.Current.IsPassword -or !$Field.Current.IsEnabled -or $Field.Current.IsOffscreen -or
+        $Field.Current.Name -match 'email|phone|Apple ID|Apple Account') { return $false }
+    $front = [DraftMouse]::GetForegroundWindow()
+    [uint32]$frontId = 0
+    [void][DraftMouse]::GetWindowThreadProcessId($front,[ref]$frontId)
+    if ((Get-Process -Id $frontId -ErrorAction Ignore).ProcessName -ne 'WindowsTerminal') { return $false }
+    $text = $Field.GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+    if ($text -cne $Expected) { throw 'Login draft changed before foreground recovery' }
+    if ([DraftMouse]::GetForegroundWindow() -ne $front) { return $false }
+    Write-Host '::warning::Hosted WindowsTerminal interrupted login draft check. Verified original text before requesting focus.'
+    $Field.SetFocus()
+    for ($n=0;$n -lt 20;$n++) {
+        Start-Sleep -Milliseconds 100
+        if ($Field.Current.HasKeyboardFocus -and [DraftMouse]::BrowserFocused([IntPtr]$Window.Current.NativeWindowHandle)) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuffix) {
     $filter = [AndCondition]::new(
         [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$Owner.Id),
@@ -97,6 +122,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             $alreadyFocused = $inputs[0].Current.HasKeyboardFocus -and
                 [DraftMouse]::GetForegroundWindow() -eq [IntPtr]$window.Current.NativeWindowHandle
             if ($alreadyFocused) { break }
+            if (!$WriteDraft -and $i -eq 4 -and (Restore-LoginDraftAfterTerminal $window $inputs[0] $expected)) {
+                $alreadyFocused = $true
+                break
+            }
             # Only the login fixture may deliberately focus its own composer
             # before typing. Recall and cancellation must preserve focus unaided.
             if ($WriteDraft -and $env:CHECK_LOGIN_CANCEL -eq 'true' -and $i -eq 4 -and
@@ -220,6 +249,12 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         }
         if ($n -eq 20) { throw "Draft selection not confirmed in $title" }
     } else { Start-Sleep -Milliseconds 400 }
+    if (![DraftMouse]::BrowserFocused($handle) -and (Restore-LoginDraftAfterTerminal $window $inputs[0] $expected)) {
+        $selection = $pattern.GetSelection()
+        if ($selection.Count -ne 1 -or $selection[0].GetText(-1).TrimEnd([char[]]"`r`n") -cne $expected) {
+            throw 'Draft selection changed during foreground interruption'
+        }
+    }
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost selection focus in $title" }
     [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x43)
     for ($n=0;$n -lt 30;$n++) {
