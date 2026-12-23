@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## dbc9103 입력란 안내 문구와 초안 구분
+
+[진단 검사](https://github.com/stack1245/ClassicChat/actions/runs/51284480077)에서 붙여넣기 실패 직후 17자 접근성 텍스트가 입력란 이름 또는 도움말과 일치했고 실제 값은 비어 있었다. 기존 초안 손실로 판정할 근거는 없다. 포커스와 편집 가능 상태를 확인하고 빈 안내 문구일 때만 Ctrl+A 없이 붙여넣는다. 기존 초안 교체와 취소 후 원문·선택·복사 검사는 유지한다.
+
+[고정 후보 e1271d8 로그인 전 검사](https://github.com/stack1245/ClassicChat/actions/runs/51285829994)는 통과했다. [별도 통합 실행](https://github.com/stack1245/ClassicChat/actions/runs/51285829987)은 ARM64 125%·150% 미니 창 재호출 후 포커스와 Google·Apple 메인 창 제공자 입력 확인에서 실패했다. 이 실행에서 관측된 최초 입력란 8개는 빈 안내 문구였고 4개는 22자 실제 값이었다. 테스트만 수정했으며 실패 원인은 확정되지 않았다.
+
 ## Windows 실물 듀얼 모니터 배치 검사
 
 테스트 전용 변경 5d08619의 [Windows 네이티브 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51281547561), [통합 19/21](https://github.com/stack1245/ClassicChat/actions/runs/51281547651). ARM64 Google 미니 창에서 제공자 문서를 확인하지 못했다. Apple 미니 창 검사에 선행하는 메인 창에서 최초 붙여넣기 후 17자가 그대로 남았고 클립보드 기대값 22자는 유지됐다. 고정 후보 e1271d8은 변경하지 않았다.
