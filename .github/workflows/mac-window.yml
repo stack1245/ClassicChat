@@ -41,6 +41,7 @@ jobs:
           WINDOW_PASS=first src-tauri/target/debug/classicchat
           WINDOW_PASS=restart src-tauri/target/debug/classicchat
       - name: Recover incomplete window state and persist the corrected frame
+        if: "!cancelled() && steps.compile.outcome == 'success'"
         timeout-minutes: 2
         env:
           WINDOW_RUN: '12'

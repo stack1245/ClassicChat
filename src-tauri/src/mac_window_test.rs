@@ -716,7 +716,17 @@ fn check(app: &AppHandle) {
         w.is_visible().unwrap() && frame() == (custom, resized)
     });
     stage("persist window state");
-    app.save_window_state(flags()).unwrap();
+    // The plugin locks its state map while querying AppKit. A worker waiting
+    // for those queries can deadlock with a pending move event on the UI thread.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let owner = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(owner.save_window_state(flags()).map_err(|e| e.to_string()));
+    })
+    .unwrap();
+    rx.recv_timeout(std::time::Duration::from_secs(10))
+        .expect("UI thread did not finish saving window state")
+        .expect("window state save failed");
 }
 
 pub fn start(app: AppHandle) {
