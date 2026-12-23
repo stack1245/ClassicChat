@@ -2,6 +2,12 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## d532ffa Windows 인증 팝업 소유 관계와 표시 순서
+
+허용된 새 창을 만들 때 Windows에서 요청한 웹뷰의 창을 소유 창으로 지정한다. 메인과 항상 위에 있는 미니 창에서 각각 auth.openai.com 팝업을 열어 GW_OWNER가 요청 창과 같은지, 해당 창 위에 팝업이 표시되는지 확인했다. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51252040677)에서 세 작업 모두 통과했다. 소유 관계, 인증 원본 이동, 모의 복귀와 로그아웃 정리는 x64에서 검사했다. ARM64는 선택·복사 검사만 실행했다. 로컬 Clippy와 Rust 검사 22건 통과, 네이티브 전용 1건 로컬 제외.
+
+[통합 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51252040914)에서 21개 중 17개가 통과했다. Windows x64, ARM64 100%, macOS 15 Intel·Apple Silicon 창과 WebKit, 세 설치 파일과 체크섬 검증, Windows 로그인 진입 8건 중 7건이 통과했다. ARM64 125·175%에서 트레이 새로고침 전 두 채팅 문서 확인, 150%에서 외부 편집기 초기 포커스가 시간 초과됐다. ARM64 Google 미니 경로는 첫 메인 창에서 접근 확인 페이지가 관측돼 입력란을 찾지 못했다. 해당 검사는 제공자 선택까지 진행되지 않았다. 실제 계정 인증과 세션 복원, ARM64 팝업 소유 관계는 확인되지 않았다. 정식 릴리스와 후보 지정은 변경하지 않았다.
+
 ## 000683b Windows 키 입력과 전경 전환 추적
 
 [동일 패키지 통합 검사 51249481366](https://github.com/Stack1245/ClassicChat/actions/runs/51249481366)에서 21개 작업 중 18개가 통과했다. Windows x64 및 ARM64 100·125·150·175% 설치·창 검사, Windows x64 로그인 진입 네 건, ARM64 미니 창 로그인 진입 두 건, macOS 15 Apple Silicon 창 검사 및 두 아키텍처 WebKit 검사, 세 설치 파일 빌드와 체크섬 검증이 통과했다.
