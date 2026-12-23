@@ -213,6 +213,22 @@ fn context_commands(w: &Window, page: &str) {
         let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
                 let spell = check_spelling.load(Ordering::SeqCst);
+                if spell {
+                    let items = args.MenuItems()?;
+                    let mut count = 0;
+                    items.Count(&mut count)?;
+                    let mut suggestions = 0;
+                    for index in 0..count {
+                        let mut name = PWSTR::null();
+                        items.GetValueAtIndex(index)?.Name(&mut name)?;
+                        if take_pwstr(name) == "spellcheck" {
+                            suggestions += 1;
+                        }
+                    }
+                    println!(
+                        "::notice::WebView2 spelling suggestions before filtering={suggestions}"
+                    );
+                }
                 context_menu::filter(&args, Some(&undo))?;
                 args.SetHandled(!spell)?;
                 let items = args.MenuItems()?;
@@ -309,12 +325,16 @@ fn context_commands(w: &Window, page: &str) {
                 assert!(hosted_keys(w, &[u16::from(*key)]));
             }
             eventually("misspelling typed", || {
-                js(w, "document.activeElement.value==='helllo '")
+                js(w, "document.activeElement.value==='helllo ' && document.activeElement.selectionStart===7 && document.activeElement.selectionEnd===7")
             });
-            thread::sleep(Duration::from_secs(2));
+            // Let WebView2 initialize its dictionary before moving back into the word.
+            thread::sleep(Duration::from_secs(5));
             for _ in 0..4 {
                 assert!(hosted_keys(w, &[0x25]));
             }
+            eventually("caret inside misspelling", || {
+                js(w, "document.activeElement.value==='helllo ' && document.activeElement.selectionStart===3 && document.activeElement.selectionEnd===3")
+            });
         }
         if kind == "edited" {
             assert!(hosted_keys(w, &[0x58]));
@@ -414,6 +434,8 @@ fn context_commands(w: &Window, page: &str) {
                 ]
             ),
             "spelling" => {
+                // Never activate Emoji or Undo if the dictionary supplied no suggestion.
+                assert_eq!(commands.first().map(String::as_str), Some("spellcheck"));
                 // Suggestions are populated when the native menu is displayed.
                 thread::sleep(Duration::from_millis(1500));
                 assert!(hosted_input(w, &[0x24], true));
@@ -425,7 +447,6 @@ fn context_commands(w: &Window, page: &str) {
                     js(w, "document.activeElement.value==='helllo '"),
                     js(w, "document.activeElement.value==='hello '")
                 );
-                assert_eq!(commands.first().map(String::as_str), Some("spellcheck"));
                 eventually(
                     "native suggestion corrects the word and preserves trailing space",
                     || js(w, "document.activeElement.value==='hello '"),
