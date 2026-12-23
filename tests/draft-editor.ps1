@@ -127,7 +127,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
                 break
             }
             # Only the login fixture may deliberately focus its own composer
-            # before typing. Recall and cancellation must preserve focus unaided.
+            # before typing. Later checks only recover verified terminal interruptions.
             if ($WriteDraft -and $env:CHECK_LOGIN_CANCEL -eq 'true' -and $i -eq 4 -and
                 [DraftMouse]::GetForegroundWindow() -ne [IntPtr]$window.Current.NativeWindowHandle) {
                 $inputs[0].SetFocus()
@@ -200,6 +200,18 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     if ($WriteDraft) {
+        if ($env:CHECK_LOGIN_CANCEL -eq 'true') {
+            # During page startup the UIA field can report logical focus
+            # while keyboard focus still belongs to the outer frame.
+            $ready = 0
+            for ($sample=0; $sample -lt 60; $sample++) {
+                if ($inputs[0].Current.HasKeyboardFocus -and [DraftMouse]::BrowserFocused($handle)) {
+                    if (++$ready -eq 5) { break }
+                } else { $ready = 0 }
+                Start-Sleep -Milliseconds 100
+            }
+            if ($ready -lt 5) { throw "Login composer did not stabilize in $title" }
+        }
         $beforePaste = $null
         if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
             $beforePaste = $inputs[0].GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
@@ -215,6 +227,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
         Start-Sleep -Milliseconds 400
         if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before paste in $title" }
+        if (![DraftMouse]::BrowserFocused($handle)) { throw 'No browser focus before draft paste' }
         if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x56)
         if ($env:CHECK_LOGIN_CANCEL -ne 'true' -and $env:CHECK_RELOAD_DRAFT -ne 'true') { Start-Sleep -Seconds 2 }
