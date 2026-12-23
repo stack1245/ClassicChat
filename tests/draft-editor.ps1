@@ -34,6 +34,17 @@ public static class DraftMouse {
       var name=new System.Text.StringBuilder(128);
       return GetClassName(info.focus,name,name.Capacity)>0 && name.ToString().StartsWith("Chrome_");
   }
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+  [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+  [DllImport("user32.dll")] static extern System.IntPtr GetOpenClipboardWindow();
+  public static bool KeysReleased(int key) {
+      foreach (var vk in new int[] {0x10,0x11,0x12,0x5b,0x5c,key})
+          if ((GetAsyncKeyState(vk) & 0x8000) != 0) return false;
+      return true;
+  }
+  public static bool ClipboardBusy() {
+      return GetOpenClipboardWindow() != System.IntPtr.Zero;
+  }
   public static void CancelLogin(int owner,System.IntPtr window) {
       if (System.IntPtr.Size != 8 || window == System.IntPtr.Zero || window != GetForegroundWindow() ||
           GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
@@ -320,8 +331,29 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             !$inputs[0].Current.HasKeyboardFocus -or ![DraftMouse]::BrowserFocused($handle)) {
             throw 'Login draft selection or keyboard focus changed before copy'
         }
-        if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("copy $title") }
     }
+    # Wait for Ctrl+A release and a quiet clipboard. Never replay Ctrl+C.
+    $sequence = [DraftMouse]::GetClipboardSequenceNumber()
+    $quiet = 0
+    for ($poll=0; $poll -lt 40; $poll++) {
+        Start-Sleep -Milliseconds 50
+        $current = [DraftMouse]::GetClipboardSequenceNumber()
+        if ($sequence -eq $current -and ![DraftMouse]::ClipboardBusy() -and
+            [DraftMouse]::KeysReleased(0x41) -and [DraftMouse]::KeysReleased(0x43)) {
+            $quiet++
+            if ($quiet -ge 3) { break }
+        } else { $quiet = 0 }
+        $sequence = $current
+    }
+    if ($quiet -lt 3) { throw "Clipboard or modifier keys still busy before copy in $title" }
+    if (!$inputs[0].Current.HasKeyboardFocus) { throw "Editor lost focus before Ctrl+C in $title" }
+    if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
+        $selection = $pattern.GetSelection()
+        if ($selection.Count -ne 1 -or $selection[0].GetText(-1).TrimEnd([char[]]"`r`n") -cne $expected) {
+            throw "Selection changed while waiting for clipboard in $title"
+        }
+    }
+    if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("copy $title") }
     [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x43)
     for ($n=0;$n -lt 30;$n++) {
         Start-Sleep -Milliseconds 200
@@ -329,6 +361,15 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         if ($actual -cne 'reset') { break }
     }
     if ($actual -cne $expected) {
+        $changed = [DraftMouse]::GetClipboardSequenceNumber() -ne $sequence
+        $intact = $selected = 'unknown'
+        try {
+            $probe = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
+            $intact = $probe.DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n") -ceq $expected
+            $ranges = $probe.GetSelection()
+            $selected = $ranges.Count -eq 1 -and $ranges[0].GetText(-1).TrimEnd([char[]]"`r`n") -ceq $expected
+        } catch [ElementNotAvailableException] { $intact = 'detached' }
+        Write-Host "::error::Copy state clipboardChanged=$changed textIntact=$intact selectionIntact=$selected browserFocused=$([DraftMouse]::BrowserFocused($handle))"
         Write-Host "::error::Draft copy mismatch in $title write=$WriteDraft length=$($actual.Length) reset=$($actual -ceq 'reset')"
         throw 'Unexpected clipboard result'
     }
