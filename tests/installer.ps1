@@ -231,9 +231,18 @@ public static class LaunchFocus {
             $launcher = [Windows.Forms.Form]::new()
             try {
                 Show-ClassicTestLauncher $launcher
-                $app = Start-Process $exe -WindowStyle Normal -PassThru
+                # Launch directly from the foreground process so the shell
+                # cannot interpose another owner between the form and app.
+                $startInfo = [Diagnostics.ProcessStartInfo]::new($exe)
+                $startInfo.UseShellExecute = $false
+                $startInfo.WindowStyle = [Diagnostics.ProcessWindowStyle]::Normal
+                if ([LaunchFocus]::GetForegroundWindow() -ne $launcher.Handle) {
+                    throw 'Foreground changed before launch'
+                }
+                $app = [Diagnostics.Process]::Start($startInfo)
                 $handoff = 0
-                for ($n=0;$n -lt 100;$n++) {
+                $startupLimit = 300
+                for ($n=0;$n -lt $startupLimit;$n++) {
                     [Windows.Forms.Application]::DoEvents()
                     $app.Refresh()
                     if ($app.HasExited) { break }
@@ -249,8 +258,9 @@ public static class LaunchFocus {
                     } else { $handoff = 0 }
                     Start-Sleep -Milliseconds 100
                 }
-                if ($n -eq 100) {
+                if ($n -eq $startupLimit) {
                     $frontName = (Get-Process -Id $frontId -ErrorAction Ignore).ProcessName
+                    Write-Host "::error::Startup title matched=$($app.MainWindowTitle -eq 'ClassicChat') responsive=$($app.Responding) handoff samples=$handoff"
                     if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
                     Write-Host "::error::Application did not receive foreground from launcher (foreground process $frontName)"
                     throw "Application did not receive foreground from launcher (foreground process $frontName)"

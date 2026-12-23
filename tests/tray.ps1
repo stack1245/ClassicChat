@@ -697,7 +697,6 @@ if ($InfoOnly) {
     Test-ClassicInfo
     return
 }
-Start-Sleep 3
 [ClassicTrayTest]::ReportFocus($main)
 $keyboardFailure = $null
 try {
