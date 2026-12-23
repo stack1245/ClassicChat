@@ -82,6 +82,8 @@ fn remote<'a>(app: &'a AppHandle, label: &str, url: Url) -> Builder<'a, tauri::W
     let chat_window = matches!(label, "main" | "mini");
     let nav = app.clone();
     let popup = app.clone();
+    #[cfg(windows)]
+    let opener_label = label.to_owned();
     Builder::new(app, label, WebviewUrl::External(url))
         .title(NAME)
         .on_navigation(move |url| {
@@ -94,11 +96,22 @@ fn remote<'a>(app: &'a AppHandle, label: &str, url: Url) -> Builder<'a, tauri::W
         .on_new_window(move |url, features| {
             if navigate(&popup, &url) {
                 let label = format!("auth-{}", NEXT.fetch_add(1, Ordering::Relaxed));
-                if let Ok(window) = remote(&popup, &label, url)
-                    .window_features(features)
-                    .build()
-                {
-                    return NewWindowResponse::Create { window };
+                let builder = remote(&popup, &label, url).window_features(features);
+                // Keep authentication above its opener, including a topmost
+                // companion, without making it topmost over unrelated apps.
+                #[cfg(windows)]
+                let builder = {
+                    let Some(opener) = popup.get_webview_window(&opener_label) else {
+                        return NewWindowResponse::Deny;
+                    };
+                    let Ok(owned) = builder.owner(&opener) else {
+                        return NewWindowResponse::Deny;
+                    };
+                    owned
+                };
+                match builder.build() {
+                    Ok(window) => return NewWindowResponse::Create { window },
+                    Err(_) => eprintln!("Unable to create authentication window"),
                 }
             }
             NewWindowResponse::Deny

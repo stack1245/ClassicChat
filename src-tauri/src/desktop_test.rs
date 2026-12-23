@@ -1504,6 +1504,33 @@ fn storage_probe(window: &Window, write: bool) {
     );
 }
 
+fn verify_popup_owner(opener: &Window, popup: &Window) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindow, GW_HWNDPREV, GW_OWNER};
+    let owner = opener.hwnd().unwrap();
+    let child = popup.hwnd().unwrap();
+    eventually("auth popup visible above its opener", || {
+        if !popup.is_visible().unwrap() || unsafe { GetWindow(child, GW_OWNER) }.ok() != Some(owner)
+        {
+            return false;
+        }
+        let mut current = owner;
+        for _ in 0..512 {
+            let Ok(above) = (unsafe { GetWindow(current, GW_HWNDPREV) }) else {
+                return false;
+            };
+            if above == child {
+                return true;
+            }
+            current = above;
+        }
+        false
+    });
+    println!(
+        "::notice::Verified auth popup owner and stacking above {}",
+        opener.label()
+    );
+}
+
 fn popup_and_logout(app: &AppHandle) {
     assert!(std::env::var_os("CLASSICCHAT_TEST_ID").is_some());
     assert!(std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some());
@@ -1513,12 +1540,13 @@ fn popup_and_logout(app: &AppHandle) {
     let mini = chat(app, "mini").unwrap();
     show(&mini).unwrap();
     storage_probe(&mini, false);
-    main.eval("void window.open('https://auth.openai.com/','_blank')")
+    mini.eval("void window.open('https://auth.openai.com/','_blank')")
         .unwrap();
     eventually("sign-out fixture popup", || {
         app.get_webview_window("auth-1").is_some()
     });
     let popup = app.get_webview_window("auth-1").unwrap();
+    verify_popup_owner(&mini, &popup);
     eventually("popup at authentication origin", || {
         js(
             &popup,
@@ -1717,6 +1745,7 @@ fn exercise(app: &AppHandle) {
         app.get_webview_window("auth-1").is_some()
     });
     let auth = app.get_webview_window("auth-1").unwrap();
+    verify_popup_owner(&main, &auth);
     eventually("auth origin", || {
         js(
             &auth,
