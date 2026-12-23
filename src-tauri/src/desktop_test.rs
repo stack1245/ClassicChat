@@ -1499,7 +1499,10 @@ fn storage_probe(window: &Window, write: bool) {
         .replace("__WRITE__", if write { "true" } else { "false" });
     let phase = if write { "commit" } else { "read" };
     eventually(
-        &format!("{} localStorage and IndexedDB {phase}", window.label()),
+        &format!(
+            "{} persistent cookie, localStorage and IndexedDB {phase}",
+            window.label()
+        ),
         || js(window, &script),
     );
 }
@@ -1592,10 +1595,12 @@ fn popup_and_logout(app: &AppHandle) {
     let probe = include_str!("../../tests/storage-cleared.js")
         .replace("__ID__", &std::env::var("CLASSICCHAT_TEST_ID").unwrap());
     eventually(
-        "reopened companion has no previous localStorage or IndexedDB marker",
+        "reopened companion has no previous persistent cookie, localStorage or IndexedDB marker",
         || js(&fresh, &probe),
     );
-    println!("::notice::Windows logout cleared both shared storage markers");
+    println!(
+        "::notice::Windows logout cleared persistent cookie, localStorage and IndexedDB markers"
+    );
 }
 
 fn exercise(app: &AppHandle) {

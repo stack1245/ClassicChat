@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src-tauri/src/main.rs, tests/native.ps1, src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/recording.rs, src-tauri/src/desktop_test.rs, tests/save-image.ps1, tests/sample.png, .github/workflows/native.yml]
+    paths: [tests/storage-probe.js, tests/storage-cleared.js, src-tauri/src/main.rs, tests/native.ps1, src-tauri/src/placement.rs, src-tauri/src/context_menu.rs, src-tauri/src/recording.rs, src-tauri/src/desktop_test.rs, tests/save-image.ps1, tests/sample.png, .github/workflows/native.yml]
 permissions:
   contents: read
 jobs:

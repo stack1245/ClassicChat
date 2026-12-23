@@ -123,7 +123,7 @@ fn storage(window: &Window, write: bool) {
     }
     wait(
         &format!(
-            "{} localStorage and IndexedDB write={write}",
+            "{} persistent cookie, localStorage and IndexedDB write={write}",
             window.label()
         ),
         || js(window, &script),
@@ -265,11 +265,11 @@ fn check_storage(app: &AppHandle, write: bool) {
             .to_string(),
     );
     wait_attempts(
-        "logout clears shared localStorage and IndexedDB markers",
+        "logout clears shared persistent cookie, localStorage and IndexedDB markers",
         450,
         || js(&fresh, &probe),
     );
-    println!("::notice::Mac logout cleared both shared storage markers");
+    println!("::notice::Mac logout cleared persistent cookie, localStorage and IndexedDB markers");
 }
 
 fn check_settings(app: &AppHandle, restart: bool) {
