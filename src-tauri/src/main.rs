@@ -152,8 +152,7 @@ fn configure_bounds(app: &AppHandle, w: &Window) -> tauri::Result<()> {
                 .join(tauri_plugin_window_state::DEFAULT_FILENAME),
         )
         .ok()
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-        .is_some_and(|state| state[w.label()]["width"].as_u64().unwrap_or(0) > 0);
+        .is_some_and(|bytes| placement::has_saved_bounds(&bytes, w.label()));
         if !saved {
             w.set_size(if mini {
                 client(440., 572.)

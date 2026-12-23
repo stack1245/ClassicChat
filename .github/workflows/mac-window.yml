@@ -40,6 +40,17 @@ jobs:
         run: |
           WINDOW_PASS=first src-tauri/target/debug/classicchat
           WINDOW_PASS=restart src-tauri/target/debug/classicchat
+      - name: Recover incomplete window state and persist the corrected frame
+        timeout-minutes: 2
+        env:
+          WINDOW_RUN: '12'
+        run: |
+          set -euo pipefail
+          profile="$HOME/Library/Application Support/io.github.stack1245.classicchat.windowqa$WINDOW_RUN"
+          mkdir "$profile"
+          printf '%s\n' '{"main":{"width":912},"mini":{"width":390,"height":418,"x":48,"y":59,"prev_x":48,"prev_y":59,"maximized":false,"visible":true,"decorated":true,"fullscreen":false}}' > "$profile/.window-state.json"
+          WINDOW_PASS=first src-tauri/target/debug/classicchat
+          WINDOW_PASS=restart src-tauri/target/debug/classicchat
       - name: Recover offscreen main and companion windows
         timeout-minutes: 2
         env:

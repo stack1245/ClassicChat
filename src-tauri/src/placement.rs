@@ -1,6 +1,56 @@
 use super::{Manager, Window};
 use tauri::{LogicalSize, PhysicalPosition, PhysicalSize};
 
+// tauri-plugin-window-state 2.5.1 deserializes the entire map before restoring
+// any window. A malformed sibling also invalidates an otherwise valid entry.
+pub(super) fn has_saved_bounds(bytes: &[u8], label: &str) -> bool {
+    #[derive(serde::Deserialize, serde::Serialize)]
+    struct SavedWindow {
+        width: u32,
+        height: u32,
+        x: i32,
+        y: i32,
+        prev_x: i32,
+        prev_y: i32,
+        maximized: bool,
+        visible: bool,
+        decorated: bool,
+        fullscreen: bool,
+    }
+    serde_json::from_slice::<std::collections::HashMap<String, SavedWindow>>(bytes).is_ok_and(
+        |windows| {
+            windows
+                .get(label)
+                .is_some_and(|w| w.width > 0 && w.height > 0)
+        },
+    )
+}
+
+#[test]
+fn saved_bounds_require_a_restorable_window_map() {
+    use serde_json::json;
+    let valid = json!({
+        "x":-1920,"y":45,"width":390,"height":418,"prev_x":-1440,"prev_y":60,
+        "maximized":false,"visible":false,"decorated":true,"fullscreen":false
+    });
+    let mut state = json!({"mini":valid});
+    let saved = |s: &serde_json::Value, label| has_saved_bounds(s.to_string().as_bytes(), label);
+    assert!(saved(&state, "mini"));
+    assert!(!saved(&state, "main"));
+    state["main"] = json!({"width":912});
+    assert!(!saved(&state, "mini"));
+    assert!(!saved(&state, "main"));
+    state["main"] = valid;
+    state["main"]["maximized"] = json!(true);
+    assert!(saved(&state, "main"));
+    state["mini"]["height"] = json!(0);
+    assert!(!saved(&state, "mini"));
+    assert!(saved(&state, "main"));
+    state["mini"]["x"] = json!(2147483648i64);
+    assert!(!saved(&state, "main"));
+    assert!(!has_saved_bounds(b"{", "mini"));
+}
+
 #[derive(Debug, PartialEq)]
 struct Layout {
     limit: (f64, f64),
