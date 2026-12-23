@@ -126,6 +126,7 @@ function Write-ComposerState($Field, [string]$Stage, [string]$Text) {
     $focused = [AutomationElement]::FocusedElement
     $same = $null -ne $focused -and [Automation]::Compare($Field, $focused)
     Write-Host "::notice::Composer $Stage length=$($Text.Length) emptyValue=$empty valueMatchesText=$matchesText hintMatch=$hint readOnly=$readOnly focusedElement=$same"
+    return ($empty -is [bool] -and $empty -and $hint -and !$readOnly -and $same)
 }
 
 function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuffix) {
@@ -267,9 +268,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             if ($ready -lt 5) { throw "Login composer did not stabilize in $title" }
         }
         $beforePaste = $null
+        $emptyHint = $false
         if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
             $beforePaste = $inputs[0].GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
-            Write-ComposerState $inputs[0] 'before' $beforePaste
+            $emptyHint = Write-ComposerState $inputs[0] 'before' $beforePaste
         }
         for ($attempt=1; $attempt -le 5; $attempt++) {
             try { Set-Clipboard -Value $expected -ErrorAction Stop; break }
@@ -279,8 +281,12 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             }
         }
         if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before select all in $title" }
-        [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
-        Start-Sleep -Milliseconds 400
+        # Ctrl+A in an empty contenteditable can select the surrounding page.
+        # Keep the replacement path when the companion inherits an existing draft.
+        if (!$emptyHint) {
+            [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
+            Start-Sleep -Milliseconds 400
+        }
         for ($attempt=0; $attempt -lt 2; $attempt++) {
             if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
             # Get-Clipboard and clipboard listeners can briefly contend with WebView2.
@@ -306,8 +312,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             # The original paste was never dispatched. Recheck the unmodified field.
             $current = $inputs[0].GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
             if ($current -cne $beforePaste) { throw 'Editor changed during paste preparation' }
-            [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
-            Start-Sleep -Milliseconds 400
+            if (!$emptyHint) {
+                [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
+                Start-Sleep -Milliseconds 400
+            }
         }
         if ($env:CHECK_LOGIN_CANCEL -ne 'true' -and $env:CHECK_RELOAD_DRAFT -ne 'true') { Start-Sleep -Seconds 2 }
     }
@@ -323,7 +331,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         if ($editorText -cne $expected) {
             if ($WriteDraft) {
                 $same = $beforePaste -ceq $editorText
-                Write-ComposerState $inputs[0] 'mismatch' $editorText
+                [void](Write-ComposerState $inputs[0] 'mismatch' $editorText)
                 $clipboardIntact = (Get-Clipboard -Raw) -ceq $expected
                 Write-Host "::error::Paste unchanged=$same clipboardIntact=$clipboardIntact prefix=$($expected.StartsWith($editorText,[StringComparison]::Ordinal))"
             }
