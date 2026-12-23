@@ -564,6 +564,63 @@ fn dual_screen() {
     .unwrap();
     let monitors = w.available_monitors().unwrap();
     assert!(monitors.len() >= 2);
+    // Independently locate the pointer from physical bounds without moving it.
+    let pointer_screen = || {
+        let p = app.cursor_position().unwrap();
+        monitors
+            .iter()
+            .find(|m| {
+                let x = p.x - f64::from(m.position().x);
+                let y = p.y - f64::from(m.position().y);
+                x >= 0.
+                    && x < f64::from(m.size().width)
+                    && y >= 0.
+                    && y < f64::from(m.size().height)
+            })
+            .unwrap()
+    };
+    let target = pointer_screen();
+    let remote = monitors
+        .iter()
+        .find(|m| m.position() != target.position())
+        .unwrap();
+    apply_layout(&w, true, Some(remote.clone())).unwrap();
+    assert_eq!(
+        w.current_monitor().unwrap().unwrap().position(),
+        remote.position()
+    );
+    recall(&w, DisplayTarget::Pointer).unwrap();
+    assert_eq!(
+        pointer_screen().position(),
+        target.position(),
+        "pointer crossed displays during test"
+    );
+    assert_eq!(
+        w.current_monitor().unwrap().unwrap().position(),
+        target.position()
+    );
+    let area = target.work_area();
+    let frame = w.outer_size().unwrap();
+    let origin = w.outer_position().unwrap();
+    assert_eq!(
+        origin.x - area.position.x,
+        ((area.size.width - frame.width) / 2) as i32
+    );
+    assert_eq!(
+        origin.y - area.position.y,
+        (area.size.height - frame.height) as i32 - (12. * target.scale_factor()).round() as i32
+    );
+    println!(
+        "pointer recall {:?} -> {:?} at {:?}",
+        remote.name(),
+        target.name(),
+        origin
+    );
+    let saved = PhysicalPosition::new(area.position.x + 60, area.position.y + 42);
+    w.set_position(saved).unwrap();
+    recall(&w, DisplayTarget::Pointer).unwrap();
+    assert_eq!(w.outer_position().unwrap(), saved);
+    assert!(!w.is_visible().unwrap());
     for (i, m) in monitors.iter().chain(monitors.first()).enumerate() {
         apply_layout(&w, i == 0, Some(m.clone())).unwrap();
         let work = m.work_area();
