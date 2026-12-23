@@ -273,6 +273,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             throw 'Unexpected login draft in editor'
         }
     }
+    if (![DraftMouse]::BrowserFocused($handle) -and
+        !(Restore-LoginDraftAfterTerminal $window $inputs[0] $expected)) {
+        throw "Browser lost focus before selecting the draft in $title"
+    }
     Set-Clipboard -Value 'reset'
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before copy in $title" }
     [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x41)
