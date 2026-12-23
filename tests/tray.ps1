@@ -498,8 +498,10 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
     if (!$browser.ToInt64()) { throw 'Browser lost focus' }
     $null = [ClassicTrayTest]::ShowWindowAsync($Window,6)
     Wait-ClassicCondition "$Label minimized" { [ClassicTrayTest]::IsIconic($Window) }
-    $start = @{FilePath=$Owner.Path;PassThru=$true;WindowStyle='Hidden'}
-    if ($Label -eq 'mini') { $start.ArgumentList='--open-companion' }
+    $start = [Diagnostics.ProcessStartInfo]::new($Owner.Path)
+    $start.UseShellExecute = $false
+    $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Normal
+    if ($Label -eq 'mini') { $start.ArgumentList.Add('--open-companion') }
     $launcher = $null
     try {
         if (Get-Command Show-ClassicTestLauncher -CommandType Function -ErrorAction Ignore) {
@@ -507,7 +509,10 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
             Show-ClassicTestLauncher $launcher
             if (![ClassicTrayTest]::IsIconic($Window)) { throw 'Window restored before duplicate launch' }
         }
-        $second=Start-Process @start
+        if ($launcher -and [LaunchFocus]::GetForegroundWindow() -ne $launcher.Handle) {
+            throw 'Foreground changed before duplicate launch'
+        }
+        $second = [Diagnostics.Process]::Start($start)
         $timer = [Diagnostics.Stopwatch]::StartNew()
         while (!$second.WaitForExit(50)) {
             if ($launcher) { [Windows.Forms.Application]::DoEvents() }
@@ -515,14 +520,19 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
         }
         if ($second.ExitCode -ne 0) { throw 'Duplicate process failed to exit cleanly' }
         if ($launcher) {
-            Wait-ClassicCondition "$Label restored before launcher disposal" {
-                [Windows.Forms.Application]::DoEvents()
-                foreach ($sample in 1..6) {
-                    if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
-                    [Windows.Forms.Application]::DoEvents()
-                    if ([ClassicTrayTest]::FocusedBrowser($Window) -ne $browser) { return $false }
+            try {
+                Wait-ClassicCondition "$Label restored before launcher disposal" {
+                    foreach ($sample in 1..6) {
+                        if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
+                        [Windows.Forms.Application]::DoEvents()
+                        if ([ClassicTrayTest]::FocusedBrowser($Window) -ne $browser) { return $false }
+                    }
+                    return $true
                 }
-                return $true
+            } catch {
+                [ClassicTrayTest]::ReportFocus($Window,$true)
+                Write-Host "::error::Duplicate $Label original browser=$browser actual=$([ClassicTrayTest]::FocusedBrowser($Window))"
+                throw
             }
         }
     } finally {

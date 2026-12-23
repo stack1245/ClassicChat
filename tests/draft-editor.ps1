@@ -171,6 +171,10 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
     if (!$inputs[0].Current.HasKeyboardFocus) { throw "No editor focus in $title" }
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     if ($WriteDraft) {
+        $beforePaste = $null
+        if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
+            $beforePaste = $inputs[0].GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+        }
         for ($attempt=1; $attempt -le 5; $attempt++) {
             try { Set-Clipboard -Value $expected -ErrorAction Stop; break }
             catch {
@@ -196,6 +200,11 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             Start-Sleep -Milliseconds 100
         } while ($deadline.ElapsedMilliseconds -lt 5000)
         if ($editorText -cne $expected) {
+            if ($WriteDraft) {
+                $same = $beforePaste -ceq $editorText
+                $clipboardIntact = (Get-Clipboard -Raw) -ceq $expected
+                Write-Host "::error::Paste unchanged=$same clipboardIntact=$clipboardIntact prefix=$($expected.StartsWith($editorText,[StringComparison]::Ordinal))"
+            }
             Write-Host "::error::Editor mismatch in $title write=$WriteDraft length=$($editorText.Length) expectedLength=$($expected.Length) browser=$([DraftMouse]::BrowserFocused($handle)) field=$($inputs[0].Current.HasKeyboardFocus)"
             throw 'Unexpected login draft in editor'
         }
