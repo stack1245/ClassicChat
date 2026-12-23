@@ -774,9 +774,7 @@ if ($env:CHECK_CONTRAST -eq 'true') {
     Start-Sleep 3
 }
 Test-ClassicInfo
-Wait-ClassicCondition 'both chat documents available before tray reload' {
-    (Get-ChatDocumentId $main) -and (Get-ChatDocumentId $mini)
-}
+Wait-ChatDocuments @{ main = $main; mini = $mini }
 $mainBefore = Get-ChatDocumentId $main
 $miniBefore = Get-ChatDocumentId $mini
 Start-Sleep 1

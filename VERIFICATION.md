@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## a459948 후보와 재검사
+
+[통합 21/21](https://github.com/stack1245/ClassicChat/actions/runs/51257174519). Windows x64·ARM64 및 macOS 15 Intel·Apple Silicon에서 검사했다. tests/candidate.json에 커밋과 ZIP SHA256을 고정했다. 로컬에서 EXE 2종과 Universal DMG의 SHA256SUMS.txt 일치를 확인했다. Windows 미서명, macOS 임시 서명이며 배포 공증은 미확인이다.
+
+[Windows 네이티브 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51254885690)에서 두 아키텍처의 인증 팝업 소유 창과 표시 순서, 로그아웃 시 시험 쿠키·localStorage·IndexedDB 삭제를 확인했다. 실제 계정 인증과 대화, 최소 OS 및 다중 모니터 실기 대조는 남아 있다.
+
+동일 후보의 [업그레이드·재설치 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51260549516), [로그인 전 입력 화면 8/8](https://github.com/stack1245/ClassicChat/actions/runs/51260549422). Windows 메뉴는 [첫 검사 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51259351288) 후 [재검사 2/4](https://github.com/stack1245/ClassicChat/actions/runs/51260549385)에서 ARM64 두 건이 Reload 전 문서 준비를 기다리다 시간 초과됐다. 준비 대기만 45초로 늘리고 문서 수 진단을 추가했다. Reload 전후 문서 식별자 검사는 유지한다.
+
 ## d532ffa Windows 인증 팝업 소유 관계와 표시 순서
 
 허용된 새 창을 만들 때 Windows에서 요청한 웹뷰의 창을 소유 창으로 지정한다. 메인과 항상 위에 있는 미니 창에서 각각 auth.openai.com 팝업을 열어 GW_OWNER가 요청 창과 같은지, 해당 창 위에 팝업이 표시되는지 확인했다. [Windows 네이티브 검사](https://github.com/Stack1245/ClassicChat/actions/runs/51252040677)에서 세 작업 모두 통과했다. 소유 관계, 인증 원본 이동, 모의 복귀와 로그아웃 정리는 x64에서 검사했다. ARM64는 선택·복사 검사만 실행했다. 로컬 Clippy와 Rust 검사 22건 통과, 네이티브 전용 1건 로컬 제외.

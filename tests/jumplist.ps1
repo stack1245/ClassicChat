@@ -249,7 +249,7 @@ foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.cu
     }
 }
 if ($matchesFound -ne 1) { throw "Expected one persisted jump list, found $matchesFound" }
-Wait-ClassicCondition 'accessible ChatGPT document before Reload' { !!(Get-ChatDocumentId $main) }
+Wait-ChatDocuments @{ main = $main }
 $before = Get-ChatDocumentId $main
 Start-Sleep 1
 if (!$before -or (Get-ChatDocumentId $main) -ne $before) { throw 'Unstable document before Reload' }
