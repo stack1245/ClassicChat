@@ -6,7 +6,7 @@ $AppProcessId = $Owner.Id
 $process.Refresh()
 if ($process.ProcessName -ne 'classicchat' -or $process.MainWindowTitle -ne 'ClassicChat') { throw 'Unexpected test app' }
 $main = $process.MainWindowHandle
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type -AssemblyName WindowsBase,UIAutomationClient,UIAutomationTypes
 . "$PSScriptRoot/chat-document.ps1"
 Add-Type @"
 using System;
