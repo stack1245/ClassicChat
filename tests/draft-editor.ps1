@@ -353,8 +353,22 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             throw "Selection changed while waiting for clipboard in $title"
         }
     }
-    if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("copy $title") }
-    [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x43)
+    if (![DraftMouse]::TryDraftShortcut($Owner.Id,$handle,0x43)) {
+        # False means SendInput was never called. Never reconstruct a lost selection.
+        if (!(Restore-LoginDraftAfterTerminal $window $inputs[0] $expected)) {
+            throw "No copy sent after foreground loss in $title"
+        }
+        $probe = $inputs[0].GetCurrentPattern([TextPattern]::Pattern)
+        $ranges = $probe.GetSelection()
+        if ($probe.DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n") -cne $expected -or
+            $ranges.Count -ne 1 -or $ranges[0].GetText(-1).TrimEnd([char[]]"`r`n") -cne $expected -or
+            !$inputs[0].Current.HasKeyboardFocus -or [DraftMouse]::ClipboardBusy() -or
+            [DraftMouse]::GetClipboardSequenceNumber() -ne $sequence -or ![DraftMouse]::KeysReleased(0x43)) {
+            throw "Copy preconditions changed during terminal interruption in $title"
+        }
+        [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x43)
+    }
+    if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("copy sent $title") }
     for ($n=0;$n -lt 30;$n++) {
         Start-Sleep -Milliseconds 200
         $actual = Get-Clipboard -Raw
