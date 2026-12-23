@@ -468,7 +468,7 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
     if ($Label -eq 'mini') { $start.ArgumentList='--open-companion' }
     $launcher = $null
     try {
-        if ($env:RUNNER_ARCH -eq 'ARM64' -and (Get-Command Show-ClassicTestLauncher -CommandType Function -ErrorAction Ignore)) {
+        if (Get-Command Show-ClassicTestLauncher -CommandType Function -ErrorAction Ignore) {
             $launcher = [Windows.Forms.Form]::new()
             Show-ClassicTestLauncher $launcher
             if (![ClassicTrayTest]::IsIconic($Window)) { throw 'Window restored before duplicate launch' }

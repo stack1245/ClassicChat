@@ -89,7 +89,7 @@ try {
         if (Test-Path $config) { throw 'Expected a clean runner' }
         # This is the interactive app under test on the disposable desktop.
         # SW_HIDE is not the startup state supplied by the installed shortcut.
-        if ($env:RUNNER_ARCH -eq 'ARM64') {
+        if ($env:RUNNER_ARCH -in 'ARM64','X64') {
             # Reproduce an interactive launch from a foreground process, not
             # a background CI worker racing the Windows Settings desktop.
             Add-Type -AssemblyName System.Windows.Forms
@@ -139,12 +139,10 @@ public static class LaunchFocus {
                 $deadline = [Diagnostics.Stopwatch]::StartNew()
                 $quiet = [Diagnostics.Stopwatch]::StartNew()
                 $last = ''
-                # The hosted ARM desktop can launch a setup terminal after the
-                # first quiet interval. Observe the startup period before launch.
-                $minimumObservation = 180
-                $requiredQuiet = 45
-                while (($deadline.Elapsed.TotalSeconds -lt $minimumObservation -or
-                        $quiet.Elapsed.TotalSeconds -lt $requiredQuiet) -and $deadline.Elapsed.TotalSeconds -lt 300) {
+                # Setup tasks can recur throughout the run. Wait for a quiet
+                # interval, then validate the actual handoff to the installed app.
+                $requiredQuiet = 10
+                while ($quiet.Elapsed.TotalSeconds -lt $requiredQuiet -and $deadline.Elapsed.TotalSeconds -lt 240) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
