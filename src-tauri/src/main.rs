@@ -834,8 +834,6 @@ fn main() {
             if !snapshot(a).start_hidden {
                 show(&w)?;
             }
-            #[cfg(all(target_os = "macos", mac_window_test))]
-            mac_window_test::start(a.clone());
             Ok(())
         })
         .on_window_event(handle_window_event)
@@ -853,6 +851,11 @@ fn main() {
         }
     };
     app.run(|_app, _event| {
+        // Native checks create and resize windows through the running UI loop.
+        #[cfg(all(target_os = "macos", mac_window_test))]
+        if matches!(&_event, tauri::RunEvent::Ready) {
+            mac_window_test::start(_app.clone());
+        }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen {
             has_visible_windows: false,

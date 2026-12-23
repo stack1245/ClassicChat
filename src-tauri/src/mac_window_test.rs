@@ -1,11 +1,26 @@
 use super::*;
 use std::{thread, time::Duration};
 
+static STAGE: std::sync::Mutex<&str> = std::sync::Mutex::new("initialization");
+
+fn stage(name: &'static str) {
+    *STAGE.lock().unwrap() = name;
+}
+
 pub fn isolated(mut context: tauri::Context<tauri::Wry>) -> tauri::Context<tauri::Wry> {
     assert_eq!(
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
         Ok("github-hosted")
     );
+    let pass = std::env::var("WINDOW_PASS").unwrap();
+    if matches!(pass.as_str(), "first" | "restart" | "offscreen") {
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(45));
+            let location = *STAGE.lock().unwrap();
+            eprintln!("::error::Mac window check stalled during {pass} at {location}");
+            std::process::exit(1);
+        });
+    }
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if let Some(location) = info.location() {
@@ -621,12 +636,15 @@ fn check(app: &AppHandle) {
         _ => {}
     }
     let main = app.get_webview_window("main").unwrap();
+    stage("main visible");
     wait("main visible", || main.is_visible().unwrap());
     assert_eq!(snapshot(app).launcher_target, "mini");
     assert!(app.global_shortcut().is_registered("Alt+Space"));
     println!("PASS Option+Space registered");
+    stage("companion toggle");
     tray_click(app).unwrap();
     let w = app.get_webview_window("mini").unwrap();
+    stage("companion geometry");
     wait("mini visible", || w.is_visible().unwrap());
     assert!(w.is_always_on_top().unwrap());
     let monitor = w.current_monitor().unwrap().unwrap();
@@ -677,6 +695,7 @@ fn check(app: &AppHandle) {
         || frame() == (expected, size),
     );
     if !restart {
+        stage("resize and move");
         let inner = w.inner_size().unwrap();
         w.set_size(tauri::PhysicalSize::new(
             resized.width - (size.width - inner.width),
@@ -686,21 +705,26 @@ fn check(app: &AppHandle) {
         w.set_position(custom).unwrap();
         wait("manual move and resize", || frame() == (custom, resized));
     }
+    stage("companion toggle");
     tray_click(app).unwrap();
     wait("mini hidden independently", || {
         !w.is_visible().unwrap() && main.is_visible().unwrap()
     });
+    stage("companion toggle");
     tray_click(app).unwrap();
     wait("same mini frame recalled", || {
         w.is_visible().unwrap() && frame() == (custom, resized)
     });
+    stage("persist window state");
     app.save_window_state(flags()).unwrap();
 }
 
 pub fn start(app: AppHandle) {
+    stage("event loop ready");
     thread::spawn(move || {
         let owner = app.clone();
         let ok = thread::spawn(move || check(&owner)).join().is_ok();
+        stage("application exit");
         app.exit(i32::from(!ok));
     });
 }
