@@ -125,6 +125,21 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         } catch [ElementNotAvailableException] { continue }
     }
     if ($i -eq 80) {
+        # A foreign foreground window precludes sending Ctrl+A/C. Inspect only
+        # the known synthetic draft through the app-owned automation element.
+        if (!$WriteDraft -and $env:CHECK_LOGIN_CANCEL -eq 'true' -and $inputs.Count -eq 1) {
+            try {
+                $field = $inputs[0]
+                if ($window.Current.ProcessId -eq $Owner.Id -and !$field.Current.IsPassword -and
+                    $field.Current.Name -notmatch 'email|phone|Apple ID|Apple Account') {
+                    $document = $field.GetCurrentPattern([TextPattern]::Pattern).DocumentRange
+                    $preserved = $document.GetText(-1).TrimEnd([char[]]"`r`n") -ceq $expected
+                    Write-Host "::error::Login cancellation focus timeout in $title draftPreserved=$preserved"
+                }
+            } catch {
+                Write-Host "::error::Draft state unavailable after login cancellation in $title"
+            }
+        }
         [uint32]$other = 0
         [void][DraftMouse]::GetWindowThreadProcessId([DraftMouse]::GetForegroundWindow(),[ref]$other)
         $name = (Get-Process -Id $other -ErrorAction Ignore).ProcessName
