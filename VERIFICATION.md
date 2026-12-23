@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 4bad124 Windows 로그인 취소와 초안 검사
+
+[통합 20/21](https://github.com/stack1245/ClassicChat/actions/runs/51270065752). Windows x64·ARM64 설치 검사와 macOS 15 두 아키텍처, 패키지 생성이 통과했다. ARM64 Google 메인 검사에서 최초 붙여넣기 후 5초 동안 편집기 내용이 기존 17자 그대로였다. 클립보드는 기대한 22자와 일치하고 브라우저와 필드에 포커스가 있었다. 로그인 취소 전 실패로 초안 유실 여부를 판단할 수 없다.
+
+[고정 a459948 로그인 검사 7/8](https://github.com/stack1245/ClassicChat/actions/runs/51270066022). x64 Google 미니 검사에 선행하는 메인 창에서 Escape 전송 후 이메일과 제공자 버튼이 남았다. [별도 메뉴 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51267507909).
+
+[직전 실행](https://github.com/stack1245/ClassicChat/actions/runs/51267507910)에서 확인한 WindowsTerminal 개입에 대응해 ARM64 로그인 테스트 초기 관찰 시간을 최소 30초로 설정했다. 복사 직전 키 해제와 클립보드 상태를 검사하고, 입력이 전혀 전송되지 않았을 때만 터미널 개입과 원문·선택 상태를 확인한 후 포커스를 복구해 복사한다. 입력 재전송이나 원문 복원은 하지 않는다. 제품 코드 변경은 없으며 실제 계정 검증은 남아 있다.
+
 ## 59f6adb macOS 첫 표시 위치 보정
 
 [이전 실행](https://github.com/stack1245/ClassicChat/actions/runs/51260549398)에서 1024×684 작업 영역의 미니 창 y가 예상 125 대신 122였다. 첫 표시 600ms 후 화면과 창 위치·크기가 그대로일 때만 작업 영역을 다시 읽고 하단 중앙을 맞춘다. Dock 변화가 원인이었는지는 확정하지 못했다.
