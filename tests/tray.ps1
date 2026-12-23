@@ -296,6 +296,26 @@ public static class ClassicTrayTest {
         },IntPtr.Zero);
         return result;
     }
+    [DllImport("user32.dll")] static extern bool SetPhysicalCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern bool GetPhysicalCursorPos(out CursorPoint point);
+    [StructLayout(LayoutKind.Sequential)] struct CursorPoint {public int x,y;}
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+    public static int[] TrayPoint(IntPtr tray) {
+        uint id=TrayId(tray);
+        var info=new NotifyID{size=Marshal.SizeOf<NotifyID>(),hwnd=tray,id=id};
+        if(id==uint.MaxValue || Shell_NotifyIconGetRect(ref info,out Rect r)!=0 ||
+           r.right<=r.left || r.bottom<=r.top) return null;
+        return new[]{(r.left+r.right)/2,(r.top+r.bottom)/2};
+    }
+    public static bool PositionTrayCursor(int x,int y) => SetPhysicalCursorPos(x,y);
+    public static bool ClickTray(IntPtr tray,int x,int y) {
+        var p=TrayPoint(tray);
+        if(p==null || x!=p[0] || y!=p[1] || !GetPhysicalCursorPos(out var at) ||
+           x!=at.x || y!=at.y) return false;
+        mouse_event(8,0,0,0,UIntPtr.Zero);
+        mouse_event(16,0,0,0,UIntPtr.Zero);
+        return true;
+    }
     public static void Notify(uint pid,IntPtr tray,bool left) {
         uint owner;
         uint thread=GetWindowThreadProcessId(tray,out owner);
@@ -376,7 +396,21 @@ function Invoke-ClassicMenu([int]$Index) {
         }
     }
     Wait-ClassicCondition 'notification icon available' { [ClassicTrayTest]::TrayId($tray) -ne [uint32]::MaxValue }
-    [ClassicTrayTest]::Notify($AppProcessId,$tray,$false)
+    # Use Explorer's normal foreground handoff only with an unambiguous icon.
+    $clickedIcon = $false
+    $xy = [ClassicTrayTest]::TrayPoint($tray)
+    if ($xy -and [ClassicTrayTest]::PositionTrayCursor($xy[0],$xy[1])) {
+        try {
+            $hit = [Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($xy[0],$xy[1]))
+            if ($hit -and $hit.Current.Name -eq 'ClassicChat' -and
+                $hit.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and
+                (Get-Process -Id $hit.Current.ProcessId -ErrorAction Ignore).ProcessName -eq 'explorer') {
+                $clickedIcon = [ClassicTrayTest]::ClickTray($tray,$xy[0],$xy[1])
+            }
+        } catch [Windows.Automation.ElementNotAvailableException] { $clickedIcon = $false }
+    }
+    if (!$clickedIcon) { [ClassicTrayTest]::Notify($AppProcessId,$tray,$false) }
+    Write-Host "Tray menu $Index via physical icon=$clickedIcon"
     Wait-ClassicCondition 'native menu opened' { ([ClassicTrayTest]::Menu($AppProcessId)) -ne [IntPtr]::Zero }
     $invoked = $false
     for ($attempt=0;$attempt -lt 25;$attempt++) {

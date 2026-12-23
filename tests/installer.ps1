@@ -227,7 +227,7 @@ public static class LaunchFocus {
                 Write-Host "::error::Launcher not active, foreground process $name, verified clicks=$sent received=$($Form.Tag), last=$result"
                 throw 'Test launcher did not receive foreground focus'
             }
-            Wait-ClassicRunnerSetup
+            if ($env:RUNNER_ARCH -eq 'ARM64') { Wait-ClassicRunnerSetup }
             $launcher = [Windows.Forms.Form]::new()
             try {
                 Show-ClassicTestLauncher $launcher
