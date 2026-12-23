@@ -52,15 +52,41 @@ pub(super) fn align_visible_mini(w: &Window) -> tauri::Result<()> {
     // frame and its actual screen, even if the pointer has changed screens.
     if let Some(screen) = w.current_monitor()? {
         let area = screen.work_area();
-        let target = bottom_center(
-            area.position,
-            area.size,
-            w.outer_size()?,
-            screen.scale_factor(),
-        );
+        let size = w.outer_size()?;
+        let scale = screen.scale_factor();
+        let target = bottom_center(area.position, area.size, size, scale);
         if w.outer_position()? != target {
             w.set_position(target)?;
         }
+        // The Dock can finish changing the visible work area after first show.
+        // Recheck once, on the UI thread, only while our initial frame is intact.
+        let window = w.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            let _ = window.clone().run_on_main_thread(move || {
+                let Ok(Some(now)) = window.current_monitor() else {
+                    return;
+                };
+                if now.position() != screen.position()
+                    || now.size() != screen.size()
+                    || now.scale_factor() != scale
+                    || !window.is_visible().unwrap_or(false)
+                    || window.is_minimized().unwrap_or(true)
+                    || window.is_fullscreen().unwrap_or(true)
+                    || window.outer_position().ok() != Some(target)
+                    || window.outer_size().ok() != Some(size)
+                {
+                    return;
+                }
+                let work = now.work_area();
+                let updated = bottom_center(work.position, work.size, size, scale);
+                if updated != target {
+                    if let Err(error) = window.set_position(updated) {
+                        eprintln!("Unable to align companion after Dock change: {error}");
+                    }
+                }
+            });
+        });
     }
     Ok(())
 }
