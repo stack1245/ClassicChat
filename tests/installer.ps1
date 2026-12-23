@@ -141,9 +141,10 @@ public static class LaunchFocus {
                 $last = ''
                 # The hosted ARM desktop can launch a setup terminal after the
                 # first quiet interval. Observe the startup period before launch.
-                $minimumObservation = 60
+                $minimumObservation = 180
+                $requiredQuiet = 45
                 while (($deadline.Elapsed.TotalSeconds -lt $minimumObservation -or
-                        $quiet.Elapsed.TotalSeconds -lt 15) -and $deadline.Elapsed.TotalSeconds -lt 240) {
+                        $quiet.Elapsed.TotalSeconds -lt $requiredQuiet) -and $deadline.Elapsed.TotalSeconds -lt 300) {
                     [uint32]$foregroundId = 0
                     [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
@@ -166,7 +167,7 @@ public static class LaunchFocus {
                     Start-Sleep -Milliseconds 250
                 }
                 Write-Host "::notice::Setup wait $([int]$deadline.Elapsed.TotalSeconds)s, stable $([int]$quiet.Elapsed.TotalSeconds)s, foreground=$last"
-                if ($quiet.Elapsed.TotalSeconds -lt 15) {
+                if ($quiet.Elapsed.TotalSeconds -lt $requiredQuiet) {
                     Write-Host "::error::Desktop setup timeout foreground=$last visible prompts=$($pending.Count)"
                     throw 'Runner setup still owns the desktop'
                 }
