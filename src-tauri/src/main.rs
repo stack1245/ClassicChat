@@ -295,6 +295,10 @@ fn toggle(app: &AppHandle, label: &str) -> tauri::Result<()> {
         #[cfg(not(windows))]
         let active = w.is_focused()?;
         if w.is_visible()? && !w.is_minimized()? && (label == "mini" || active) {
+            #[cfg(windows)]
+            if label == "mini" && active {
+                shortcut_origin::restore(w.hwnd()?);
+            }
             w.hide()?;
             #[cfg(windows)]
             if label == "mini" && active {
@@ -421,6 +425,17 @@ fn quit(app: &AppHandle) {
 }
 
 fn handle_window_event(w: &tauri::Window, event: &WindowEvent) {
+    #[cfg(windows)]
+    if w.label() == "mini"
+        && matches!(
+            event,
+            WindowEvent::Focused(false)
+                | WindowEvent::Destroyed
+                | WindowEvent::CloseRequested { .. }
+        )
+    {
+        shortcut_origin::clear();
+    }
     let WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
@@ -633,6 +648,46 @@ fn foreground_window(w: &Window) -> bool {
 }
 
 #[cfg(windows)]
+mod shortcut_origin {
+    use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
+
+    // Only the foreground window's identity is retained, never its contents.
+    static ORIGIN: std::sync::Mutex<Option<(usize, u32, u32)>> = std::sync::Mutex::new(None);
+
+    fn identity(window: HWND) -> Option<(usize, u32, u32)> {
+        let mut pid = 0;
+        let thread = unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
+        (thread != 0
+            && pid != 0
+            && unsafe { IsWindowVisible(window).as_bool() && !IsIconic(window).as_bool() })
+        .then_some((window.0 as usize, pid, thread))
+    }
+
+    pub fn remember() {
+        let origin = identity(unsafe { GetForegroundWindow() });
+        *ORIGIN.lock().unwrap() = origin;
+    }
+
+    pub fn clear() {
+        ORIGIN.lock().unwrap().take();
+    }
+
+    pub fn restore(mini: HWND) {
+        let saved = ORIGIN.lock().unwrap().take();
+        if let Some((handle, _, _)) = saved {
+            let target = HWND(handle as *mut _);
+            if target != mini
+                && identity(target) == saved
+                && unsafe { GetForegroundWindow() } == mini
+            {
+                // Let the previous app restore its own caret and selection.
+                let _ = unsafe { SetForegroundWindow(target) };
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
 fn launch_shortcut(app: &AppHandle) -> tauri::Result<()> {
     // Only a live, focused recorder may consume a press. A normal launcher
     // never depends on a reply from the settings WebView.
@@ -641,7 +696,17 @@ fn launch_shortcut(app: &AppHandle) -> tauri::Result<()> {
             return panel.eval("document.hasFocus() && window.recordLauncher?.()");
         }
     }
-    toggle(app, &snapshot(app).launcher_target)
+    let label = snapshot(app).launcher_target;
+    if label == "mini" {
+        let opening = match app.get_webview_window("mini") {
+            Some(w) => !w.is_visible()? || w.is_minimized()?,
+            None => true,
+        };
+        if opening {
+            shortcut_origin::remember();
+        }
+    }
+    toggle(app, &label)
 }
 
 fn main() {
