@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## 59f6adb macOS 첫 표시 위치 보정
+
+[이전 실행](https://github.com/stack1245/ClassicChat/actions/runs/51260549398)에서 1024×684 작업 영역의 미니 창 y가 예상 125 대신 122였다. 첫 표시 600ms 후 화면과 창 위치·크기가 그대로일 때만 작업 영역을 다시 읽고 하단 중앙을 맞춘다. Dock 변화가 원인이었는지는 확정하지 못했다.
+
+[새 빌드 16/21](https://github.com/stack1245/ClassicChat/actions/runs/51262233201). macOS 15 Intel·Apple Silicon 각각 3개 프로필의 첫 실행과 재시작 6/6 통과. Windows ARM64 100%·150%에서 Reload 전 메인 문서 3개 중 ChatGPT 이름이 0개였다. ARM64 Apple 검사 중 로그인 취소 후 양식 잔류와 초안 복사 불일치가 각각 발생했고 macOS Intel에서 Google 입력 화면 진입을 확인하지 못했다. [별도 Windows 네이티브 검사](https://github.com/stack1245/ClassicChat/actions/runs/51262233878)에서도 ARM64 선택 영역 및 x64 입력창 검사가 실패했다. 로컬 cargo test --locked 22개 통과, 1개 제외, Clippy 경고 없음.
+
+기존 a459948 설치본의 [메뉴 재검사 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51261896757)가 통과했다. 이 결과는 59f6adb의 검증을 대체하지 않는다.
+
 ## a459948 후보와 재검사
 
 [통합 21/21](https://github.com/stack1245/ClassicChat/actions/runs/51257174519). Windows x64·ARM64 및 macOS 15 Intel·Apple Silicon에서 검사했다. tests/candidate.json에 커밋과 ZIP SHA256을 고정했다. 로컬에서 EXE 2종과 Universal DMG의 SHA256SUMS.txt 일치를 확인했다. Windows 미서명, macOS 임시 서명이며 배포 공증은 미확인이다.
