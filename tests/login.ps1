@@ -46,6 +46,8 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
         [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Edit))
     $clicked = $false
     $dismissed = $false
+    $readyProvider = $null
+    $terminalRecovery = $false
     $readyEmail = $null
     for ($i=0;$i -lt 45;$i++) {
         Start-Sleep -Milliseconds 650
@@ -80,6 +82,23 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                     # During dialog animation WebView2 can replace the email
                     # element. Require the same focused field on two polls.
                     if ($email.Count -ne 1) { $readyEmail = $null; continue }
+                    if (![DraftMouse]::BrowserFocused([IntPtr]$window)) {
+                        $readyEmail = $null
+                        $front = [DraftMouse]::GetForegroundWindow()
+                        [uint32]$frontId = 0
+                        [void][DraftMouse]::GetWindowThreadProcessId($front,[ref]$frontId)
+                        if (!$terminalRecovery -and $env:RUNNER_ARCH -eq 'ARM64' -and
+                            (Get-Process -Id $frontId -ErrorAction Ignore).ProcessName -eq 'WindowsTerminal' -and
+                            $front -eq [DraftMouse]::GetForegroundWindow() -and
+                            $root.Current.ProcessId -eq $Owner.Id) {
+                            $terminalRecovery = $true
+                            Write-Host "::warning::WindowsTerminal interrupted $label before Escape. Refocusing the empty login field."
+                            $email[0].SetFocus()
+                        } elseif ($front -eq [IntPtr]$window) {
+                            $email[0].SetFocus()
+                        }
+                        continue
+                    }
                     if (!$email[0].Current.HasKeyboardFocus) {
                         $readyEmail = $null
                         $email[0].SetFocus()
@@ -87,10 +106,6 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                     }
                     if (!$readyEmail -or ![Automation]::Compare($readyEmail,$email[0])) {
                         $readyEmail = $email[0]
-                        continue
-                    }
-                    if (![DraftMouse]::BrowserFocused([IntPtr]$window)) {
-                        $readyEmail = $null
                         continue
                     }
                     if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("Escape $label") }
@@ -102,6 +117,12 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                     if ($env:LOGIN_PROVIDER -notin 'Google','Apple') { throw 'Unknown provider' }
                     $choice = @($visible | Where-Object { $_.Current.Name -eq "Continue with $env:LOGIN_PROVIDER" })
                     if ($choice.Count -ne 1) { throw 'Expected one provider button' }
+                    # Do not invoke a transient button during the login animation.
+                    if (!$readyProvider -or ![Automation]::Compare($readyProvider,$choice[0])) {
+                        $readyProvider = $choice[0]
+                        continue
+                    }
+                    if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("provider $label") }
                     Test-ProviderEntry $choice[0] $env:LOGIN_PROVIDER
                 }
                 return
