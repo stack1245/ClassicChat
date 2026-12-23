@@ -178,39 +178,27 @@ public static class LaunchFocus {
                 # Setup tasks can recur throughout the run. Wait for a quiet
                 # interval, then validate the actual handoff to the installed app.
                 $requiredQuiet = 10
-                $sawTerminal = $false
+                $lastWindow = [IntPtr]::Zero
                 while ($quiet.Elapsed.TotalSeconds -lt $requiredQuiet -and $deadline.Elapsed.TotalSeconds -lt 240) {
+                    $front = [LaunchFocus]::GetForegroundWindow()
                     [uint32]$foregroundId = 0
-                    [void][LaunchFocus]::GetWindowThreadProcessId([LaunchFocus]::GetForegroundWindow(),[ref]$foregroundId)
+                    [void][LaunchFocus]::GetWindowThreadProcessId($front,[ref]$foregroundId)
                     $foregroundName = (Get-Process -Id $foregroundId -ErrorAction Ignore).ProcessName
-                    # A background WSL process can outlive the terminal prompt.
-                    # Only a visible setup window can obstruct this desktop.
-                    $pending = @(Get-Process -Name wsl,WindowsTerminal -ErrorAction Ignore |
-                        Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and
-                            [LaunchFocus]::IsWindowVisible($_.MainWindowHandle) -and
-                            ![LaunchFocus]::IsIconic($_.MainWindowHandle) })
-                    # The hosted terminal periodically reopens. After it closes,
-                    # use the next clear interval for the interactive test.
-                    if ($pending.Count -or $foregroundName -in 'WindowsTerminal','wsl') {
-                        $sawTerminal = $true
-                    } elseif ($sawTerminal) {
-                        $requiredQuiet = 2
-                    }
-                    if ($pending.Count -or $foregroundName -in 'wsl','WindowsTerminal','OneDrive','WWAHost') {
-                        $quiet.Restart()
-                        if ($last -ne $foregroundName) {
-                            Write-Host "::notice::Waiting for runner setup, foreground=$foregroundName visible prompts=$($pending.Count)"
-                            $last = $foregroundName
-                        }
-                    } elseif ($foregroundName -ne $last) {
+                    # A stable terminal is a valid starting desktop. Waiting for
+                    # its periodic replacement costs the entire quiet interval.
+                    # Only the launcher itself can receive a click in the next step.
+                    if ($front -ne $lastWindow -or !$foregroundId -or
+                        $foregroundName -in 'OneDrive','WWAHost') {
+                        $lastWindow = $front
                         $last = $foregroundName
                         $quiet.Restart()
                     }
+                    $requiredQuiet = if ($foregroundName -in 'WindowsTerminal','wsl') { 2 } else { 10 }
                     Start-Sleep -Milliseconds 250
                 }
                 Write-Host "::notice::Setup wait $([int]$deadline.Elapsed.TotalSeconds)s, stable $([int]$quiet.Elapsed.TotalSeconds)s, foreground=$last"
                 if ($quiet.Elapsed.TotalSeconds -lt $requiredQuiet) {
-                    Write-Host "::error::Desktop setup timeout foreground=$last visible prompts=$($pending.Count)"
+                    Write-Host "::error::Desktop setup timeout foreground=$last"
                     throw 'Runner setup still owns the desktop'
                 }
             }

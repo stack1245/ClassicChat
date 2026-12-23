@@ -8,7 +8,14 @@ public static class DraftMouse {
   struct Input64 {
       [FieldOffset(0)] public uint type;
       [FieldOffset(8)] public ushort key;
+      [FieldOffset(10)] public ushort scan;
       [FieldOffset(12)] public uint flags;
+  }
+  [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint key,uint mode);
+  static Input64 Key(ushort key, bool up=false) {
+      var scan=MapVirtualKeyW(key,0);
+      if (scan==0 || scan>255) throw new System.InvalidOperationException("No keyboard scan code");
+      return new Input64 {type=1, key=key, scan=(ushort)scan, flags=up ? 2u : 0u};
   }
   [DllImport("user32.dll")] static extern uint SendInput(uint count,Input64[] inputs,int size);
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
@@ -32,7 +39,7 @@ public static class DraftMouse {
           GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
           throw new System.InvalidOperationException("Login window is not in the foreground");
       var inputs = new Input64[] {
-          new Input64 { type=1, key=0x1b }, new Input64 { type=1, key=0x1b, flags=2 }
+          Key(0x1b), Key(0x1b,true)
       };
       if (SendInput(2,inputs,Marshal.SizeOf<Input64>()) != 2)
           throw new System.InvalidOperationException("Incomplete login cancellation input");
@@ -44,8 +51,8 @@ public static class DraftMouse {
           GetWindowThreadProcessId(window,out uint pid) == 0 || pid != owner)
           throw new System.InvalidOperationException("Draft window is not in the foreground");
       var inputs = new Input64[] {
-          new Input64 { type=1, key=0x11 }, new Input64 { type=1, key=key },
-          new Input64 { type=1, key=key, flags=2 }, new Input64 { type=1, key=0x11, flags=2 }
+          Key(0x11), Key(key),
+          Key(key,true), Key(0x11,true)
       };
       if (SendInput(4,inputs,Marshal.SizeOf<Input64>()) != 4)
           throw new System.InvalidOperationException("Incomplete draft shortcut");
@@ -78,11 +85,12 @@ function Restore-LoginDraftAfterTerminal($Window,$Field,[string]$Expected) {
     if ([DraftMouse]::GetForegroundWindow() -ne $front) { return $false }
     Write-Host '::warning::Hosted WindowsTerminal interrupted login draft check. Verified original text before requesting focus.'
     $Field.SetFocus()
-    for ($n=0;$n -lt 20;$n++) {
+    $stable = 0
+    for ($n=0;$n -lt 30;$n++) {
         Start-Sleep -Milliseconds 100
         if ($Field.Current.HasKeyboardFocus -and [DraftMouse]::BrowserFocused([IntPtr]$Window.Current.NativeWindowHandle)) {
-            return $true
-        }
+            if (++$stable -ge 5) { return $true }
+        } else { $stable = 0 }
     }
     return $false
 }
