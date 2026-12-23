@@ -112,6 +112,22 @@ function Restore-LoginDraftAfterTerminal($Window,$Field,[string]$Expected) {
     return $false
 }
 
+function Write-ComposerState($Field, [string]$Stage, [string]$Text) {
+    # Compare UIA representations without printing fields, clipboard or page text.
+    $value = $null
+    $empty = $matchesText = $readOnly = 'unknown'
+    if ($Field.TryGetCurrentPattern([ValuePattern]::Pattern, [ref]$value)) {
+        $state = $value.Current
+        $empty = $state.Value.Length -eq 0
+        $matchesText = $state.Value -ceq $Text
+        $readOnly = $state.IsReadOnly
+    }
+    $hint = $Text.Length -gt 0 -and ($Text -ceq $Field.Current.Name -or $Text -ceq $Field.Current.HelpText)
+    $focused = [AutomationElement]::FocusedElement
+    $same = $null -ne $focused -and [Automation]::Compare($Field, $focused)
+    Write-Host "::notice::Composer $Stage length=$($Text.Length) emptyValue=$empty valueMatchesText=$matchesText hintMatch=$hint readOnly=$readOnly focusedElement=$same"
+}
+
 function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuffix) {
     $filter = [AndCondition]::new(
         [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$Owner.Id),
@@ -253,6 +269,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         $beforePaste = $null
         if ($env:CHECK_LOGIN_CANCEL -eq 'true' -or $env:CHECK_RELOAD_DRAFT -eq 'true') {
             $beforePaste = $inputs[0].GetCurrentPattern([TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char[]]"`r`n")
+            Write-ComposerState $inputs[0] 'before' $beforePaste
         }
         for ($attempt=1; $attempt -le 5; $attempt++) {
             try { Set-Clipboard -Value $expected -ErrorAction Stop; break }
@@ -266,6 +283,17 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         Start-Sleep -Milliseconds 400
         for ($attempt=0; $attempt -lt 2; $attempt++) {
             if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
+            # Get-Clipboard and clipboard listeners can briefly contend with WebView2.
+            $idle = 0
+            $seq = [DraftMouse]::GetClipboardSequenceNumber()
+            for ($sample=0; $sample -lt 40; $sample++) {
+                Start-Sleep -Milliseconds 50
+                if ([DraftMouse]::GetClipboardSequenceNumber() -ne $seq) { throw 'Clipboard changed during paste preparation' }
+                if (![DraftMouse]::ClipboardBusy() -and [DraftMouse]::KeysReleased(0x41) -and [DraftMouse]::KeysReleased(0x56)) {
+                    if (++$idle -eq 3) { break }
+                } else { $idle = 0 }
+            }
+            if ($idle -lt 3) { throw 'Clipboard or modifier keys busy before paste' }
             if ($inputs[0].Current.HasKeyboardFocus -and
                 [DraftMouse]::TryDraftShortcut($Owner.Id,$handle,0x56)) {
                 if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("paste sent $title") }
@@ -295,6 +323,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         if ($editorText -cne $expected) {
             if ($WriteDraft) {
                 $same = $beforePaste -ceq $editorText
+                Write-ComposerState $inputs[0] 'mismatch' $editorText
                 $clipboardIntact = (Get-Clipboard -Raw) -ceq $expected
                 Write-Host "::error::Paste unchanged=$same clipboardIntact=$clipboardIntact prefix=$($expected.StartsWith($editorText,[StringComparison]::Ordinal))"
             }
