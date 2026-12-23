@@ -529,3 +529,74 @@ fn target_frame_uses_native_pixel_dimensions() {
         PhysicalSize::new(516, 330)
     );
 }
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "Requires two connected displays and an isolated WebView2 profile"]
+fn dual_screen() {
+    let id = std::env::var("CLASSICCHAT_DUAL_ID").unwrap();
+    let suffix = id
+        .strip_prefix("io.github.stack1245.classicchat.dual")
+        .unwrap();
+    assert!(suffix.len() == 32 && suffix.bytes().all(|c| c.is_ascii_hexdigit()));
+    let profile = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join(&id);
+    assert!(!profile.exists());
+    assert_eq!(
+        std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").unwrap(),
+        profile.as_os_str()
+    );
+    let mut context = tauri::generate_context!();
+    context.config_mut().identifier = id;
+    let app = tauri::Builder::default()
+        .any_thread()
+        .build(context)
+        .unwrap();
+    let w = crate::Builder::new(
+        &app,
+        "mini",
+        tauri::WebviewUrl::External("about:blank".parse().unwrap()),
+    )
+    .visible(false)
+    .focused(false)
+    .skip_taskbar(true)
+    .maximizable(false)
+    .build()
+    .unwrap();
+    let monitors = w.available_monitors().unwrap();
+    assert!(monitors.len() >= 2);
+    for (i, m) in monitors.iter().chain(monitors.first()).enumerate() {
+        apply_layout(&w, i == 0, Some(m.clone())).unwrap();
+        let work = m.work_area();
+        let size = w.outer_size().unwrap();
+        let scale = m.scale_factor();
+        let pos = w.outer_position().unwrap();
+        println!(
+            "display {:?} work {:?} scale {} frame {:?} {:?}",
+            m.name(),
+            work,
+            scale,
+            pos,
+            size
+        );
+        assert_eq!(
+            w.current_monitor().unwrap().unwrap().position(),
+            m.position()
+        );
+        assert_eq!(size, LogicalSize::new(440., 572.).to_physical::<u32>(scale));
+        assert_eq!(
+            pos.x - work.position.x,
+            ((work.size.width - size.width) / 2) as i32
+        );
+        assert_eq!(
+            pos.y - work.position.y,
+            (work.size.height - size.height) as i32 - (12. * scale).round() as i32
+        );
+        let custom = PhysicalPosition::new(work.position.x + 40, work.position.y + 30);
+        w.set_position(custom).unwrap();
+        recall(&w, DisplayTarget::Current).unwrap();
+        recover(&w).unwrap();
+        assert_eq!(w.outer_position().unwrap(), custom);
+        assert!(!w.is_visible().unwrap());
+    }
+    w.destroy().unwrap();
+}
