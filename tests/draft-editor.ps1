@@ -1,6 +1,6 @@
 using namespace System.Windows.Automation
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted desktop only' }
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
+Add-Type -AssemblyName WindowsBase,UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class DraftMouse {
@@ -97,6 +97,13 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
             $alreadyFocused = $inputs[0].Current.HasKeyboardFocus -and
                 [DraftMouse]::GetForegroundWindow() -eq [IntPtr]$window.Current.NativeWindowHandle
             if ($alreadyFocused) { break }
+            # Only the login fixture may deliberately focus its own composer
+            # before typing. Recall and cancellation must preserve focus unaided.
+            if ($WriteDraft -and $env:CHECK_LOGIN_CANCEL -eq 'true' -and $i -eq 4 -and
+                [DraftMouse]::GetForegroundWindow() -ne [IntPtr]$window.Current.NativeWindowHandle) {
+                $inputs[0].SetFocus()
+                continue
+            }
             # A WebView may expose only a nested text node at the default point.
             # Never click through a dialog or a different window.
             $rect = $inputs[0].Current.BoundingRectangle
@@ -121,7 +128,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         [uint32]$other = 0
         [void][DraftMouse]::GetWindowThreadProcessId([DraftMouse]::GetForegroundWindow(),[ref]$other)
         $name = (Get-Process -Id $other -ErrorAction Ignore).ProcessName
-        Write-Host "::notice::Draft timeout foreground process $name, target owns foreground=$($other -eq $Owner.Id)"
+        Write-Host "::error::Draft timeout foreground process $name, target owns foreground=$($other -eq $Owner.Id)"
         if ($window) {
             $docs = $window.FindAll([TreeScope]::Descendants,[PropertyCondition]::new(
                 [AutomationElement]::ControlTypeProperty,[ControlType]::Document))

@@ -517,19 +517,29 @@ function Test-ClassicRecall([IntPtr]$Window,[string]$Label,[string]$phase) {
         if ($launcher) {
             Wait-ClassicCondition "$Label restored before launcher disposal" {
                 [Windows.Forms.Application]::DoEvents()
-                [ClassicTrayTest]::FocusedBrowser($Window) -eq $browser
+                foreach ($sample in 1..6) {
+                    if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
+                    [Windows.Forms.Application]::DoEvents()
+                    if ([ClassicTrayTest]::FocusedBrowser($Window) -ne $browser) { return $false }
+                }
+                return $true
             }
         }
     } finally {
         if ($launcher) { $launcher.Dispose() }
     }
     # A single focus sample can catch the middle of the restore animation.
-    Wait-ClassicCondition "$Label duplicate restored stable original browser focus" {
-        foreach ($sample in 1..3) {
-            if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
-            if ($Owner.HasExited -or [ClassicTrayTest]::FocusedBrowser($Window) -ne $browser) { return $false }
+    try {
+        Wait-ClassicCondition "$Label duplicate restored stable original browser focus" {
+            foreach ($sample in 1..3) {
+                if ($sample -gt 1) { Start-Sleep -Milliseconds 100 }
+                if ($Owner.HasExited -or [ClassicTrayTest]::FocusedBrowser($Window) -ne $browser) { return $false }
+            }
+            return $true
         }
-        return $true
+    } catch {
+        [ClassicTrayTest]::ReportFocus($Window,$true)
+        throw
     }
 }
 function Test-ClassicCompanionFrame([IntPtr]$Window) {
