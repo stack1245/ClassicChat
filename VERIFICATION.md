@@ -2,6 +2,14 @@
 
 정식 출시 대기 중입니다. [출시 기준](MILESTONES.md)과 아래 v0.1.0 미확인 항목을 함께 적용합니다.
 
+## e1271d8 창 설정 복구 및 설치본 재검증
+
+[통합 21/21](https://github.com/stack1245/ClassicChat/actions/runs/51276017200). 창 상태 파일 전체가 플러그인에서 읽히고 해당 창의 너비와 높이가 양수일 때만 저장값을 인정한다. macOS 15 Intel과 Apple Silicon에서 불완전한 메인 창 정보와 정상 미니 창 정보를 함께 넣은 뒤 최초 하단 중앙 배치와 이동·크기 변경 후 재시작 복원을 확인했다. 테스트의 창 상태 저장은 UI 스레드에서 수행한다. 로컬 Rust 23건 통과, 1건 제외, fmt·Clippy·actionlint 통과.
+
+ba2969c에서 원본 커밋과 압축 파일 해시를 고정했다. [Windows 메뉴 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51278536907), [로그인 취소·초안 및 제공자 입력 화면 8/8](https://github.com/stack1245/ClassicChat/actions/runs/51278536886), [업그레이드·재설치 4/4](https://github.com/stack1245/ClassicChat/actions/runs/51278536800). 아티팩트 17639430541의 ZIP SHA256과 EXE 2종·Universal DMG의 SHA256SUMS.txt 일치를 로컬에서 확인했다. EXE 두 개 모두 미서명이다.
+
+[별도 Windows 네이티브 검사 3/4](https://github.com/stack1245/ClassicChat/actions/runs/51273126835)에서 ARM64 맞춤법 제안 명령 검사가 실패했다. 실제 계정 대화와 세션, 최소 OS·다중 모니터 실기 검증 및 원본 대조가 남았다. 정식 릴리스는 게시하지 않았다.
+
 ## 4bad124 Windows 로그인 취소와 초안 검사
 
 [통합 20/21](https://github.com/stack1245/ClassicChat/actions/runs/51270065752). Windows x64·ARM64 설치 검사와 macOS 15 두 아키텍처, 패키지 생성이 통과했다. ARM64 Google 메인 검사에서 최초 붙여넣기 후 5초 동안 편집기 내용이 기존 17자 그대로였다. 클립보드는 기대한 22자와 일치하고 브라우저와 필드에 포커스가 있었다. 로그인 취소 전 실패로 초안 유실 여부를 판단할 수 없다.
