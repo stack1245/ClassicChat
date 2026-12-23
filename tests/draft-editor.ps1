@@ -229,6 +229,7 @@ function Test-Editor($title, $expected, [switch]$WriteDraft, [switch]$SelectSuff
         if (!$inputs[0].Current.HasKeyboardFocus) { throw "Lost editor focus before paste in $title" }
         if (![DraftMouse]::BrowserFocused($handle)) { throw 'No browser focus before draft paste' }
         if ((Get-Clipboard -Raw) -cne $expected) { throw 'Draft clipboard changed before paste' }
+        if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("paste $title") }
         [DraftMouse]::DraftShortcut($Owner.Id,$handle,0x56)
         if ($env:CHECK_LOGIN_CANCEL -ne 'true' -and $env:CHECK_RELOAD_DRAFT -ne 'true') { Start-Sleep -Seconds 2 }
     }

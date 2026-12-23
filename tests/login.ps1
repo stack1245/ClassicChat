@@ -93,6 +93,7 @@ function Test-LoginEntry($window, $label, [switch]$Cancel) {
                         $readyEmail = $null
                         continue
                     }
+                    if ('LaunchFocus' -as [type]) { [LaunchFocus]::Mark("Escape $label") }
                     [DraftMouse]::CancelLogin($Owner.Id,[IntPtr]$window)
                     $dismissed = $true
                     continue

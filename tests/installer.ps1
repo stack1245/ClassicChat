@@ -100,6 +100,42 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public static class LaunchFocus {
+    // Disposable runners only. Keep a bounded timeline of input ownership.
+    // Never collect window text, command lines, or clipboard contents.
+    static readonly System.Collections.Generic.Queue<string> transitions = new();
+    static readonly System.Diagnostics.Stopwatch elapsed = new();
+    static IntPtr last;
+    static System.Threading.Timer timer;
+    public static void Observe() {
+        elapsed.Restart();
+        timer = new System.Threading.Timer(_ => {
+            lock(transitions) {
+                var hwnd=GetForegroundWindow();
+                if(hwnd==last) return;
+                last=hwnd;
+                GetWindowThreadProcessId(hwnd,out uint id);
+                string name="none";
+                if(id!=0) {
+                    try {
+                        using var proc=System.Diagnostics.Process.GetProcessById((int)id);
+                        name=proc.ProcessName;
+                    } catch (Exception) { name="exited"; }
+                }
+                if(transitions.Count>=24) transitions.Dequeue();
+                transitions.Enqueue($"{elapsed.ElapsedMilliseconds}ms {name}({id})");
+            }
+        },null,0,50);
+    }
+    public static void Mark(string name) {
+        lock(transitions) {
+            if(transitions.Count>=24) transitions.Dequeue();
+            transitions.Enqueue($"{elapsed.ElapsedMilliseconds}ms {name}");
+        }
+    }
+    public static string Finish() {
+        timer?.Dispose();
+        lock(transitions) return string.Join(" > ",transitions);
+    }
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -239,6 +275,7 @@ public static class LaunchFocus {
                 if ([LaunchFocus]::GetForegroundWindow() -ne $launcher.Handle) {
                     throw 'Foreground changed before launch'
                 }
+                [LaunchFocus]::Observe()
                 $app = [Diagnostics.Process]::Start($startInfo)
                 $handoff = 0
                 $startupLimit = 300
@@ -260,6 +297,7 @@ public static class LaunchFocus {
                 }
                 if ($n -eq $startupLimit) {
                     $frontName = (Get-Process -Id $frontId -ErrorAction Ignore).ProcessName
+                    Write-Host "::error::Foreground history $([LaunchFocus]::Finish())"
                     Write-Host "::error::Startup title matched=$($app.MainWindowTitle -eq 'ClassicChat') responsive=$($app.Responding) handoff samples=$handoff"
                     if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
                     Write-Host "::error::Application did not receive foreground from launcher (foreground process $frontName)"
@@ -284,7 +322,20 @@ public static class LaunchFocus {
             } else {
                 & "$PSScriptRoot/tray.ps1" -Owner $app -JumpList:$JumpList
             }
+        } catch {
+            if ('LaunchFocus' -as [type]) {
+                Write-Host "::error::Foreground history $([LaunchFocus]::Finish())"
+                try {
+                    $terminals = Get-CimInstance -ClassName Win32_Process -Filter "Name='WindowsTerminal.exe' OR Name='wsl.exe'" -ErrorAction Stop
+                    foreach ($terminal in $terminals) {
+                        $parent = (Get-Process -Id $terminal.ParentProcessId -ErrorAction Ignore).ProcessName
+                        Write-Host "::warning::Runner $($terminal.Name) pid=$($terminal.ProcessId) parent=$parent"
+                    }
+                } catch { Write-Host 'Runner parent unavailable' }
+            }
+            throw
         } finally {
+            if ('LaunchFocus' -as [type]) { [void][LaunchFocus]::Finish() }
             if (!$app.HasExited) { Stop-Process -InputObject $app; $app.WaitForExit() }
         }
     }
