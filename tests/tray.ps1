@@ -642,15 +642,32 @@ function Test-ClassicKeys {
                 [ClassicTrayTest]::FocusedBrowser($mini) -ne [IntPtr]::Zero
             }
             [ClassicTrayTest]::Launcher($mini)
-            Start-Sleep -Milliseconds 250
-            [System.Windows.Forms.Application]::DoEvents()
-            Write-Output "After toggle mini=$([ClassicTrayTest]::IsWindowVisible($mini)) editor=$([ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)) selection=$($editor.SelectionStart),$($editor.SelectionLength) draft=$($editor.Text -ceq 'sample draft')"
-            Wait-ClassicCondition "external focus restored with selection 4,$length" {
+            # Dispatch activation messages while Windows transfers focus back.
+            # Require the same selection for 250 ms, including after key release.
+            $elapsed = [Diagnostics.Stopwatch]::StartNew()
+            $stable = [Diagnostics.Stopwatch]::new()
+            $confirmed = $false
+            do {
                 [System.Windows.Forms.Application]::DoEvents()
-                ![ClassicTrayTest]::IsWindowVisible($mini) -and
-                    [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle) -and
-                    $editor.Text -ceq 'sample draft' -and $editor.SelectionStart -eq 4 -and $editor.SelectionLength -eq $length
+                $hidden = ![ClassicTrayTest]::IsWindowVisible($mini)
+                $focused = [ClassicTrayTest]::EditorFocused($form.Handle,$editor.Handle)
+                $intact = $editor.Text -ceq 'sample draft'
+                $start = $editor.SelectionStart
+                $actual = $editor.SelectionLength
+                if ($hidden -and $focused -and $intact -and $start -eq 4 -and $actual -eq $length) {
+                    $stable.Start()
+                    if ($stable.ElapsedMilliseconds -ge 250) { $confirmed = $true; break }
+                } else {
+                    $stable.Reset()
+                }
+                Start-Sleep -Milliseconds 15
+            } while ($elapsed.ElapsedMilliseconds -lt 12000)
+            if (!$confirmed) {
+                [ClassicTrayTest]::ReportFocus($form.Handle,$true)
+                Write-Host "::error::External return hidden=$hidden editor=$focused draft=$intact selection=$start,$actual expected=4,$length"
+                throw 'External editor did not retain its original focus and selection'
             }
+            Write-Output "PASS external editor stable selection 4,$length"
         }
     } finally {
         $form.Dispose()
